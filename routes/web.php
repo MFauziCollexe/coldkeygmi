@@ -282,6 +282,18 @@ Route::delete('gmisl/tools/split-pdf/{splitPdfJob}', [App\Http\Controllers\Split
 Route::get('gmiic/checklist', [App\Http\Controllers\ChecklistEntryController::class, 'index'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiic.checklist'])
     ->name('gmiic.checklist.index');
+Route::get('gmiit/inventaris', [App\Http\Controllers\ItAssetInventoryController::class, 'index'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
+    ->name('gmiit.inventaris.index');
+Route::post('gmiit/inventaris/assets', [App\Http\Controllers\ItAssetInventoryController::class, 'storeAsset'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
+    ->name('gmiit.inventaris.assets.store');
+Route::post('gmiit/inventaris/check-reachability', [App\Http\Controllers\ItAssetInventoryController::class, 'checkReachability'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
+    ->name('gmiit.inventaris.reachability.check');
+Route::post('gmiit/inventaris/mutations', [App\Http\Controllers\ItAssetInventoryController::class, 'storeMutation'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
+    ->name('gmiit.inventaris.mutations.store');
 Route::get('gmiic/checklist/create', [App\Http\Controllers\ChecklistEntryController::class, 'create'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiic.checklist'])
     ->name('gmiic.checklist.create');
@@ -506,6 +518,20 @@ Route::resource('master-data/master-item', App\Http\Controllers\ProcurementMaste
      ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.master_data.procurement_master_item'])
      ->parameters(['master-item' => 'procurementMasterItem'])
      ->names('procurement-master-item');
+
+// Master Data - IT Inventory
+Route::get('master-data/inventaris-it', [App\Http\Controllers\ItInventoryMasterDataController::class, 'index'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.master_data.it_inventory'])
+    ->name('it-inventory-master.index');
+Route::post('master-data/inventaris-it', [App\Http\Controllers\ItInventoryMasterDataController::class, 'store'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.master_data.it_inventory'])
+    ->name('it-inventory-master.store');
+Route::put('master-data/inventaris-it/{type}/{id}', [App\Http\Controllers\ItInventoryMasterDataController::class, 'update'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.master_data.it_inventory'])
+    ->name('it-inventory-master.update');
+Route::delete('master-data/inventaris-it/{type}/{id}', [App\Http\Controllers\ItInventoryMasterDataController::class, 'destroy'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.master_data.it_inventory'])
+    ->name('it-inventory-master.destroy');
 Route::get('procurement-master-item/generate-code', [App\Http\Controllers\ProcurementMasterItemController::class, 'generateCode'])
      ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.master_data.procurement_master_item'])
      ->name('procurement-master-item.generate-code');

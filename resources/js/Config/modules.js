@@ -18,6 +18,10 @@ export default [
                 key: "gmisl.master_data.attendance_lock_area",
                 label: "Area Absensi",
             },
+            {
+                key: "gmiit.master_data.it_inventory",
+                label: "Inventaris IT",
+            },
         ],
     },
     {
@@ -49,6 +53,11 @@ export default [
         key: "gmiic",
         label: "GMIIC",
         children: [{ key: "gmiic.checklist", label: "Checklist" }],
+    },
+    {
+        key: "gmiit",
+        label: "GMIIT (Information Technology)",
+        children: [{ key: "gmiit.inventaris", label: "IT Asset & Inventory" }],
     },
     {
         key: "gmium",

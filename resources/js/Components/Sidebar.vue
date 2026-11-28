@@ -8,7 +8,7 @@
       <div v-else class="w-9 h-9 bg-indigo-600 rounded-lg flex items-center justify-center shrink-0 font-bold text-white">GMI</div>
     </Link>
 
-    <nav class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 text-sm space-y-1">
+    <nav class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 text-[0.7rem] space-y-1">
       <ul class="space-y-2">
         <SidebarMenuGroup
           v-for="menu in visibleMenu"

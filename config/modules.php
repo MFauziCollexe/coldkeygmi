@@ -51,6 +51,7 @@ return [
             ['key' => 'gmisl.master_data.attendance_lock_area', 'label' => 'Area Absensi'],
             ['key' => 'gmisl.master_data.procurement_master_item', 'label' => 'Master Item'],
             ['key' => 'gmisl.master_data.products', 'label' => 'Products'],
+            ['key' => 'gmiit.master_data.it_inventory', 'label' => 'Inventaris IT'],
         ],
     ],
     [
@@ -58,6 +59,13 @@ return [
         'label' => 'GMIIC',
         'children' => [
             ['key' => 'gmiic.checklist', 'label' => 'Checklist'],
+        ],
+    ],
+    [
+        'key' => 'gmiit',
+        'label' => 'GMIIT (Information Technology)',
+        'children' => [
+            ['key' => 'gmiit.inventaris', 'label' => 'IT Asset & Inventory'],
         ],
     ],
     [

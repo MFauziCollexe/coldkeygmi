@@ -187,6 +187,21 @@ export const sidebarMenuConfig = [
         ],
     },
     {
+        id: "gmiit",
+        label: "GMIIT (Information Technology)",
+        icon: "Server",
+        color: "text-white",
+        children: [
+            {
+                id: "gmiit-inventaris",
+                label: "IT Asset & Inventory",
+                icon: "Package",
+                route: "/gmiit/inventaris",
+                module_key: "gmiit.inventaris",
+            },
+        ],
+    },
+    {
         id: "gmium",
         label: "GMIUM ( Utility Management )",
         icon: "Gauge",
@@ -404,6 +419,13 @@ export const sidebarMenuConfig = [
                 icon: "Package",
                 route: "/master-data/products",
                 module_key: "gmisl.master_data.products",
+            },
+            {
+                id: "it-inventory-master",
+                label: "Inventaris IT",
+                icon: "Server",
+                route: "/master-data/inventaris-it",
+                module_key: "gmiit.master_data.it_inventory",
             },
         ],
     },

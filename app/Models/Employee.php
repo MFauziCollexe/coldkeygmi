@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Employee extends Model
 {
@@ -62,5 +63,20 @@ class Employee extends Model
     public function supervisor()
     {
         return $this->belongsTo(Employee::class, 'reports_to');
+    }
+
+    public function itAssets(): HasMany
+    {
+        return $this->hasMany(ItAsset::class);
+    }
+
+    public function sourceItAssetMutations(): HasMany
+    {
+        return $this->hasMany(ItAssetMutation::class, 'source_employee_id');
+    }
+
+    public function targetItAssetMutations(): HasMany
+    {
+        return $this->hasMany(ItAssetMutation::class, 'target_employee_id');
     }
 }
