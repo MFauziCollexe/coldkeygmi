@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\ItAssetCategory;
+use App\Models\ItAssetLocation;
 use App\Http\Middleware\EnsureModulePermission;
 use Illuminate\Auth\Middleware\Authenticate;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -39,6 +40,28 @@ class ItInventoryMasterDataTest extends TestCase
                 ->has('masters', 1)
                 ->where('masters.0.type', 'category')
                 ->where('masters.0.id', $category->id));
+    }
+
+    public function test_master_rows_are_ordered_by_their_code(): void
+    {
+        ItAssetLocation::create([
+            'code' => 'LOC-009',
+            'name' => 'A - Gudang',
+            'floor_zone' => 'Lantai 1',
+            'is_active' => true,
+        ]);
+        ItAssetLocation::create([
+            'code' => 'LOC-001',
+            'name' => 'Z - Ruang IT',
+            'floor_zone' => 'Lantai 1',
+            'is_active' => true,
+        ]);
+
+        $this->get('/master-data/inventaris-it')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('masters.0.code', 'LOC-001')
+                ->where('masters.1.code', 'LOC-009'));
     }
 
     public function test_user_can_create_update_and_delete_each_master_type(): void

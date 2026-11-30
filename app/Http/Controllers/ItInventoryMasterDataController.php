@@ -22,8 +22,8 @@ class ItInventoryMasterDataController extends Controller
         $masters = collect();
 
         foreach ([
-            'category' => ItAssetCategory::query()->orderBy('name')->get(),
-            'location' => ItAssetLocation::query()->orderBy('name')->get(),
+            'category' => ItAssetCategory::query()->orderBy('code')->get(),
+            'location' => ItAssetLocation::query()->orderBy('code')->get(),
             'vlan' => ItAssetVlan::query()->orderBy('vlan_id')->get(),
         ] as $type => $records) {
             foreach ($records as $record) {
