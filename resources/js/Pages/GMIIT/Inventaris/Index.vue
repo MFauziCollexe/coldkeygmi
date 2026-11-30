@@ -16,8 +16,11 @@
       </header>
 
       <main class="mx-auto max-w-[1900px] space-y-5 px-4 py-6 lg:px-6">
-        <div v-if="notice" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {{ notice }}
+        <div v-if="flashError" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {{ flashError }}
+        </div>
+        <div v-else-if="flashSuccess" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          {{ flashSuccess }}
         </div>
 
         <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -99,7 +102,7 @@
 
           <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="overflow-x-auto">
-              <table class="w-full min-w-[1120px] border-collapse text-left">
+              <table class="w-full min-w-[1280px] border-collapse text-left">
                 <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
                   <tr>
                     <th class="px-5 py-4">Kode Aset &amp; SN</th>
@@ -111,7 +114,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  <tr v-for="asset in filteredAssets" :key="asset.code" class="align-top transition hover:bg-orange-50/30">
+                  <tr v-for="asset in filteredAssets" :key="asset.id" class="align-top transition hover:bg-orange-50/30">
                     <td class="whitespace-nowrap px-5 py-4">
                       <p class="font-mono text-sm font-bold text-orange-600">{{ asset.code }}</p>
                       <p class="mt-1 text-xs text-slate-400">SN: {{ asset.serial }}</p>
@@ -148,12 +151,24 @@
                       <p class="mt-1.5 text-sm text-slate-400">{{ asset.condition }}</p>
                     </td>
                     <td class="whitespace-nowrap px-5 py-4">
-                      <div class="flex justify-end gap-2">
+                      <div class="flex flex-wrap justify-end gap-2">
+                        <button type="button" class="rounded-full bg-sky-50 px-3 py-2 text-xs font-bold text-sky-700 transition hover:bg-sky-100" @click="openEditAsset(asset)">
+                          <Pencil class="mr-1 inline-block h-3.5 w-3.5 align-middle" aria-hidden="true" /> Edit
+                        </button>
                         <button type="button" class="rounded-full bg-orange-50 px-3 py-2 text-xs font-bold text-orange-600 transition hover:bg-orange-100" @click="openMutation(asset)">
                           <ArrowLeftRight class="mr-1 inline-block h-3.5 w-3.5 align-middle" aria-hidden="true" /> Mutasi
                         </button>
                         <button type="button" class="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200" @click="openHistory(asset)">
                           <History class="mr-1 inline-block h-3.5 w-3.5 align-middle" aria-hidden="true" /> Riwayat ({{ historyFor(asset).length }})
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded-full bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          :disabled="asset.mutationCount > 0"
+                          :title="asset.mutationCount > 0 ? 'Aset yang memiliki riwayat mutasi tidak dapat dihapus' : 'Hapus aset'"
+                          @click="destroyAsset(asset)"
+                        >
+                          <Trash2 class="mr-1 inline-block h-3.5 w-3.5 align-middle" aria-hidden="true" /> Hapus
                         </button>
                       </div>
                     </td>
@@ -242,12 +257,15 @@
       <div v-if="assetModalOpen" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" @click.self="assetModalOpen = false">
         <section role="dialog" aria-modal="true" aria-labelledby="asset-modal-title" class="my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
           <header class="flex items-center justify-between rounded-t-2xl bg-[#203c4a] px-6 py-5 text-white">
-            <h2 id="asset-modal-title" class="text-lg font-bold">Registrasi Aset IT Baru</h2>
+            <h2 id="asset-modal-title" class="text-lg font-bold">{{ editingAsset ? 'Edit Data Aset' : 'Registrasi Aset IT Baru' }}</h2>
             <button type="button" class="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white" aria-label="Tutup" @click="assetModalOpen = false"><X class="h-5 w-5" aria-hidden="true" /></button>
           </header>
           <form class="asset-modal-form space-y-4 p-6" @submit.prevent="saveAsset">
-            <p v-if="!categories.length || !locations.length" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+            <p v-if="!editingAsset && (!categories.length || !locations.length)" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
               Tambahkan kategori aset dan lokasi aktif pada Master Data Inventaris IT sebelum mendaftarkan aset.
+            </p>
+            <p v-if="editingAsset" class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-medium text-sky-800">
+              Lokasi, PIC, kondisi, dan status diubah melalui menu Mutasi agar riwayat penempatan tetap tercatat.
             </p>
             <div v-if="Object.keys(assetForm.errors).length" class="space-y-1 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               <p v-for="(error, key) in assetForm.errors" :key="key">{{ error }}</p>
@@ -259,6 +277,7 @@
               <label class="space-y-1.5 text-sm font-semibold text-slate-700">Kategori *
                 <select v-model="assetForm.category_id" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-orange-400" @change="handleAssetCategoryChange">
                   <option value="" disabled>Pilih kategori</option>
+                  <option v-if="editingAsset && !hasId(categories, editingAsset.categoryId)" :value="editingAsset.categoryId">{{ editingAsset.category }} (nonaktif)</option>
                   <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
                 </select>
               </label>
@@ -277,7 +296,7 @@
                 <InventoryDatePicker v-model="assetForm.acquired_at" required />
               </label>
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div v-if="!editingAsset" class="grid gap-4 sm:grid-cols-2">
               <label class="space-y-1.5 text-sm font-semibold text-slate-700">Masa Garansi s/d
                 <InventoryDatePicker v-model="assetForm.warranty_until" />
               </label>
@@ -288,6 +307,9 @@
                 </select>
               </label>
             </div>
+            <label v-else class="block space-y-1.5 text-sm font-semibold text-slate-700">Masa Garansi s/d
+              <InventoryDatePicker v-model="assetForm.warranty_until" />
+            </label>
             <div class="grid gap-4 sm:grid-cols-2">
               <label class="space-y-1.5 text-sm font-semibold text-slate-700">Alamat IP (opsional)
                 <input v-model.trim="assetForm.ip_address" inputmode="decimal" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 font-mono font-normal outline-none focus:border-orange-400" placeholder="10.10.10.25" />
@@ -295,20 +317,29 @@
               <label class="space-y-1.5 text-sm font-semibold text-slate-700">VLAN / Subnet
                 <select v-model="assetForm.vlan_id" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-orange-400">
                   <option value="">Tanpa VLAN</option>
+                  <option v-if="editingAsset && editingAsset.vlanId && !hasId(vlans, editingAsset.vlanId)" :value="editingAsset.vlanId">{{ editingAsset.vlanName }} (nonaktif)</option>
                   <option v-for="vlan in vlans" :key="vlan.id" :value="vlan.id">VLAN {{ vlan.vlan_id }} — {{ vlan.segment_name }} ({{ vlan.subnet_cidr }})</option>
                 </select>
                 <span v-if="assetForm.ip_address" class="block text-xs font-normal text-slate-500">Pilih VLAN agar alamat IP dapat divalidasi terhadap subnet.</span>
               </label>
             </div>
-            <label class="block space-y-1.5 text-sm font-semibold text-slate-700">PIC / Penanggung Jawab
-              <select v-model="assetForm.employee_id" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-orange-400">
-                <option value="">Tidak ditetapkan / stok gudang</option>
-                <option v-for="employee in employees" :key="employee.id" :value="employee.id">{{ employee.label }}</option>
-              </select>
-            </label>
+            <template v-if="editingAsset">
+              <div class="grid gap-4 text-sm sm:grid-cols-2">
+                <p class="rounded-xl bg-slate-50 p-3"><strong>Lokasi saat ini:</strong> {{ editingAsset.location }}</p>
+                <p class="rounded-xl bg-slate-50 p-3"><strong>PIC saat ini:</strong> {{ editingAsset.pic }}</p>
+              </div>
+            </template>
+            <template v-else>
+              <label class="block space-y-1.5 text-sm font-semibold text-slate-700">PIC / Penanggung Jawab
+                <select v-model="assetForm.employee_id" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-orange-400">
+                  <option value="">Tidak ditetapkan / stok gudang</option>
+                  <option v-for="employee in employees" :key="employee.id" :value="employee.id">{{ employee.label }}</option>
+                </select>
+              </label>
+            </template>
             <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
               <button type="button" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50" @click="assetModalOpen = false">Batal</button>
-              <button type="submit" :disabled="assetForm.processing || !categories.length || !locations.length" class="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60">{{ assetForm.processing ? 'Menyimpan...' : 'Simpan Aset' }}</button>
+              <button type="submit" :disabled="assetForm.processing || (!editingAsset && (!categories.length || !locations.length))" class="rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60">{{ assetForm.processing ? 'Menyimpan...' : (editingAsset ? 'Simpan Perubahan' : 'Simpan Aset') }}</button>
             </div>
           </form>
         </section>
@@ -514,9 +545,10 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import InventoryDatePicker from '@/Components/InventoryDatePicker.vue';
+import { swalConfirm } from '@/Utils/swalConfirm';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -529,10 +561,12 @@ import {
   MapPin,
   Monitor,
   Package,
+  Pencil,
   Plus,
   Printer,
   RefreshCw,
   Search,
+  Trash2,
   Warehouse,
   Wrench,
   X,
@@ -578,11 +612,13 @@ const statusFilter = ref('');
 const mutationSearch = ref('');
 const mutationTypeFilter = ref('');
 const assetModalOpen = ref(false);
+const editingAsset = ref(null);
 const mutationModalOpen = ref(false);
 const historyAsset = ref(null);
 const bastMutation = ref(null);
 const page = usePage();
-const notice = computed(() => page.props.flash?.success || '');
+const flashError = computed(() => page.props.flash?.error || '');
+const flashSuccess = computed(() => page.props.flash?.success || '');
 const hasIpAssets = computed(() => assets.value.some((asset) => Boolean(asset.ipAddress)));
 
 const assetForm = useForm({
@@ -746,11 +782,17 @@ function defaultLocationId() {
 }
 
 function handleAssetCategoryChange() {
+  if (editingAsset.value) return;
   const category = categories.value.find((item) => String(item.id) === String(assetForm.category_id));
   assetForm.asset_code = nextAssetCode(category);
 }
 
+function hasId(items, id) {
+  return items.some((item) => String(item.id) === String(id));
+}
+
 function openAssetModal() {
+  editingAsset.value = null;
   assetForm.reset();
   assetForm.clearErrors();
   const category = categories.value[0];
@@ -770,14 +812,55 @@ function openAssetModal() {
   assetModalOpen.value = true;
 }
 
+function openEditAsset(asset) {
+  editingAsset.value = asset;
+  assetForm.reset();
+  assetForm.clearErrors();
+  Object.assign(assetForm, {
+    asset_code: asset.code,
+    category_id: asset.categoryId,
+    name: asset.name,
+    specification: asset.specification,
+    serial_number: asset.serial,
+    acquired_at: asset.acquiredAt || todayInputValue(),
+    warranty_until: asset.warrantyUntil || '',
+    location_id: asset.locationId,
+    employee_id: asset.employeeId || '',
+    ip_address: asset.ipAddress || '',
+    vlan_id: asset.vlanId || '',
+  });
+  assetModalOpen.value = true;
+}
+
 function saveAsset() {
-  assetForm.post('/gmiit/inventaris/assets', {
+  const options = {
     preserveScroll: true,
     onSuccess: () => {
       assetModalOpen.value = false;
+      editingAsset.value = null;
       assetForm.reset();
     },
+  };
+
+  if (editingAsset.value) {
+    assetForm.put(`/gmiit/inventaris/assets/${editingAsset.value.id}`, options);
+  } else {
+    assetForm.post('/gmiit/inventaris/assets', options);
+  }
+}
+
+async function destroyAsset(asset) {
+  if (asset.mutationCount > 0) return;
+
+  const confirmed = await swalConfirm({
+    title: 'Hapus Aset',
+    text: `Hapus aset "${asset.code} — ${asset.name}"? Data ini tidak bisa dipulihkan.`,
+    confirmButtonText: 'Hapus',
+    confirmButtonColor: '#dc2626',
   });
+  if (!confirmed) return;
+
+  router.delete(`/gmiit/inventaris/assets/${asset.id}`, { preserveScroll: true });
 }
 
 function checkReachability() {

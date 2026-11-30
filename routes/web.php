@@ -288,6 +288,12 @@ Route::get('gmiit/inventaris', [App\Http\Controllers\ItAssetInventoryController:
 Route::post('gmiit/inventaris/assets', [App\Http\Controllers\ItAssetInventoryController::class, 'storeAsset'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
     ->name('gmiit.inventaris.assets.store');
+Route::put('gmiit/inventaris/assets/{asset}', [App\Http\Controllers\ItAssetInventoryController::class, 'updateAsset'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
+    ->name('gmiit.inventaris.assets.update');
+Route::delete('gmiit/inventaris/assets/{asset}', [App\Http\Controllers\ItAssetInventoryController::class, 'destroyAsset'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
+    ->name('gmiit.inventaris.assets.destroy');
 Route::post('gmiit/inventaris/check-reachability', [App\Http\Controllers\ItAssetInventoryController::class, 'checkReachability'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
     ->name('gmiit.inventaris.reachability.check');

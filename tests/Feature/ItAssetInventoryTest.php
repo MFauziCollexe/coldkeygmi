@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\ItAsset;
 use App\Models\ItAssetCategory;
 use App\Models\ItAssetLocation;
+use App\Models\ItAssetMutation;
 use App\Models\ItAssetVlan;
 use App\Services\ItAssetReachabilityChecker;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -145,6 +146,83 @@ class ItAssetInventoryTest extends TestCase
         $this->post('/gmiit/inventaris/assets', $payload)
             ->assertSessionHasErrors('ip_address');
         $this->assertDatabaseCount('it_assets', 1);
+    }
+
+    public function test_asset_can_be_updated_without_bypassing_mutation_for_location_or_pic_changes(): void
+    {
+        [$category, $location] = $this->createMasters();
+        $targetLocation = ItAssetLocation::query()->create([
+            'code' => 'LOC-IT-02',
+            'name' => 'Ruang Operasional',
+            'floor_zone' => 'Lantai 2',
+            'is_active' => true,
+        ]);
+        $employee = $this->makeEmployee();
+        $targetEmployee = $this->makeEmployee('PIC Tujuan');
+        $asset = ItAsset::query()->create($this->assetData($category, $location, [
+            'employee_id' => $employee->id,
+        ]));
+
+        $this->put("/gmiit/inventaris/assets/{$asset->id}", [
+            'asset_code' => 'AST-CMP-002',
+            'category_id' => $category->id,
+            'name' => 'PC Finance Updated',
+            'specification' => 'Core i7, 32GB RAM',
+            'serial_number' => 'SN-PC-UPDATED',
+            'acquired_at' => '2026-11-20',
+            'warranty_until' => '',
+            'location_id' => $targetLocation->id,
+            'employee_id' => $targetEmployee->id,
+            'ip_address' => '',
+            'vlan_id' => '',
+        ])->assertRedirect(route('gmiit.inventaris.index'));
+
+        $this->assertDatabaseHas('it_assets', [
+            'id' => $asset->id,
+            'asset_code' => 'AST-CMP-002',
+            'name' => 'PC Finance Updated',
+            'specification' => 'Core i7, 32GB RAM',
+            'location_id' => $location->id,
+            'employee_id' => $employee->id,
+        ]);
+    }
+
+    public function test_asset_without_mutations_can_be_deleted(): void
+    {
+        [$category, $location] = $this->createMasters();
+        $asset = ItAsset::query()->create($this->assetData($category, $location));
+
+        $this->delete("/gmiit/inventaris/assets/{$asset->id}")
+            ->assertRedirect(route('gmiit.inventaris.index'))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('it_assets', ['id' => $asset->id]);
+    }
+
+    public function test_asset_with_mutation_history_cannot_be_deleted(): void
+    {
+        [$category, $location] = $this->createMasters();
+        $asset = ItAsset::query()->create($this->assetData($category, $location));
+        ItAssetMutation::query()->create([
+            'document_number' => 'MUT/2026/11/001',
+            'asset_id' => $asset->id,
+            'mutation_type' => 'transfer',
+            'mutation_date' => '2026-11-28',
+            'source_location_name' => 'Ruang IT',
+            'source_pic_name' => 'PIC Asal',
+            'target_location_name' => 'Ruang Operasional',
+            'target_pic_name' => 'PIC Tujuan',
+            'condition' => 'Baik / Normal',
+            'previous_status' => 'available',
+            'new_status' => 'in_use',
+            'reason' => 'Pemindahan aset.',
+        ]);
+
+        $this->delete("/gmiit/inventaris/assets/{$asset->id}")
+            ->assertRedirect(route('gmiit.inventaris.index'))
+            ->assertSessionHas('error');
+
+        $this->assertDatabaseHas('it_assets', ['id' => $asset->id]);
     }
 
     public function test_mutation_updates_asset_and_keeps_location_and_pic_snapshots(): void

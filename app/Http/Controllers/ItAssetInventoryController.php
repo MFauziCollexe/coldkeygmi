@@ -29,6 +29,7 @@ class ItAssetInventoryController extends Controller
     {
         $assets = ItAsset::query()
             ->with(['category:id,name', 'location:id,name', 'employee.department:id,name', 'vlan:id,vlan_id,segment_name'])
+            ->withCount('mutations')
             ->orderBy('asset_code')
             ->get()
             ->map(fn (ItAsset $asset) => $this->assetRow($asset))
@@ -95,14 +96,7 @@ class ItAssetInventoryController extends Controller
             ],
         ]);
 
-        if (!empty($data['ip_address'])) {
-            $vlan = ItAssetVlan::query()->findOrFail($data['vlan_id']);
-            if (!Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
-                throw ValidationException::withMessages([
-                    'ip_address' => 'Alamat IP harus berada di dalam subnet VLAN dan bukan alamat network/broadcast.',
-                ]);
-            }
-        }
+        $this->validateAssetIp($data);
 
         ItAsset::query()->create([
             'asset_code' => $data['asset_code'],
@@ -122,6 +116,73 @@ class ItAssetInventoryController extends Controller
 
         return redirect()->route('gmiit.inventaris.index')
             ->with('success', 'Aset berhasil disimpan.');
+    }
+
+    public function updateAsset(Request $request, ItAsset $asset)
+    {
+        $data = $request->validate([
+            'asset_code' => ['required', 'string', 'max:40', Rule::unique('it_assets', 'asset_code')->ignore($asset->id)],
+            'category_id' => [
+                'required',
+                Rule::exists('it_asset_categories', 'id')->where(function ($query) use ($asset) {
+                    $query->where('is_active', true)->orWhere('id', $asset->category_id);
+                }),
+            ],
+            'name' => ['required', 'string', 'max:255'],
+            'specification' => ['required', 'string', 'max:2000'],
+            'serial_number' => ['required', 'string', 'max:120', Rule::unique('it_assets', 'serial_number')->ignore($asset->id)],
+            'acquired_at' => ['required', 'date'],
+            'warranty_until' => ['nullable', 'date', 'after_or_equal:acquired_at'],
+            'ip_address' => ['nullable', 'ipv4', Rule::unique('it_assets', 'ip_address')->ignore($asset->id)],
+            'vlan_id' => [
+                'nullable',
+                'required_with:ip_address',
+                Rule::exists('it_asset_vlans', 'id')->where(function ($query) use ($asset) {
+                    $query->where('is_active', true)->orWhere('id', $asset->vlan_id);
+                }),
+            ],
+        ]);
+
+        $this->validateAssetIp($data);
+
+        $ipAddress = $data['ip_address'] ?? null;
+        $updates = [
+            'asset_code' => $data['asset_code'],
+            'category_id' => $data['category_id'],
+            'name' => $data['name'],
+            'specification' => $data['specification'],
+            'serial_number' => $data['serial_number'],
+            'acquired_at' => $data['acquired_at'],
+            'warranty_until' => $data['warranty_until'] ?? null,
+            'ip_address' => $ipAddress,
+            'vlan_id' => $data['vlan_id'] ?? null,
+        ];
+
+        if ($asset->ip_address !== $ipAddress) {
+            $updates += [
+                'reachability_status' => 'unknown',
+                'ping_latency_ms' => null,
+                'last_checked_at' => null,
+            ];
+        }
+
+        $asset->update($updates);
+
+        return redirect()->route('gmiit.inventaris.index')
+            ->with('success', 'Data aset berhasil diperbarui.');
+    }
+
+    public function destroyAsset(ItAsset $asset)
+    {
+        if ($asset->mutations()->exists()) {
+            return redirect()->route('gmiit.inventaris.index')
+                ->with('error', 'Aset memiliki riwayat mutasi dan tidak dapat dihapus.');
+        }
+
+        $asset->delete();
+
+        return redirect()->route('gmiit.inventaris.index')
+            ->with('success', 'Aset berhasil dihapus.');
     }
 
     public function checkReachability(ItAssetReachabilityChecker $checker)
@@ -239,13 +300,18 @@ class ItAssetInventoryController extends Controller
             'id' => $asset->id,
             'code' => $asset->asset_code,
             'name' => $asset->name,
+            'categoryId' => $asset->category_id,
             'category' => $asset->category->name,
             'serial' => $asset->serial_number,
             'specification' => $asset->specification,
+            'locationId' => $asset->location_id,
             'location' => $asset->location->name,
+            'employeeId' => $asset->employee_id,
             'pic' => $this->assetPicLabel($asset),
+            'vlanId' => $asset->vlan_id,
             'condition' => $asset->condition,
             'status' => $asset->status,
+            'mutationCount' => $asset->mutations_count,
             'acquiredAt' => $asset->acquired_at?->format('Y-m-d'),
             'warrantyUntil' => $asset->warranty_until?->format('Y-m-d'),
             'ipAddress' => $asset->ip_address,
@@ -256,6 +322,20 @@ class ItAssetInventoryController extends Controller
             'pingLatencyMs' => $asset->ping_latency_ms,
             'lastCheckedAt' => $asset->last_checked_at?->toIso8601String(),
         ];
+    }
+
+    private function validateAssetIp(array $data): void
+    {
+        if (empty($data['ip_address'])) {
+            return;
+        }
+
+        $vlan = ItAssetVlan::query()->findOrFail($data['vlan_id']);
+        if (!Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
+            throw ValidationException::withMessages([
+                'ip_address' => 'Alamat IP harus berada di dalam subnet VLAN dan bukan alamat network/broadcast.',
+            ]);
+        }
     }
 
     private function mutationRow(ItAssetMutation $mutation): array
