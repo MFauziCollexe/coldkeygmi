@@ -626,65 +626,194 @@ class OvertimeWorkflowTest extends TestCase
         $this->assertSame($supervisor->id, $overtime->fresh()->spv_reviewed_by);
     }
 
-    public function test_mtc_and_it_employee_overtime_goes_directly_to_manager(): void
+    public function test_maintenance_employee_overtime_goes_directly_to_manager(): void
     {
-        foreach ([
-            ['name' => 'Maintanance', 'code' => 'MNT'],
-            ['name' => 'Information Technology', 'code' => 'IT'],
-        ] as $departmentAttributes) {
-            $department = $this->createDepartment($departmentAttributes);
-            $managerPosition = $this->createPosition($department, [
-                'name' => $departmentAttributes['name'].' Manager',
-                'code' => $departmentAttributes['code'].'-MGR',
-                'is_manager' => true,
-            ]);
-            $manager = $this->createUser([
-                'name' => $departmentAttributes['name'].' Manager',
-                'department' => $department,
-                'position' => $managerPosition,
-            ], 'gmihr_attendance_overtime');
-            $this->createEmployee($manager, [
-                'department_id' => $department->id,
-                'position_id' => $managerPosition->id,
-            ]);
+        $department = $this->createDepartment(['name' => 'Maintanance', 'code' => 'MNT']);
+        $managerPosition = $this->createPosition($department, [
+            'name' => 'Maintenance Manager',
+            'code' => 'MNT-MGR',
+            'is_manager' => true,
+        ]);
+        $manager = $this->createUser([
+            'name' => 'Maintenance Manager',
+            'department' => $department,
+            'position' => $managerPosition,
+        ], 'gmihr_attendance_overtime');
+        $this->createEmployee($manager, [
+            'department_id' => $department->id,
+            'position_id' => $managerPosition->id,
+        ]);
 
-            $requester = $this->createUser([
-                'name' => $departmentAttributes['name'].' Staff',
-                'department' => $department,
-            ], 'gmihr_attendance_overtime');
-            $employee = $this->createEmployee($requester, [
-                'department_id' => $department->id,
-                'reports_to' => null,
-            ]);
+        $requester = $this->createUser([
+            'name' => 'Maintenance Staff',
+            'department' => $department,
+        ], 'gmihr_attendance_overtime');
+        $employee = $this->createEmployee($requester, [
+            'department_id' => $department->id,
+            'reports_to' => null,
+        ]);
 
-            $this->actingAs($requester)
-                ->post(route('overtime.store'), [
-                    'employee_id' => $employee->id,
-                    'overtime_date' => now('Asia/Jakarta')->subDay()->toDateString(),
-                    'start_time' => '18:00',
-                    'end_time' => '20:00',
-                    'reason' => $departmentAttributes['name'].' work after office hours.',
-                ])
-                ->assertRedirect(route('overtime.index'))
-                ->assertSessionHas('success');
+        $this->actingAs($requester)
+            ->post(route('overtime.store'), [
+                'employee_id' => $employee->id,
+                'overtime_date' => now('Asia/Jakarta')->subDay()->toDateString(),
+                'start_time' => '18:00',
+                'end_time' => '20:00',
+                'reason' => 'Maintenance work after office hours.',
+            ])
+            ->assertRedirect(route('overtime.index'))
+            ->assertSessionHas('success');
 
-            $overtime = Overtime::query()->latest('id')->firstOrFail();
-            $this->assertSame('pending_manager', $overtime->status);
+        $overtime = Overtime::query()->latest('id')->firstOrFail();
+        $this->assertSame('pending_manager', $overtime->status);
+        $this->assertNull($overtime->approval_route);
 
-            $this->actingAs($manager)
-                ->from(route('overtime.index'))
-                ->put(route('overtime.update', $overtime), [
-                    'status' => 'approved',
-                    'review_notes' => 'Approved by '.$departmentAttributes['name'].' Manager.',
-                ])
-                ->assertRedirect(route('overtime.index'))
-                ->assertSessionHas('success');
+        $this->actingAs($manager)
+            ->from(route('overtime.index'))
+            ->put(route('overtime.update', $overtime), [
+                'status' => 'approved',
+                'review_notes' => 'Approved by Maintenance Manager.',
+            ])
+            ->assertRedirect(route('overtime.index'))
+            ->assertSessionHas('success');
 
-            $overtime->refresh();
-            $this->assertSame('approved', $overtime->status);
-            $this->assertSame($manager->id, $overtime->manager_reviewed_by);
-            $this->assertNull($overtime->spv_reviewed_by);
-        }
+        $overtime->refresh();
+        $this->assertSame('approved', $overtime->status);
+        $this->assertSame($manager->id, $overtime->manager_reviewed_by);
+        $this->assertNull($overtime->spv_reviewed_by);
+    }
+
+    public function test_new_it_overtime_requires_fauzi_then_only_nazumah(): void
+    {
+        config([
+            'overtime.it_first_approver_account' => 'fauzi',
+            'overtime.it_final_approver_account' => 'nazumah',
+        ]);
+
+        $it = $this->createDepartment(['name' => 'Information Technology', 'code' => 'IT']);
+        $ops = $this->createDepartment(['name' => 'Operations', 'code' => 'OPS']);
+        $fauziPosition = $this->createPosition($it, [
+            'name' => 'IT System Support',
+            'code' => 'IT-SYS',
+        ]);
+        $fauzi = $this->createUser([
+            'name' => 'Fauzi',
+            'account' => 'fauzi',
+            'department' => $it,
+            'position' => $fauziPosition,
+        ], 'gmihr_attendance_overtime');
+        $this->createEmployee($fauzi, [
+            'department_id' => $it->id,
+            'position_id' => $fauziPosition->id,
+        ]);
+
+        $opsManagerPosition = $this->createPosition($ops, [
+            'name' => 'Operations Manager',
+            'code' => 'OPS-MGR',
+            'is_manager' => true,
+        ]);
+        $nazumah = $this->createUser([
+            'name' => 'Nazumah A',
+            'account' => 'nazumah',
+            'department' => $ops,
+            'position' => $opsManagerPosition,
+        ], 'gmihr_attendance_overtime');
+        $this->createEmployee($nazumah, [
+            'department_id' => $ops->id,
+            'position_id' => $opsManagerPosition->id,
+        ]);
+
+        $otherOpsManagerPosition = $this->createPosition($ops, [
+            'name' => 'Other Operations Manager',
+            'code' => 'OPS-MGR-OTHER',
+            'is_manager' => true,
+        ]);
+        $otherOpsManager = $this->createUser([
+            'name' => 'Other Operations Manager',
+            'account' => 'other-ops-manager',
+            'department' => $ops,
+            'position' => $otherOpsManagerPosition,
+        ], 'gmihr_attendance_overtime');
+        $this->createEmployee($otherOpsManager, [
+            'department_id' => $ops->id,
+            'position_id' => $otherOpsManagerPosition->id,
+        ]);
+
+        $requester = $this->createUser([
+            'name' => 'IT Staff',
+            'department' => $it,
+        ], 'gmihr_attendance_overtime');
+        $employee = $this->createEmployee($requester, [
+            'department_id' => $it->id,
+            'reports_to' => null,
+        ]);
+
+        $legacyOvertime = $this->createOvertime($requester, $employee);
+        $legacyOvertime->update(['status' => 'pending_manager']);
+
+        $this->actingAs($otherOpsManager)
+            ->put(route('overtime.update', $legacyOvertime), [
+                'status' => 'approved',
+                'review_notes' => 'Existing request keeps its original approval route.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSame('approved', $legacyOvertime->fresh()->status);
+        $this->assertNull($legacyOvertime->fresh()->approval_route);
+
+        $this->actingAs($requester)
+            ->post(route('overtime.store'), [
+                'employee_id' => $employee->id,
+                'overtime_date' => now('Asia/Jakarta')->subDay()->toDateString(),
+                'start_time' => '18:00',
+                'end_time' => '20:00',
+                'reason' => 'Support installation after office hours.',
+            ])
+            ->assertRedirect(route('overtime.index'))
+            ->assertSessionHas('success');
+
+        $overtime = Overtime::query()->latest('id')->firstOrFail();
+        $this->assertSame('it_fauzi_ops_nazumah', $overtime->approval_route);
+        $this->assertSame('pending_spv', $overtime->status);
+
+        $this->actingAs($nazumah)
+            ->put(route('overtime.update', $overtime), [
+                'status' => 'approved',
+                'review_notes' => 'The manager cannot skip Fauzi.',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($fauzi)
+            ->put(route('overtime.update', $overtime), [
+                'status' => 'approved',
+                'review_notes' => 'Approved by Fauzi.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Persetujuan Fauzi selesai. Permintaan diteruskan ke Manager Ops Nazumah.');
+
+        $overtime->refresh();
+        $this->assertSame('pending_manager', $overtime->status);
+        $this->assertSame($fauzi->id, $overtime->spv_reviewed_by);
+
+        $this->actingAs($otherOpsManager)
+            ->put(route('overtime.update', $overtime), [
+                'status' => 'approved',
+                'review_notes' => 'Only Nazumah may approve IT overtime at this stage.',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($nazumah)
+            ->put(route('overtime.update', $overtime), [
+                'status' => 'approved',
+                'review_notes' => 'Approved by Nazumah.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Permintaan overtime telah disetujui Manager Ops Nazumah.');
+
+        $overtime->refresh();
+        $this->assertSame('approved', $overtime->status);
+        $this->assertSame($nazumah->id, $overtime->manager_reviewed_by);
     }
 
     public function test_andrian_can_view_overtime_requests_from_all_departments(): void

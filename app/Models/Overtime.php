@@ -21,6 +21,7 @@ class Overtime extends Model
         'reason',
         'attachment_path',
         'attachment_original_name',
+        'approval_route',
         'status',
         'reviewed_by',
         'reviewed_at',

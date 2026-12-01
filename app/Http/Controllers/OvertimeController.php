@@ -28,6 +28,8 @@ class OvertimeController extends Controller
 
     private const ACCESS_MODULE = 'overtime';
 
+    private const IT_APPROVAL_ROUTE = 'it_fauzi_ops_nazumah';
+
     protected function accessRules(): AccessRuleService
     {
         return app(AccessRuleService::class);
@@ -135,8 +137,16 @@ class OvertimeController extends Controller
         return $this->accessRules()->allows($userId, self::ACCESS_MODULE, 'delete_request');
     }
 
-    private function initialApprovalStatus(Employee $employee): string
+    private function initialApprovalStatus(Employee $employee, ?string $approvalRoute = null): string
     {
+        if ($approvalRoute === self::IT_APPROVAL_ROUTE) {
+            $firstApprover = $this->configuredItApprover('it_first_approver_account');
+
+            return (int) $employee->user_id === (int) ($firstApprover?->user_id ?? 0)
+                ? 'pending_manager'
+                : 'pending_spv';
+        }
+
         $reportingTo = $this->reportingToEmployee($employee);
         if ($reportingTo?->user && $this->isSupervisor($reportingTo->user_id)) {
             return 'pending_spv';
@@ -157,13 +167,57 @@ class OvertimeController extends Controller
             && ($employee->position?->is_active ?? true);
     }
 
+    private function departmentCodeFor(Employee $employee): string
+    {
+        return strtoupper(trim((string) Department::query()
+            ->whereKey($employee->department_id)
+            ->value('code')));
+    }
+
+    private function approvalRouteFor(Employee $employee): ?string
+    {
+        return $this->departmentCodeFor($employee) === 'IT'
+            ? self::IT_APPROVAL_ROUTE
+            : null;
+    }
+
+    private function configuredItApprover(string $configKey): ?Employee
+    {
+        $account = trim((string) config("overtime.{$configKey}"));
+        if ($account === '') {
+            return null;
+        }
+
+        return Employee::query()
+            ->with(['user', 'position'])
+            ->whereHas('user', fn ($query) => $query->where('account', $account))
+            ->first();
+    }
+
     private function supportsDirectManagerApproval(Employee $employee): bool
     {
-        $departmentCode = strtoupper((string) Department::query()
-            ->whereKey($employee->department_id)
-            ->value('code'));
+        $departmentCode = $this->departmentCodeFor($employee);
 
         return in_array($departmentCode, ['MNT', 'MTC', 'IT'], true);
+    }
+
+    private function approvalStageLabel(Overtime $overtime): string
+    {
+        if ($overtime->approval_route === self::IT_APPROVAL_ROUTE) {
+            return match ($overtime->status) {
+                'pending_spv' => 'Menunggu Fauzi',
+                'pending_manager' => 'Menunggu Manager Ops (Nazumah)',
+                'pending' => 'Menunggu Fauzi',
+                default => ucfirst((string) $overtime->status),
+            };
+        }
+
+        return match ($overtime->status) {
+            'pending_spv' => 'Menunggu SPV',
+            'pending_manager' => 'Menunggu Manager',
+            'pending' => 'Menunggu SPV',
+            default => ucfirst((string) $overtime->status),
+        };
     }
 
     private function canViewOvertime(Overtime $overtime, int $userId): bool
@@ -214,6 +268,28 @@ class OvertimeController extends Controller
 
     private function approvalConfigurationError(Employee $employee): ?string
     {
+        if ($this->approvalRouteFor($employee) === self::IT_APPROVAL_ROUTE) {
+            $firstApprover = $this->configuredItApprover('it_first_approver_account');
+            if (! $this->isActiveReportingApprover($firstApprover) || ! $firstApprover?->user_id) {
+                return 'Approver lembur IT Fauzi harus memiliki akun dan status aktif.';
+            }
+
+            $manager = $this->configuredItApprover('it_final_approver_account');
+            if (
+                ! $this->isActiveReportingApprover($manager)
+                || ! $manager?->user_id
+                || ! $this->isManager($manager->user_id)
+            ) {
+                return 'Manager Ops Nazumah harus memiliki akun manager yang aktif.';
+            }
+
+            if (! $this->canApproveDepartment((int) $manager->user_id, (int) $employee->department_id)) {
+                return 'Manager Ops Nazumah belum memiliki akses approval untuk departemen IT.';
+            }
+
+            return null;
+        }
+
         $reportingTo = $this->reportingToEmployee($employee);
         $hasReportingTo = (int) ($employee->reports_to ?? 0) > 0;
         $hasActiveAssignedApprover = $this->isActiveReportingApprover($reportingTo);
@@ -270,6 +346,32 @@ class OvertimeController extends Controller
         }
 
         $isSubmitter = (int) $overtime->user_id === $userId;
+
+        if ($overtime->approval_route === self::IT_APPROVAL_ROUTE) {
+            if ($isSubmitter) {
+                return false;
+            }
+
+            if ($overtime->status === 'pending_spv') {
+                $firstApprover = $this->configuredItApprover('it_first_approver_account');
+
+                return $this->isActiveReportingApprover($firstApprover)
+                    && (int) ($firstApprover?->user_id ?? 0) === $userId;
+            }
+
+            if ($overtime->status === 'pending_manager') {
+                $manager = $this->configuredItApprover('it_final_approver_account');
+                $departmentId = (int) ($employee->department_id ?? 0);
+
+                return $this->isActiveReportingApprover($manager)
+                    && $this->isManager($userId)
+                    && (int) ($manager?->user_id ?? 0) === $userId
+                    && $departmentId > 0
+                    && $this->canApproveDepartment($userId, $departmentId);
+            }
+
+            return false;
+        }
 
         if ($overtime->status === 'pending_spv') {
             $supervisor = $this->reportingToEmployee($employee);
@@ -359,7 +461,7 @@ class OvertimeController extends Controller
             $query = $query
                 ->with([
                     'employee:id,user_id,name,alias_name,nik,department_id,position_id,reports_to',
-                    'employee.department:id,name',
+                    'employee.department:id,name,code',
                     'employee.position:id,name',
                     'user:id,name,email,department_id',
                     'user.department:id,name',
@@ -535,12 +637,7 @@ class OvertimeController extends Controller
 
         $overtimes->getCollection()->transform(function (Overtime $overtime) use ($userId) {
             $overtime->can_approve = $this->canApproveStage($overtime, (int) $userId);
-            $overtime->approval_stage_label = match ($overtime->status) {
-                'pending_spv' => 'Menunggu SPV',
-                'pending_manager' => 'Menunggu Manager',
-                'pending' => 'Menunggu SPV',
-                default => ucfirst((string) $overtime->status),
-            };
+            $overtime->approval_stage_label = $this->approvalStageLabel($overtime);
 
             return $overtime;
         });
@@ -759,6 +856,7 @@ class OvertimeController extends Controller
         } else {
             $overtime->load(['user', 'user.department', 'reviewer']);
         }
+        $overtime->approval_stage_label = $this->approvalStageLabel($overtime);
 
         $targetDeptId = (int) optional($overtime->employee)->department_id;
         if ($targetDeptId <= 0) {
@@ -922,8 +1020,11 @@ class OvertimeController extends Controller
             $payload = $data;
             $payload['employee_id'] = (int) $empId;
             $employee = $employees->get($empId);
+            $payload['approval_route'] = $employee
+                ? $this->approvalRouteFor($employee)
+                : null;
             $payload['status'] = $employee
-                ? $this->initialApprovalStatus($employee)
+                ? $this->initialApprovalStatus($employee, $payload['approval_route'])
                 : 'pending_manager';
             $payload['attachment_original_name'] = $attachmentOriginalName;
             $payload['attachment_path'] = $attachmentPath;
@@ -1052,13 +1153,15 @@ class OvertimeController extends Controller
         $reviewerId = (int) Auth::id();
         $isApproval = $data['status'] === 'approved';
         $newStatus = '';
+        $approvalRoute = null;
 
-        DB::transaction(function () use ($request, $overtime, $data, $reviewerId, $isApproval, $userId, &$newStatus) {
+        DB::transaction(function () use ($request, $overtime, $data, $reviewerId, $isApproval, $userId, &$newStatus, &$approvalRoute) {
             $lockedOvertime = Overtime::query()
                 ->whereKey($overtime->id)
                 ->lockForUpdate()
                 ->firstOrFail();
             $lockedOvertime->loadMissing(['employee:id,user_id,department_id,position_id,reports_to', 'user:id,department_id']);
+            $approvalRoute = $lockedOvertime->approval_route;
 
             if (! $this->canApproveStage($lockedOvertime, (int) $userId)) {
                 abort(403, 'Pengajuan ini belum berada pada tahap persetujuan Anda.');
@@ -1130,11 +1233,17 @@ class OvertimeController extends Controller
             );
         });
 
-        $message = match ($newStatus) {
-            'pending_manager' => 'Persetujuan SPV selesai. Permintaan diteruskan ke Manager.',
-            'approved' => 'Permintaan overtime telah disetujui Manager.',
-            default => 'Permintaan overtime telah ditolak.',
-        };
+        $message = $approvalRoute === self::IT_APPROVAL_ROUTE
+            ? match ($newStatus) {
+                'pending_manager' => 'Persetujuan Fauzi selesai. Permintaan diteruskan ke Manager Ops Nazumah.',
+                'approved' => 'Permintaan overtime telah disetujui Manager Ops Nazumah.',
+                default => 'Permintaan overtime telah ditolak.',
+            }
+            : match ($newStatus) {
+                'pending_manager' => 'Persetujuan SPV selesai. Permintaan diteruskan ke Manager.',
+                'approved' => 'Permintaan overtime telah disetujui Manager.',
+                default => 'Permintaan overtime telah ditolak.',
+            };
 
         return redirect()->back()->with('success', $message);
     }

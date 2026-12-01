@@ -108,7 +108,7 @@
               </div>
 
               <div v-if="overtime.spv_reviewed_by" class="flex items-start justify-between gap-4 border-b border-slate-700/60 pb-3">
-                <div class="text-sm text-slate-400">Review SPV</div>
+                <div class="text-sm text-slate-400">{{ overtime.approval_route === 'it_fauzi_ops_nazumah' ? 'Review Fauzi' : 'Review SPV' }}</div>
                 <div class="max-w-[62%] text-right">
                   {{ overtime.spv_approver?.name || '-' }} · {{ formatDate(overtime.spv_reviewed_at) }}
                   <div v-if="overtime.spv_review_notes" class="whitespace-pre-wrap text-slate-300">{{ overtime.spv_review_notes }}</div>
@@ -116,7 +116,7 @@
               </div>
 
               <div v-if="overtime.manager_reviewed_by" class="flex items-start justify-between gap-4 border-b border-slate-700/60 pb-3">
-                <div class="text-sm text-slate-400">Review Manager</div>
+                <div class="text-sm text-slate-400">{{ overtime.approval_route === 'it_fauzi_ops_nazumah' ? 'Review Manager Ops' : 'Review Manager' }}</div>
                 <div class="max-w-[62%] text-right">
                   {{ overtime.manager_approver?.name || '-' }} · {{ formatDate(overtime.manager_reviewed_at) }}
                   <div v-if="overtime.manager_review_notes" class="whitespace-pre-wrap text-slate-300">{{ overtime.manager_review_notes }}</div>
