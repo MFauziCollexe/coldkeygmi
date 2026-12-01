@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ->runInBackground();
 
         $schedule->command('cold-storage:export-locations')
-            ->dailyAt('23:59')
+            ->dailyAt('00:00')
             ->timezone('Asia/Jakarta')
             ->withoutOverlapping()
             ->runInBackground();

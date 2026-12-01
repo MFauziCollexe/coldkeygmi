@@ -254,11 +254,10 @@
         </section>
       </main>
 
-      <div v-if="assetModalOpen" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" @click.self="assetModalOpen = false">
+      <div v-if="assetModalOpen" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4">
         <section role="dialog" aria-modal="true" aria-labelledby="asset-modal-title" class="my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
           <header class="flex items-center justify-between rounded-t-2xl bg-[#203c4a] px-6 py-5 text-white">
             <h2 id="asset-modal-title" class="text-lg font-bold">{{ editingAsset ? 'Edit Data Aset' : 'Registrasi Aset IT Baru' }}</h2>
-            <button type="button" class="rounded-lg p-2 text-slate-300 hover:bg-white/10 hover:text-white" aria-label="Tutup" @click="assetModalOpen = false"><X class="h-5 w-5" aria-hidden="true" /></button>
           </header>
           <form class="asset-modal-form space-y-4 p-6" @submit.prevent="saveAsset">
             <p v-if="!editingAsset && (!categories.length || !locations.length)" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
