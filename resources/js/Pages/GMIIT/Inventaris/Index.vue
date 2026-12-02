@@ -84,7 +84,7 @@
             <label class="relative block">
               <span class="sr-only">Cari aset</span>
               <Search class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <input v-model="assetSearch" type="search" placeholder="Cari kode/nama aset, kategori, SN, spesifikasi, IP, PIC, atau lokasi..." class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
+              <input v-model="assetSearch" type="search" placeholder="Cari kode/nama aset, kategori, SN, spesifikasi, IP, atau PIC..." class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
             </label>
             <select v-model="categoryFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-orange-400">
               <option value="">Semua Kategori</option>
@@ -655,7 +655,6 @@ const filteredAssets = computed(() => {
       asset.category,
       asset.serial,
       asset.specification,
-      asset.location,
       asset.pic,
       asset.ipAddress,
       asset.vlanName,
