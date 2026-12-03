@@ -105,6 +105,7 @@
               <table class="w-full min-w-[1280px] border-collapse text-left">
                 <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
                   <tr>
+                    <th class="whitespace-nowrap px-5 py-4">No</th>
                     <th class="px-5 py-4">Kode Aset &amp; SN</th>
                     <th class="px-5 py-4">Perangkat &amp; Spesifikasi</th>
                     <th class="px-5 py-4">Kategori</th>
@@ -114,7 +115,8 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  <tr v-for="asset in filteredAssets" :key="asset.id" class="align-top transition hover:bg-orange-50/30">
+                  <tr v-for="(asset, index) in filteredAssets" :key="asset.id" class="align-top transition hover:bg-orange-50/30">
+                    <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-500">{{ index + 1 }}</td>
                     <td class="whitespace-nowrap px-5 py-4">
                       <p class="font-mono text-sm font-bold text-orange-600">{{ asset.code }}</p>
                       <p class="mt-1 text-xs text-slate-400">SN: {{ asset.serial }}</p>
@@ -174,7 +176,7 @@
                     </td>
                   </tr>
                   <tr v-if="filteredAssets.length === 0">
-                    <td colspan="6" class="px-5 py-12 text-center text-sm text-slate-500">Tidak ada aset yang sesuai dengan pencarian.</td>
+                    <td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">Tidak ada aset yang sesuai dengan pencarian.</td>
                   </tr>
                 </tbody>
               </table>
@@ -589,6 +591,7 @@ const employees = computed(() => props.employees);
 
 const assetStatuses = [
   { value: 'in_use', label: 'In Use (Digunakan)' },
+  { value: 'on_progress', label: 'On Progress (Dikerjakan)' },
   { value: 'available', label: 'Available (Gudang IT)' },
   { value: 'maintenance', label: 'Maintenance (Servis)' },
   { value: 'retired', label: 'Retired (Afkir)' },
@@ -746,6 +749,7 @@ function statusLabel(status) {
 function statusClasses(status) {
   return {
     in_use: 'bg-emerald-50 text-emerald-700',
+    on_progress: 'bg-violet-50 text-violet-700',
     available: 'bg-sky-50 text-sky-700',
     maintenance: 'bg-amber-50 text-amber-700',
     retired: 'bg-slate-100 text-slate-500',

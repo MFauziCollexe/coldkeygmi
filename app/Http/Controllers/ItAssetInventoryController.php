@@ -19,7 +19,7 @@ use Inertia\Inertia;
 
 class ItAssetInventoryController extends Controller
 {
-    private const STATUSES = ['in_use', 'available', 'maintenance', 'retired'];
+    private const STATUSES = ['in_use', 'on_progress', 'available', 'maintenance', 'retired'];
 
     private const CONDITIONS = ['Baik / Normal', 'Rusak Ringan (Servis)', 'Rusak Berat'];
 

@@ -269,6 +269,37 @@ class ItAssetInventoryTest extends TestCase
         $this->assertStringStartsWith('MUT/2026/11/', \App\Models\ItAssetMutation::query()->value('document_number'));
     }
 
+    public function test_mutation_can_set_asset_status_to_on_progress(): void
+    {
+        [$category, $location] = $this->createMasters();
+        $employee = $this->makeEmployee();
+        $asset = ItAsset::query()->create($this->assetData($category, $location, [
+            'employee_id' => $employee->id,
+            'status' => 'in_use',
+        ]));
+
+        $this->post('/gmiit/inventaris/mutations', [
+            'asset_id' => $asset->id,
+            'mutation_type' => 'transfer',
+            'mutation_date' => '2026-11-28',
+            'target_location_id' => $location->id,
+            'target_employee_id' => $employee->id,
+            'condition' => 'Baik / Normal',
+            'new_status' => 'on_progress',
+            'reason' => 'Pengerjaan perangkat sedang berlangsung.',
+        ])->assertRedirect(route('gmiit.inventaris.index'));
+
+        $this->assertDatabaseHas('it_assets', [
+            'id' => $asset->id,
+            'status' => 'on_progress',
+        ]);
+        $this->assertDatabaseHas('it_asset_mutations', [
+            'asset_id' => $asset->id,
+            'previous_status' => 'in_use',
+            'new_status' => 'on_progress',
+        ]);
+    }
+
     public function test_master_data_in_use_by_assets_cannot_be_deleted(): void
     {
         [$category, $location] = $this->createMasters();
