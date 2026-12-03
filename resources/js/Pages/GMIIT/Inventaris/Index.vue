@@ -119,7 +119,7 @@
                     <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-500">{{ index + 1 }}</td>
                     <td class="whitespace-nowrap px-5 py-4">
                       <p class="font-mono text-sm font-bold text-orange-600">{{ asset.code }}</p>
-                      <p class="mt-1 text-xs text-slate-400">SN: {{ asset.serial }}</p>
+                      <p class="mt-1 whitespace-normal break-all text-xs text-slate-400">SN: {{ asset.serial }}</p>
                     </td>
                     <td class="max-w-[360px] px-5 py-4">
                       <p class="font-semibold text-slate-800">{{ asset.name }}</p>
