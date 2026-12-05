@@ -480,5 +480,37 @@ return [
                 ],
             ],
         ],
+        'cold_chain_dashboard' => [
+            'abilities' => [
+                'view' => [
+                    ['type' => 'admin'],
+                    ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                ],
+                'create_inbound' => [
+                    ['type' => 'admin'],
+                    ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                ],
+                'create_outbound' => [
+                    ['type' => 'admin'],
+                    ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                ],
+                'create_repack' => [
+                    ['type' => 'admin'],
+                    ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                ],
+                'manage_activities' => [
+                    ['type' => 'admin'],
+                    ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                ],
+                'manage_repack_shifts' => [
+                    ['type' => 'admin'],
+                    ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                ],
+                'view_repack_schedule' => [
+                    ['type' => 'admin'],
+                    ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                ],
+            ],
+        ],
     ],
 ];

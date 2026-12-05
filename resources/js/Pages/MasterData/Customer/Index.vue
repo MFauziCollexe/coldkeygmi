@@ -4,9 +4,8 @@
       <div class="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 class="text-2xl font-bold">Customer</h2>
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <input ref="fileInput" type="file" accept=".csv,.xls,.xlsx" class="hidden" @change="handleFileSelect" />
-          <button type="button" class="bg-emerald-600 px-4 py-2 rounded text-white disabled:cursor-not-allowed disabled:opacity-60" :disabled="isUploadLoading" @click="triggerFileInput">
-            {{ isUploadLoading ? 'Memproses...' : 'Import Customer' }}
+          <button type="button" class="bg-emerald-600 px-4 py-2 rounded text-white disabled:cursor-not-allowed disabled:opacity-60" :disabled="isRefreshing" @click="refresh">
+            {{ isRefreshing ? 'Memperbarui...' : 'Refresh' }}
           </button>
           <input v-model="filters.search" @input="onSearchInput" placeholder="Search customer..." class="px-3 py-2 rounded bg-slate-800 text-sm" />
           <select v-model="filters.customer_type" @change="fetch" class="px-3 py-2 rounded bg-slate-800 text-sm">
@@ -14,12 +13,14 @@
             <option value="company">Company</option>
             <option value="individual">Individual</option>
           </select>
-          <Link href="/master-data/customer/create" class="bg-indigo-600 px-4 py-2 rounded text-white">New Customer</Link>
         </div>
       </div>
 
-      <div v-if="uploadMessage" :class="uploadMessage.type === 'success' ? 'mb-4 rounded border border-emerald-500 bg-emerald-900/40 p-3 text-sm text-emerald-300' : 'mb-4 rounded border border-rose-500 bg-rose-900/40 p-3 text-sm text-rose-300'">
-        {{ uploadMessage.text }}
+      <div v-if="page.props.flash?.success" class="mb-4 rounded border border-emerald-500 bg-emerald-900/40 p-3 text-sm text-emerald-300">
+        {{ page.props.flash.success }}
+      </div>
+      <div v-if="page.props.flash?.error" class="mb-4 rounded border border-rose-500 bg-rose-900/40 p-3 text-sm text-rose-300">
+        {{ page.props.flash.error }}
       </div>
 
       <div class="bg-slate-800 rounded p-4">
@@ -32,12 +33,11 @@
               <th>Type</th>
               <th>Phone</th>
               <th>Email</th>
-              <th></th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="!customers.data || customers.data.length === 0" class="border-t border-slate-700">
-              <td colspan="6" class="py-8 text-center text-slate-400">No customers found.</td>
+              <td colspan="5" class="py-8 text-center text-slate-400">No customers found.</td>
             </tr>
             <tr v-for="item in customers.data" :key="item.id" class="border-t border-slate-700 text-sm">
               <td class="py-3">
@@ -48,10 +48,6 @@
               <td class="capitalize">{{ item.customer_type }}</td>
               <td>{{ item.phone || '-' }}</td>
               <td>{{ item.email || '-' }}</td>
-              <td class="text-right whitespace-nowrap">
-                <Link :href="`/master-data/customer/${item.id}/edit`" class="text-indigo-400 mr-2">Edit</Link>
-                <button type="button" @click="destroy(item.id)" class="text-red-400">Delete</button>
-              </td>
             </tr>
           </tbody>
         </table>
@@ -80,10 +76,6 @@
                 <div class="break-all text-right">{{ item.email || '-' }}</div>
               </div>
             </div>
-            <div class="mt-4 flex flex-wrap gap-2">
-              <Link :href="`/master-data/customer/${item.id}/edit`" class="inline-flex items-center justify-center rounded bg-indigo-600 px-3 py-2 text-sm text-white">Edit</Link>
-              <button type="button" @click="destroy(item.id)" class="rounded bg-rose-600 px-3 py-2 text-sm text-white">Delete</button>
-            </div>
           </div>
         </div>
 
@@ -97,8 +89,7 @@
 
 <script setup>
 import { reactive, computed, ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
@@ -108,15 +99,14 @@ const props = defineProps({
   filters: Object,
 });
 
+const page = usePage();
 const customers = computed(() => props.customers);
 const filters = reactive({
   search: props.filters?.search || '',
   customer_type: props.filters?.customer_type || '',
 });
 
-const fileInput = ref(null);
-const isUploadLoading = ref(false);
-const uploadMessage = ref(null);
+const isRefreshing = ref(false);
 
 let searchTimer = null;
 function onSearchInput() {
@@ -132,64 +122,19 @@ function fetch(page = 1) {
   router.get('/master-data/customer', params, { preserveState: true, preserveScroll: true });
 }
 
-function triggerFileInput() {
-  uploadMessage.value = null;
-  fileInput.value?.click();
-}
-
-async function handleFileSelect(event) {
-  const file = event.target.files?.[0];
-  event.target.value = '';
-  if (!file) return;
-
-  const extension = file.name.split('.').pop()?.toLowerCase();
-  if (!['csv', 'xls', 'xlsx'].includes(extension)) {
-    uploadMessage.value = { type: 'error', text: 'File harus berformat CSV atau Excel.' };
-    return;
-  }
-
-  isUploadLoading.value = true;
-  uploadMessage.value = null;
-  const formData = new FormData();
-  formData.append('file', file);
-
-  try {
-    const response = await window.fetch('/master-data/customer/import', {
-      method: 'POST',
-      body: formData,
-      headers: {
-        Accept: 'application/json',
-        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-        'X-Requested-With': 'XMLHttpRequest',
-      },
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Gagal mengimport Customer.');
-    uploadMessage.value = { type: 'success', text: data.message || 'Import Customer berhasil.' };
-    router.reload({ only: ['customers'], preserveState: false, preserveScroll: true });
-  } catch (error) {
-    uploadMessage.value = { type: 'error', text: error.message || 'Terjadi kesalahan saat import Customer.' };
-  } finally {
-    isUploadLoading.value = false;
-  }
-}
-
-function next() {
-  if (customers.value.next_page_url) fetch(customers.value.current_page + 1);
-}
-
-function prev() {
-  if (customers.value.prev_page_url) fetch(customers.value.current_page - 1);
-}
-
-async function destroy(id) {
+async function refresh() {
   const ok = await swalConfirm({
-    title: 'Delete Customer',
-    text: 'Delete customer ini?',
-    confirmButtonText: 'Delete',
-    confirmButtonColor: '#dc2626',
+    title: 'Refresh Customer dari Odoo?',
+    text: 'Data customer akan disamakan dengan Odoo. Customer yang tidak ditemukan di Odoo akan dihapus permanen, sehingga nama relasi pada riwayat lama mungkin tidak lagi tampil. Jika customer tersebut masih ditugaskan ke user, refresh akan dibatalkan sampai penugasan diperbarui.',
+    confirmButtonText: 'Refresh',
+    confirmButtonColor: '#059669',
   });
   if (!ok) return;
-  router.delete(`/master-data/customer/${id}`);
+
+  router.post('/master-data/customer/refresh', {}, {
+    preserveScroll: true,
+    onStart: () => { isRefreshing.value = true; },
+    onFinish: () => { isRefreshing.value = false; },
+  });
 }
 </script>

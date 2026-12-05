@@ -9,7 +9,9 @@
       :class="[
         'w-full pl-3 pr-10 py-2 border focus:outline-none',
         variant === 'light' ? 'bg-white text-slate-900 border-slate-300' : 'bg-slate-800 text-slate-100 border-slate-700',
-        open ? (openUp ? 'rounded-b rounded-t-none' : 'rounded-t rounded-b-none') : 'rounded',
+        open
+          ? (keepRounded ? 'rounded' : (openUp ? 'rounded-b rounded-t-none' : 'rounded-t rounded-b-none'))
+          : 'rounded',
         inputClass,
       ]"
       @focus="open = true"
@@ -21,7 +23,9 @@
       :class="[
         'absolute right-0 top-0 h-full w-10 border-l border-r border-y text-sm leading-none flex items-center justify-center',
         variant === 'light' ? 'bg-white text-slate-500 border-slate-300' : 'bg-slate-800 text-slate-100 border-slate-700',
-        open ? (openUp ? 'rounded-br-none rounded-tr' : 'rounded-tr-none rounded-br') : 'rounded-r',
+        open
+          ? (keepRounded ? 'rounded-r' : (openUp ? 'rounded-br-none rounded-tr' : 'rounded-tr-none rounded-br'))
+          : 'rounded-r',
         buttonClass,
       ]"
       @click="toggleOpen"
@@ -120,6 +124,10 @@ const props = defineProps({
     default: false,
   },
   required: {
+    type: Boolean,
+    default: false,
+  },
+  keepRounded: {
     type: Boolean,
     default: false,
   },

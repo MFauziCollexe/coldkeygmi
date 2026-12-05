@@ -27,6 +27,12 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping()
             ->runInBackground();
 
+        $schedule->command('customers:sync-odoo')
+            ->dailyAt('00:00')
+            ->timezone('Asia/Jakarta')
+            ->withoutOverlapping()
+            ->runInBackground();
+
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(

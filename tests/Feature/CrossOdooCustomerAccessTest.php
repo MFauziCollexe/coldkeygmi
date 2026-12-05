@@ -13,7 +13,7 @@ class CrossOdooCustomerAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_customer_assignment_scopes_odoo_options_while_unassigned_users_keep_all_customers(): void
+    public function test_customer_options_and_product_names_come_from_active_master_customers(): void
     {
         $assignedCustomer = Customer::create([
             'name' => 'CITRA RASA MAKMUR INVESTINDO, PT',
@@ -55,8 +55,10 @@ class CrossOdooCustomerAccessTest extends TestCase
             $this->createUser(),
         );
 
-        $this->assertSame([501, 502, 503, 504], array_column($unassignedOptions[0], 'customer_id'));
-        $this->assertSame([11, 12, 13, 14], array_column($unassignedOptions[1], 'product_id'));
+        $this->assertSame([501, 502], array_column($unassignedOptions[0], 'customer_id'));
+        $this->assertSame([11, 12], array_column($unassignedOptions[1], 'product_id'));
+        $this->assertSame('Other Customer', $unassignedOptions[0][1]['customer_name']);
+        $this->assertSame('Other Customer', $unassignedOptions[1][1]['customer_name']);
         $this->assertNotContains((int) $otherCustomer->customers_id_odoo, array_column($assignedOptions[0], 'customer_id'));
         $this->assertNotContains((int) $inactiveCustomer->customers_id_odoo, array_column($assignedOptions[0], 'customer_id'));
     }

@@ -9,10 +9,19 @@ use InvalidArgumentException;
 class BillingLedgerService
 {
     /**
+     * @param  array<int, array{customer_id: int, customer_name: string}>  $customers
      * @return array{customers: array<int, array<string, mixed>>, products: array<int, array<string, mixed>>}
      */
-    public function catalog(OdooXmlRpcService $odoo): array
+    public function catalog(OdooXmlRpcService $odoo, array $customers): array
     {
+        $customerNamesById = [];
+        foreach ($customers as $customer) {
+            $customerId = filter_var($customer['customer_id'] ?? null, FILTER_VALIDATE_INT);
+            if (is_int($customerId) && $customerId > 0) {
+                $customerNamesById[$customerId] = (string) $customer['customer_name'];
+            }
+        }
+
         $templates = $odoo->searchRead(
             'product.template',
             ['id', 'name', 'default_code', 'x_studio_customer', 'cdp_pallet_mezzanine_qty'],
@@ -24,18 +33,23 @@ class BillingLedgerService
         $customers = [];
         $products = [];
 
-        foreach ($templates as $template) {
-            $customer = $template['x_studio_customer'] ?? null;
-            if (! is_array($customer) || count($customer) < 2) {
-                continue;
-            }
-
-            $customerId = (int) $customer[0];
-            $customerName = (string) $customer[1];
-            $customers[$customerId] = [
+        foreach ($customerNamesById as $customerId => $customerName) {
+            $customers[] = [
                 'customer_id' => $customerId,
                 'customer_name' => $customerName,
             ];
+        }
+
+        foreach ($templates as $template) {
+            $customer = $template['x_studio_customer'] ?? null;
+            $customerId = is_array($customer) && isset($customer[0])
+                ? filter_var($customer[0], FILTER_VALIDATE_INT)
+                : false;
+            if (! is_int($customerId) || ! isset($customerNamesById[$customerId])) {
+                continue;
+            }
+
+            $customerName = $customerNamesById[$customerId];
             $products[] = [
                 'product_id' => (int) $template['id'],
                 'default_code' => ($template['default_code'] ?? false) !== false

@@ -1,297 +1,1089 @@
 <template>
   <AppLayout>
-    <div class="max-w-7xl mx-auto p-4 md:p-6">
-      <div class="mb-6">
-        <h1 class="text-3xl font-bold md:text-4xl">Dashboard</h1>
-        <p class="mt-1 text-sm text-slate-400 md:text-base">
-          {{ departmentName }} Department Overview - Welcome back, <span class="font-semibold">{{ displayUserName }}</span>
-        </p>
-      </div>
+    <div v-if="!dashboardAccess.view" class="dashboard-launch">
+      <header class="dashboard-launch__header">
+        <div class="dashboard-launch__brand">
+          <div class="dashboard-launch__brand-icon">
+            <Layers aria-hidden="true" />
+          </div>
+          <div>
+            <div class="dashboard-launch__brand-name">Portal Dashboard</div>
+          </div>
+        </div>
+        <div class="dashboard-launch__status">
+          <span class="dashboard-launch__status-dot"></span>
+          <span>Status Infrastruktur: <strong>Optimal</strong></span>
+        </div>
+      </header>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <DashboardCard
-          v-for="stat in mainStats"
-          :key="stat.id"
-          :title="stat.title"
-          :value="stat.value"
-          :icon="stat.icon"
-          :bg-color="stat.bgColor"
-        />
-      </div>
+      <main class="dashboard-launch__main">
+        <div class="dashboard-launch__badge">
+          <span class="dashboard-launch__badge-dot"></span>
+          SEGERA HADIR
+        </div>
+        <h1>Peluncuran dashboard portal sedang dalam tahap pembaruan.</h1>
 
-      <div class="mt-8 bg-slate-800 border border-slate-700 rounded-lg p-4 md:p-6 shadow-inner">
-        <h2 class="text-lg font-semibold mb-4">Grafik Ticket Breakdown ({{ departmentCode }})</h2>
-        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-          <div class="xl:col-span-6 bg-slate-900/30 border border-slate-700 rounded-lg p-3 md:p-4 min-h-[280px] md:min-h-[340px] flex items-center justify-center overflow-hidden">
-            <div v-if="itDashboard.tickets.total === 0" class="text-slate-400 text-sm w-full">
-              Belum ada data ticket untuk ditampilkan.
+        <section class="dashboard-launch__progress" aria-label="Progres kesiapan peluncuran">
+          <div class="dashboard-launch__progress-heading">
+            <div class="dashboard-launch__progress-label">
+              <Rocket aria-hidden="true" />
+              <span>Progres Kesiapan Peluncuran</span>
             </div>
-            <div v-else class="w-full h-full flex items-center justify-center">
-              <svg viewBox="0 0 460 280" class="w-full h-[240px] md:h-[280px] max-w-[520px] overflow-visible">
-                <circle
-                  :cx="donutCenter.x"
-                  :cy="donutCenter.y"
-                  :r="pieRadius"
-                  fill="transparent"
-                  stroke="#334155"
-                  :stroke-width="donutThickness"
+            <strong>65%</strong>
+          </div>
+          <div class="dashboard-launch__progress-track" role="progressbar" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100">
+            <span></span>
+          </div>
+          <div class="dashboard-launch__progress-footer">
+            <span>Arsitektur &amp; Keamanan: Selesai</span>
+            <span>Tahap Akhir: Pengujian &amp; Optimasi</span>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div v-else class="inventory-page min-h-full bg-slate-50 text-slate-800">
+      <header class="border-b border-slate-200 bg-slate-50 text-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
+          <div class="flex min-w-0 items-center gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm">
+              <Truck class="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold tracking-tight sm:text-2xl">ColdChain Inbound / Outbound</h1>
+              <p class="mt-1 text-xs text-slate-500 sm:text-sm">Plan IN &amp; OUT — PT. Golden Multi Indotama</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button v-if="dashboardAccess.createInbound" type="button" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700" @click="openActivityModal('inbound')">
+              <ArrowDownLeft class="h-4 w-4" aria-hidden="true" /> Catat Inbound
+            </button>
+            <button v-if="dashboardAccess.createOutbound" type="button" class="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600" @click="openActivityModal('outbound')">
+              <ArrowUpRight class="h-4 w-4" aria-hidden="true" /> Catat Outbound
+            </button>
+            <button v-if="dashboardAccess.createRepack" type="button" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100" @click="openRepackModal">
+              <Layers class="h-4 w-4" aria-hidden="true" /> Jadwal Re-pack
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="mx-auto max-w-[1900px] space-y-5 px-4 py-6 lg:px-6">
+        <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="flex items-center justify-between rounded-2xl border border-slate-200 border-l-4 border-l-emerald-500 bg-white p-5 shadow-sm">
+            <div>
+              <p class="text-sm font-medium text-slate-500">Total Inbound</p>
+              <p class="mt-2 text-3xl font-bold text-slate-800">{{ inboundCount }}</p>
+            </div>
+            <div class="rounded-xl bg-emerald-50 p-3 text-emerald-600">
+              <ArrowDownLeft class="h-6 w-6" aria-hidden="true" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between rounded-2xl border border-slate-200 border-l-4 border-l-orange-500 bg-white p-5 shadow-sm">
+            <div>
+              <p class="text-sm font-medium text-slate-500">Total Outbound</p>
+              <p class="mt-2 text-3xl font-bold text-slate-800">{{ outboundCount }}</p>
+            </div>
+            <div class="rounded-xl bg-orange-50 p-3 text-orange-600">
+              <ArrowUpRight class="h-6 w-6" aria-hidden="true" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between rounded-2xl border border-slate-200 border-l-4 border-l-sky-500 bg-white p-5 shadow-sm">
+            <div>
+              <p class="text-sm font-medium text-slate-500">Selesai</p>
+              <p class="mt-2 text-3xl font-bold text-slate-800">{{ completedCount }}</p>
+            </div>
+            <div class="rounded-xl bg-sky-50 p-3 text-sky-600">
+              <CheckCircle2 class="h-6 w-6" aria-hidden="true" />
+            </div>
+          </div>
+          <div class="flex items-center justify-between rounded-2xl border border-slate-200 border-l-4 border-l-rose-500 bg-white p-5 shadow-sm">
+            <div>
+              <p class="text-sm font-medium text-slate-500">Belum Selesai</p>
+              <p class="mt-2 text-3xl font-bold text-slate-800">{{ pendingCount }}</p>
+            </div>
+            <div class="rounded-xl bg-rose-50 p-3 text-rose-600">
+              <Clock3 class="h-6 w-6" aria-hidden="true" />
+            </div>
+          </div>
+        </section>
+
+        <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(240px,1fr)_380px_210px]">
+            <label class="relative block">
+              <span class="sr-only">Cari customer, nopol, atau driver</span>
+              <Search class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input v-model="search" type="search" placeholder="Cari customer, nopol, atau driver..." class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
+            </label>
+            <select v-model="activityFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-400">
+              <option value="">Semua Aktivitas (OUTBOUND &amp; INBOUND)</option>
+              <option value="outbound">OUTBOUND (Barang Keluar)</option>
+              <option value="inbound">INBOUND (Barang Masuk)</option>
+            </select>
+            <select v-model="statusFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-400">
+              <option value="">Semua Status Loading</option>
+              <option v-for="status in loadingStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex flex-col gap-1 border-b border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="font-bold text-slate-800">Jadwal Inbound &amp; Outbound</h2>
+              <p class="text-xs text-slate-500">{{ formatDate(dateFilter) }} · {{ visibleActivityCount }} aktivitas ditampilkan</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[1240px] border-collapse text-left text-sm">
+              <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-5 py-4">No &amp; Customer</th>
+                  <th class="px-5 py-4">Nopol</th>
+                  <th class="px-5 py-4">Driver</th>
+                  <th class="px-5 py-4">Loading Time</th>
+                  <th class="px-5 py-4">Tujuan/Remarks</th>
+                  <th class="px-5 py-4">Status Loading</th>
+                  <th class="px-5 py-4">Doc Scan</th>
+                  <th v-if="dashboardAccess.manageActivities" class="px-5 py-4">Action</th>
+                </tr>
+              </thead>
+              <tbody v-if="visibleActivityCount === 0">
+                <tr>
+                  <td :colspan="dashboardAccess.manageActivities ? 8 : 7" class="px-5 py-14 text-center text-sm text-slate-500">
+                    Belum ada jadwal yang cocok. Gunakan tombol Catat Inbound atau Catat Outbound untuk menambahkan.
+                  </td>
+                </tr>
+              </tbody>
+              <tbody v-for="group in activityGroups" :key="group.type" class="divide-y divide-slate-100">
+                <template v-if="group.items.length">
+                  <tr class="bg-slate-50/70">
+                    <td :colspan="dashboardAccess.manageActivities ? 8 : 7" class="px-5 py-3 text-xs font-bold uppercase tracking-wide" :class="group.type === 'outbound' ? 'text-orange-600' : 'text-emerald-700'">
+                      {{ group.type === 'outbound' ? '↗ Outbound (Barang Keluar)' : '↙ Inbound (Barang Masuk)' }}
+                    </td>
+                  </tr>
+                  <tr v-for="(activity, index) in group.items" :key="activity.id" class="align-top transition hover:bg-orange-50/30">
+                    <td class="min-w-[220px] px-5 py-4">
+                      <p class="text-xs text-slate-400">#{{ index + 1 }} · {{ formatDate(activity.activityDate) }} · Plan {{ group.type === 'outbound' ? 'Outbound' : 'Inbound' }}</p>
+                      <p class="mt-1 font-semibold text-slate-800">{{ activity.customerName }}</p>
+                    </td>
+                    <td class="whitespace-nowrap px-5 py-4 text-slate-700">{{ activity.vehicleNumber || '-' }}</td>
+                    <td class="whitespace-nowrap px-5 py-4 text-slate-700">{{ activity.driver || '-' }}</td>
+                    <td class="whitespace-nowrap px-5 py-4 text-slate-700">
+                      {{ activity.loadingStart || '--:--' }} - {{ activity.loadingFinish || '--:--' }}
+                    </td>
+                    <td class="max-w-[200px] px-5 py-4 text-slate-700">
+                      {{ group.type === 'outbound' ? activity.destination || '-' : activity.remarks || '-' }}
+                    </td>
+                    <td class="whitespace-nowrap px-5 py-4">
+                      <span class="rounded-md px-2.5 py-1 text-xs font-bold" :class="loadingStatusClasses(activity.loadingStatus)">
+                        {{ loadingStatusLabel(activity.loadingStatus) }}
+                      </span>
+                    </td>
+                    <td class="whitespace-nowrap px-5 py-4">
+                      <span v-if="activity.docScanStatus === 'done_scan_upload'" class="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">DONE SCAN &amp; UPLOAD</span>
+                      <span v-else class="text-xs text-slate-400">-</span>
+                    </td>
+                    <td v-if="dashboardAccess.manageActivities" class="whitespace-nowrap px-5 py-4">
+                      <div class="flex items-center gap-2">
+                        <button type="button" :aria-label="`Edit aktivitas ${activity.customerName}`" title="Edit" class="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 transition hover:bg-slate-100" @click="openEditActivity(activity)">
+                          <Pencil class="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button type="button" :aria-label="`Hapus aktivitas ${activity.customerName}`" title="Hapus" class="inline-flex items-center justify-center rounded-lg border border-rose-200 p-2 text-rose-700 transition hover:bg-rose-50" @click="requestDeleteActivity(activity)">
+                          <Trash2 class="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section v-if="dashboardAccess.viewRepackSchedule" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex items-center gap-2">
+              <Layers class="h-5 w-5 text-orange-500" aria-hidden="true" />
+              <div>
+                <h2 class="font-bold uppercase tracking-wide text-slate-800">Jadwal Re-pack Shift — {{ formatDate(dateFilter) }}</h2>
+                <p class="text-xs text-slate-500">{{ repackShifts.length }} shift operasional</p>
+              </div>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[1100px] border-collapse text-left text-sm">
+              <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-5 py-4">No</th>
+                  <th class="px-5 py-4">Customer</th>
+                  <th class="px-5 py-4">Job</th>
+                  <th class="px-5 py-4">Item</th>
+                  <th class="px-5 py-4">Shift &amp; Waktu</th>
+                  <th class="px-5 py-4">PIC</th>
+                  <th class="px-5 py-4">Status</th>
+                  <th class="px-5 py-4">Doc Scan</th>
+                  <th v-if="dashboardAccess.manageRepackShifts" class="px-5 py-4">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-if="repackShifts.length === 0">
+                  <td :colspan="dashboardAccess.manageRepackShifts ? 9 : 8" class="px-5 py-10 text-center text-sm text-slate-500">Belum ada jadwal Re-pack untuk tanggal ini.</td>
+                </tr>
+                <tr v-for="(shift, index) in repackShifts" :key="shift.id" class="align-top transition hover:bg-orange-50/30">
+                  <td class="px-5 py-4 text-slate-500">{{ index + 1 }}</td>
+                  <td class="px-5 py-4 font-medium">{{ shift.customerName }}</td>
+                  <td class="px-5 py-4">{{ shift.job }}</td>
+                  <td class="px-5 py-4 font-mono text-xs">{{ shift.item }}</td>
+                  <td class="whitespace-nowrap px-5 py-4">Shift {{ shift.shiftNumber }} <span class="font-mono text-xs text-slate-500">({{ shift.startTime }} - {{ shift.endTime }})</span></td>
+                  <td class="px-5 py-4">{{ shift.pic }}</td>
+                  <td class="px-5 py-4">
+                    <span class="rounded-md px-2.5 py-1 text-xs font-bold" :class="repackStatusClasses(shift.status)">{{ repackStatusLabel(shift.status) }}</span>
+                  </td>
+                  <td class="px-5 py-4">
+                    <span v-if="shift.docScanStatus === 'done_scan_upload'" class="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">DONE SCAN</span>
+                    <span v-else class="text-xs text-slate-400">-</span>
+                  </td>
+                  <td v-if="dashboardAccess.manageRepackShifts" class="whitespace-nowrap px-5 py-4">
+                    <div class="flex items-center gap-2">
+                      <button type="button" :aria-label="`Edit jadwal Re-pack ${shift.customerName}`" title="Edit" class="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 transition hover:bg-slate-100" @click="openEditRepack(shift)">
+                        <Pencil class="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button type="button" :aria-label="`Hapus jadwal Re-pack ${shift.customerName}`" title="Hapus" class="inline-flex items-center justify-center rounded-lg border border-rose-200 p-2 text-rose-700 transition hover:bg-rose-50" @click="pendingDeleteRepack = shift">
+                        <Trash2 class="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <div v-if="showActivityModal" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" @click.self="closeActivityModal">
+        <section class="my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
+          <header class="flex items-start justify-between gap-4 rounded-t-2xl bg-[#203c4a] px-6 py-5 text-white">
+            <div>
+              <h2 class="text-lg font-bold">{{ editingActivityId ? 'Edit Plan' : 'Catat Plan' }} {{ activityForm.activity_type === 'inbound' ? 'Inbound' : 'Outbound' }}</h2>
+              <p class="mt-1 text-sm text-slate-300">Customer dipilih dari master data customer aktif.</p>
+            </div>
+            <button type="button" aria-label="Tutup" class="rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white" @click="closeActivityModal">
+              <X class="h-5 w-5" aria-hidden="true" />
+            </button>
+          </header>
+
+          <div class="p-5 sm:p-6">
+            <div v-if="customers.length === 0" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+              Belum ada customer aktif di master data. Aktifkan atau tambahkan customer terlebih dahulu.
+            </div>
+
+            <form class="space-y-4" @submit.prevent="submitActivity">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label class="block text-sm font-medium text-slate-700">
+                Jenis Aktivitas <span class="text-rose-500">*</span>
+                <select v-model="activityForm.activity_type" class="form-input mt-1" @change="handleActivityTypeChange">
+                  <option value="inbound">INBOUND (Barang Masuk)</option>
+                  <option value="outbound">OUTBOUND (Barang Keluar)</option>
+                </select>
+                <span v-if="activityForm.errors.activity_type" class="form-error">{{ activityForm.errors.activity_type }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Status Loading <span class="text-rose-500">*</span>
+                <select v-model="activityForm.loading_status" class="form-input mt-1">
+                  <option v-for="status in loadingStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
+                </select>
+                <span v-if="activityForm.errors.loading_status" class="form-error">{{ activityForm.errors.loading_status }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Customer <span class="text-rose-500">*</span>
+                <SearchableSelect
+                  class="mt-1 rounded-xl focus-within:ring-2 focus-within:ring-orange-100"
+                  v-model="activityForm.customer_id"
+                  :options="customers"
+                  option-value="id"
+                  option-label="name"
+                  placeholder="Ketik untuk mencari customer..."
+                  empty-label="Pilih customer dari master data"
+                  variant="light"
+                  keep-rounded
+                  required
+                  :disabled="customers.length === 0"
+                  input-class="form-input rounded-l-xl rounded-r-none border-r-0 border-slate-200 py-3 text-sm"
+                  button-class="rounded-l-none rounded-r-xl border-l-0 border-slate-200"
+                  menu-class="rounded-b-xl border-slate-200"
+                  option-class="hover:bg-orange-50"
                 />
-                <g :transform="`rotate(-90 ${donutCenter.x} ${donutCenter.y})`">
-                  <circle
-                    v-for="segment in pieSegments"
-                    :key="segment.key"
-                    :cx="donutCenter.x"
-                    :cy="donutCenter.y"
-                    :r="pieRadius"
-                    fill="transparent"
-                    :stroke="segment.color"
-                    :stroke-width="donutThickness"
-                    :stroke-dasharray="segment.dashArray"
-                    :stroke-dashoffset="segment.dashOffset"
-                  />
-                </g>
-                <g v-for="segment in pieSegments" :key="`${segment.key}-label`">
-                  <polyline
-                    :points="`${segment.lineStartX},${segment.lineStartY} ${segment.lineMidX},${segment.lineMidY} ${segment.lineEndX},${segment.lineEndY}`"
-                    fill="none"
-                    stroke="#94a3b8"
-                    stroke-width="1.5"
-                  />
-                  <text
-                    :x="segment.labelX"
-                    :y="segment.labelY"
-                    :text-anchor="segment.anchor"
-                    class="fill-slate-200 text-[10px]"
-                  >
-                    {{ segment.label }} {{ segment.percent.toFixed(2) }}%
-                  </text>
-                </g>
-                <text :x="donutCenter.x" :y="donutCenter.y - 2" text-anchor="middle" class="fill-white text-[22px] font-bold">
-                  {{ itDashboard.tickets.total }}
-                </text>
-                <text :x="donutCenter.x" :y="donutCenter.y + 16" text-anchor="middle" class="fill-slate-400 text-[10px]">
-                  Total Tickets
-                </text>
-              </svg>
-            </div>
-          </div>
-
-          <div class="xl:col-span-6 grid grid-cols-1 gap-4 min-h-[340px]">
-            <div class="bg-slate-900/30 border border-slate-700 rounded-lg p-4 flex flex-col justify-center">
-              <h3 class="text-base font-semibold mb-4">Request Access</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <StatCard label="Total" :value="itDashboard.request_access.total" text-color="text-white" />
-                <StatCard label="Pending" :value="itDashboard.request_access.pending" text-color="text-amber-300" />
-                <StatCard label="Approved" :value="itDashboard.request_access.approved" text-color="text-emerald-300" />
-              </div>
+                <span v-if="activityForm.errors.customer_id" class="form-error">{{ activityForm.errors.customer_id }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Nopol / No Cont
+                <input v-model="activityForm.vehicle_number" type="text" maxlength="100" class="form-input mt-1" placeholder="Contoh: B 1234 ABC" />
+                <span v-if="activityForm.errors.vehicle_number" class="form-error">{{ activityForm.errors.vehicle_number }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Driver
+                <input v-model="activityForm.driver" type="text" maxlength="150" class="form-input mt-1" placeholder="Nama driver" />
+                <span v-if="activityForm.errors.driver" class="form-error">{{ activityForm.errors.driver }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Loading Start
+                <input v-model="activityForm.loading_start" type="time" class="form-input mt-1" readonly />
+                <span v-if="activityForm.errors.loading_start" class="form-error">{{ activityForm.errors.loading_start }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Loading Finish
+                <input v-model="activityForm.loading_finish" type="time" class="form-input mt-1" readonly />
+                <span v-if="activityForm.errors.loading_finish" class="form-error">{{ activityForm.errors.loading_finish }}</span>
+              </label>
+              <label v-if="activityForm.activity_type === 'outbound'" class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Tujuan <span class="text-rose-500">*</span>
+                <input v-model="activityForm.destination" type="text" maxlength="255" class="form-input mt-1" placeholder="Nama tujuan / outlet" required />
+                <span v-if="activityForm.errors.destination" class="form-error">{{ activityForm.errors.destination }}</span>
+              </label>
+              <label v-else class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Remarks
+                <textarea v-model="activityForm.remarks" rows="2" maxlength="5000" class="form-input mt-1" placeholder="Tambahkan remarks (opsional)"></textarea>
+                <span v-if="activityForm.errors.remarks" class="form-error">{{ activityForm.errors.remarks }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Doc Scan
+                <select v-model="activityForm.doc_scan_status" class="form-input mt-1">
+                  <option value="pending">Belum scan / upload</option>
+                  <option value="done_scan_upload">DONE SCAN &amp; UPLOAD</option>
+                </select>
+                <span v-if="activityForm.errors.doc_scan_status" class="form-error">{{ activityForm.errors.doc_scan_status }}</span>
+              </label>
             </div>
 
-            <div class="bg-slate-900/30 border border-slate-700 rounded-lg p-4 flex flex-col justify-center">
-              <h3 class="text-base font-semibold mb-4">Users ({{ departmentCode }})</h3>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <StatCard label="Total" :value="itDashboard.users.total" text-color="text-white" />
-                <StatCard label="Active" :value="itDashboard.users.active" text-color="text-emerald-300" />
-                <StatCard label="Deactive" :value="itDashboard.users.deactive" text-color="text-rose-300" />
-              </div>
+            <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" @click="closeActivityModal">Batal</button>
+              <button type="submit" class="rounded-xl bg-orange-500 px-5 py-2 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60" :disabled="activityForm.processing || customers.length === 0">
+                {{ activityForm.processing ? 'Menyimpan...' : (editingActivityId ? 'Simpan Perubahan' : 'Simpan Transaksi') }}
+              </button>
             </div>
+            </form>
           </div>
-        </div>
+        </section>
       </div>
 
-      <div class="mt-8 bg-slate-800 border border-slate-700 rounded-lg p-4 md:p-6 shadow-inner">
-        <h2 class="text-lg font-semibold mb-4">Recent Logs</h2>
-        <div v-if="itDashboard.logs.length === 0" class="text-slate-400 text-sm">
-          Belum ada logs.
-        </div>
-        <div v-else class="overflow-x-auto">
-          <table class="min-w-[760px] text-sm">
-            <thead class="text-slate-400 border-b border-slate-700">
-              <tr>
-                <th class="text-left py-2 pr-4">Time</th>
-                <th class="text-left py-2 pr-4">Table</th>
-                <th class="text-left py-2 pr-4">Action</th>
-                <th class="text-left py-2 pr-4">Description</th>
-                <th class="text-left py-2">User</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="log in itDashboard.logs" :key="log.id" class="border-b border-slate-700/60">
-                <td class="py-2 pr-4">{{ formatDate(log.created_date) }}</td>
-                <td class="py-2 pr-4">{{ log.table_name || '-' }}</td>
-                <td class="py-2 pr-4 uppercase">{{ log.action || '-' }}</td>
-                <td class="py-2 pr-4">{{ log.description || '-' }}</td>
-                <td class="py-2">{{ log.user_email || '-' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div v-if="showRepackModal" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" @click.self="closeRepackModal">
+        <section class="my-auto w-full max-w-xl rounded-2xl bg-white shadow-2xl">
+          <header class="flex items-start justify-between gap-4 rounded-t-2xl bg-[#203c4a] px-6 py-5 text-white">
+            <div>
+              <h2 class="text-lg font-bold">{{ editingRepackId ? 'Edit Jadwal Re-pack Shift' : 'Tambah Jadwal Re-pack Shift' }}</h2>
+              <p class="mt-1 text-sm text-slate-300">Data customer diambil dari master data customer aktif.</p>
+            </div>
+            <button type="button" aria-label="Tutup" class="rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white" @click="closeRepackModal">
+              <X class="h-5 w-5" aria-hidden="true" />
+            </button>
+          </header>
+
+          <form class="space-y-4 p-5 sm:p-6" @submit.prevent="submitRepack">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Customer <span class="text-rose-500">*</span>
+                <select v-model="repackForm.customer_id" class="form-input mt-1" required :disabled="customers.length === 0">
+                  <option value="" disabled>Pilih customer dari master data</option>
+                  <option v-for="customer in customers" :key="customer.id" :value="String(customer.id)">{{ customer.name }}</option>
+                </select>
+                <span v-if="repackForm.errors.customer_id" class="form-error">{{ repackForm.errors.customer_id }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Job <span class="text-rose-500">*</span>
+                <input v-model="repackForm.job" type="text" maxlength="100" class="form-input mt-1" placeholder="Re-pack" required />
+                <span v-if="repackForm.errors.job" class="form-error">{{ repackForm.errors.job }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Item <span class="text-rose-500">*</span>
+                <input v-model="repackForm.item" type="text" maxlength="255" class="form-input mt-1" placeholder="Nama item" required />
+                <span v-if="repackForm.errors.item" class="form-error">{{ repackForm.errors.item }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Shift <span class="text-rose-500">*</span>
+                <select v-model="repackForm.shift_number" class="form-input mt-1">
+                  <option value="1">Shift 1</option>
+                  <option value="2">Shift 2</option>
+                  <option value="3">Shift 3</option>
+                </select>
+                <span v-if="repackForm.errors.shift_number" class="form-error">{{ repackForm.errors.shift_number }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Status <span class="text-rose-500">*</span>
+                <select v-model="repackForm.status" class="form-input mt-1">
+                  <option value="waiting">WAITING</option>
+                  <option value="in_progress">PROSES</option>
+                  <option value="done">DONE</option>
+                </select>
+                <span v-if="repackForm.errors.status" class="form-error">{{ repackForm.errors.status }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Jam Mulai <span class="text-rose-500">*</span>
+                <input v-model="repackForm.start_time" type="time" class="form-input mt-1" required />
+                <span v-if="repackForm.errors.start_time" class="form-error">{{ repackForm.errors.start_time }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Jam Selesai <span class="text-rose-500">*</span>
+                <input v-model="repackForm.end_time" type="time" class="form-input mt-1" required />
+                <span v-if="repackForm.errors.end_time" class="form-error">{{ repackForm.errors.end_time }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                PIC <span class="text-rose-500">*</span>
+                <input v-model="repackForm.pic" type="text" maxlength="255" class="form-input mt-1" placeholder="Nama PIC" required />
+                <span v-if="repackForm.errors.pic" class="form-error">{{ repackForm.errors.pic }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Doc Scan
+                <select v-model="repackForm.doc_scan_status" class="form-input mt-1">
+                  <option value="pending">Belum scan / upload</option>
+                  <option value="done_scan_upload">DONE SCAN &amp; UPLOAD</option>
+                </select>
+                <span v-if="repackForm.errors.doc_scan_status" class="form-error">{{ repackForm.errors.doc_scan_status }}</span>
+              </label>
+            </div>
+
+            <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" @click="closeRepackModal">Batal</button>
+              <button type="submit" class="rounded-xl bg-orange-500 px-5 py-2 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60" :disabled="repackForm.processing || customers.length === 0">
+                {{ repackForm.processing ? 'Menyimpan...' : (editingRepackId ? 'Simpan Perubahan' : 'Simpan Jadwal') }}
+              </button>
+            </div>
+          </form>
+        </section>
       </div>
 
-      <div class="mt-8 bg-slate-800 border border-slate-700 rounded-lg p-4 md:p-6 shadow-inner">
-        <h2 class="text-lg font-semibold mb-4">Quick Stats</h2>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <StatCard
-            v-for="stat in quickStats"
-            :key="stat.id"
-            :label="stat.label"
-            :value="stat.value"
-            :text-color="stat.textColor"
-          />
-        </div>
+      <div v-if="pendingDeleteRepack" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" @click.self="closeDeleteRepackModal">
+        <section role="dialog" aria-modal="true" aria-labelledby="delete-repack-title" class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <header class="flex items-center gap-3 bg-rose-50 px-6 py-5">
+            <div class="rounded-xl bg-rose-100 p-2 text-rose-600">
+              <Trash2 class="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 id="delete-repack-title" class="text-lg font-bold text-slate-800">Konfirmasi Hapus</h2>
+          </header>
+          <div class="p-6">
+            <p class="text-sm text-slate-600">
+              Hapus jadwal Re-pack untuk customer <span class="font-semibold text-slate-800">{{ pendingDeleteRepack.customerName }}</span>? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div class="mt-6 flex justify-end gap-2">
+              <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60" :disabled="isDeletingRepack" @click="closeDeleteRepackModal">
+                Batal
+              </button>
+              <button type="button" class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60" :disabled="isDeletingRepack" @click="confirmDeleteRepack">
+                <Trash2 class="h-4 w-4" aria-hidden="true" />
+                {{ isDeletingRepack ? 'Menghapus...' : 'Hapus Jadwal' }}
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div v-if="pendingDeleteActivity" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" @click.self="closeDeleteModal">
+        <section role="dialog" aria-modal="true" aria-labelledby="delete-activity-title" class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <header class="flex items-center gap-3 bg-rose-50 px-6 py-5">
+            <div class="rounded-xl bg-rose-100 p-2 text-rose-600">
+              <Trash2 class="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 id="delete-activity-title" class="text-lg font-bold text-slate-800">Konfirmasi Hapus</h2>
+          </header>
+          <div class="p-6">
+            <p class="text-sm text-slate-600">
+              Hapus aktivitas untuk customer <span class="font-semibold text-slate-800">{{ pendingDeleteActivity.customerName }}</span>? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div class="mt-6 flex justify-end gap-2">
+              <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60" :disabled="isDeletingActivity" @click="closeDeleteModal">
+                Batal
+              </button>
+              <button type="button" class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60" :disabled="isDeletingActivity" @click="confirmDeleteActivity">
+                <Trash2 class="h-4 w-4" aria-hidden="true" />
+                {{ isDeletingActivity ? 'Menghapus...' : 'Hapus Aktivitas' }}
+              </button>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </AppLayout>
 </template>
 
 <script setup>
-import { computed } from 'vue';
-import { usePage } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import { router, useForm } from '@inertiajs/vue3';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock3,
+  Layers,
+  Pencil,
+  Rocket,
+  Search,
+  Trash2,
+  Truck,
+  X,
+} from 'lucide-vue-next';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import DashboardCard from '@/Components/DashboardCard.vue';
-import StatCard from '@/Components/StatCard.vue';
+import SearchableSelect from '@/Components/SearchableSelect.vue';
 
-const page = usePage();
-
-const itDashboard = computed(() => page.props.itDashboard || {
-  department: { name: 'IT', code: 'IT' },
-  tickets: { total: 0, open: 0, in_progress: 0, hold: 0, closed: 0, resolved: 0, overdue: 0, completion_rate: 0 },
-  request_access: { total: 0, pending: 0, approved: 0 },
-  users: { total: 0, active: 0, deactive: 0 },
-  users_all_departments: { total: 0, active: 0, deactive: 0 },
-  logs: [],
+const props = defineProps({
+  customers: { type: Array, default: () => [] },
+  activities: { type: Array, default: () => [] },
+  repackShifts: { type: Array, default: () => [] },
+  filters: { type: Object, default: () => ({ date: '' }) },
+  dashboardAccess: { type: Object, default: () => ({}) },
 });
 
-const departmentName = computed(() => itDashboard.value.department?.name || 'IT');
-const departmentCode = computed(() => itDashboard.value.department?.code || 'IT');
-
-const displayUserName = computed(() => {
-  const currentUser = page.props.auth?.user;
-
-  if (!currentUser) return 'User';
-  if (currentUser.first_name && currentUser.last_name) return `${currentUser.first_name} ${currentUser.last_name}`;
-  if (currentUser.first_name) return currentUser.first_name;
-  if (currentUser.last_name) return currentUser.last_name;
-  if (currentUser.name) return currentUser.name;
-  return 'User';
-});
-
-const mainStats = computed(() => [
-  {
-    id: 'users',
-    title: 'Total User All Department',
-    value: itDashboard.value.users_all_departments?.total ?? 0,
-    icon: 'USR',
-    bgColor: 'indigo',
-  },
-  {
-    id: 'tickets',
-    title: `Total Ticket ${departmentCode.value}`,
-    value: itDashboard.value.tickets.total,
-    icon: 'TKT',
-    bgColor: 'emerald',
-  },
-  {
-    id: 'open',
-    title: 'Open Ticket',
-    value: itDashboard.value.tickets.open,
-    icon: 'OPN',
-    bgColor: 'amber',
-  },
-]);
-
-const quickStats = computed(() => [
-  {
-    id: 'completion-rate',
-    label: 'Completion Rate',
-    value: `${itDashboard.value.tickets.completion_rate}%`,
-    textColor: 'text-emerald-400',
-  },
-  {
-    id: 'overdue-tickets',
-    label: 'Overdue Tickets',
-    value: itDashboard.value.tickets.overdue,
-    textColor: 'text-rose-400',
-  },
-  {
-    id: 'pending-access',
-    label: 'Pending Access',
-    value: itDashboard.value.request_access.pending,
-    textColor: 'text-amber-300',
-  },
-  {
-    id: 'active-users',
-    label: `Active Users ${departmentCode.value}`,
-    value: itDashboard.value.users.active,
-    textColor: 'text-white',
-  },
-]);
-
-const ticketChartData = computed(() => {
-  const total = itDashboard.value.tickets.total || 0;
-  const rows = [
-    { key: 'open', label: 'Open', value: itDashboard.value.tickets.open, color: '#f59e0b', dotColorClass: 'bg-amber-400' },
-    { key: 'in_progress', label: 'In Progress', value: itDashboard.value.tickets.in_progress, color: '#38bdf8', dotColorClass: 'bg-sky-400' },
-    { key: 'hold', label: 'On Hold', value: itDashboard.value.tickets.hold, color: '#fb7185', dotColorClass: 'bg-rose-400' },
-    { key: 'closed', label: 'Closed', value: itDashboard.value.tickets.closed, color: '#34d399', dotColorClass: 'bg-emerald-400' },
-    { key: 'resolved', label: 'Resolved', value: itDashboard.value.tickets.resolved, color: '#818cf8', dotColorClass: 'bg-indigo-400' },
-  ];
-
-  return rows.map((row) => ({
-    ...row,
-    percent: total > 0 ? Math.round((row.value / total) * 100) : 0,
-  }));
-});
-
-const pieRadius = 64;
-const donutThickness = 24;
-const donutCenter = { x: 190, y: 140 };
-const pieCircumference = 2 * Math.PI * pieRadius;
-
-const pieSegments = computed(() => {
-  let accumulatedPercent = 0;
-
-  return ticketChartData.value
-    .filter((item) => item.percent > 0)
-    .map((item) => {
-      const segmentLength = (item.percent / 100) * pieCircumference;
-      const dashOffset = -((accumulatedPercent / 100) * pieCircumference);
-      const startAngle = -90 + (accumulatedPercent / 100) * 360;
-      accumulatedPercent += item.percent;
-      const endAngle = -90 + (accumulatedPercent / 100) * 360;
-      const midAngle = (startAngle + endAngle) / 2;
-      const rad = (midAngle * Math.PI) / 180;
-      const lineStartX = donutCenter.x + (pieRadius + 2) * Math.cos(rad);
-      const lineStartY = donutCenter.y + (pieRadius + 2) * Math.sin(rad);
-      const lineMidX = donutCenter.x + (pieRadius + 18) * Math.cos(rad);
-      const lineMidY = donutCenter.y + (pieRadius + 18) * Math.sin(rad);
-      const rightSide = Math.cos(rad) >= 0;
-      const lineEndX = lineMidX + (rightSide ? 16 : -16);
-      const lineEndY = lineMidY;
-
-      return {
-        key: item.key,
-        label: item.label,
-        percent: item.percent,
-        color: item.color,
-        dashArray: `${segmentLength} ${pieCircumference}`,
-        dashOffset,
-        lineStartX,
-        lineStartY,
-        lineMidX,
-        lineMidY,
-        lineEndX,
-        lineEndY,
-        labelX: lineEndX + (rightSide ? 3 : -3),
-        labelY: lineEndY - 2,
-        anchor: rightSide ? 'start' : 'end',
-      };
-    });
-});
-
-const formatDate = (value) => {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '-';
-  return date.toLocaleString();
+const dashboardAccess = {
+  view: false,
+  createInbound: false,
+  createOutbound: false,
+  createRepack: false,
+  manageActivities: false,
+  manageRepackShifts: false,
+  viewRepackSchedule: false,
+  ...props.dashboardAccess,
 };
+const dateFilter = ref(props.filters.date);
+const search = ref('');
+const activityFilter = ref('');
+const statusFilter = ref('');
+const showActivityModal = ref(false);
+const showRepackModal = ref(false);
+const editingActivityId = ref(null);
+const editingRepackId = ref(null);
+const pendingDeleteActivity = ref(null);
+const isDeletingActivity = ref(false);
+const pendingDeleteRepack = ref(null);
+const isDeletingRepack = ref(false);
+
+const loadingStatuses = [
+  { value: 'belum_merapat', label: 'BELUM MERAPAT' },
+  { value: 'waiting_loading', label: 'WAITING LOADING' },
+  { value: 'loading', label: 'LOADING' },
+  { value: 'done', label: 'DONE' },
+];
+
+const activityForm = useForm({
+  activity_date: props.filters.date,
+  activity_type: 'outbound',
+  loading_status: 'belum_merapat',
+  customer_id: '',
+  vehicle_number: '',
+  driver: '',
+  loading_start: '',
+  loading_finish: '',
+  destination: '',
+  remarks: '',
+  doc_scan_status: 'pending',
+  pallet_count: 0,
+  net_weight_kg: 0,
+});
+
+const repackForm = useForm({
+  shift_date: props.filters.date,
+  customer_id: '',
+  job: 'Re-pack',
+  item: '',
+  shift_number: '1',
+  start_time: '',
+  end_time: '',
+  pic: '',
+  status: 'waiting',
+  doc_scan_status: 'pending',
+});
+
+watch(() => props.filters.date, (date) => {
+  dateFilter.value = date;
+  activityForm.activity_date = date;
+  repackForm.shift_date = date;
+});
+
+const filteredActivities = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase();
+  return props.activities.filter((activity) => {
+    const matchesType = !activityFilter.value || activity.activityType === activityFilter.value;
+    const matchesStatus = !statusFilter.value || activity.loadingStatus === statusFilter.value;
+    const matchesSearch = !query || [
+      activity.customerName,
+      activity.vehicleNumber,
+      activity.driver,
+      activity.destination,
+    ].some((value) => String(value || '').toLocaleLowerCase().includes(query));
+    return matchesType && matchesStatus && matchesSearch;
+  });
+});
+
+const activityGroups = computed(() => [
+  { type: 'outbound', items: filteredActivities.value.filter((activity) => activity.activityType === 'outbound') },
+  { type: 'inbound', items: filteredActivities.value.filter((activity) => activity.activityType === 'inbound') },
+]);
+
+const visibleActivityCount = computed(() => filteredActivities.value.length);
+const inboundCount = computed(() => props.activities.filter((activity) => activity.activityType === 'inbound').length);
+const outboundCount = computed(() => props.activities.filter((activity) => activity.activityType === 'outbound').length);
+const completedCount = computed(() => props.activities.filter((activity) => activity.loadingStatus === 'done').length);
+const pendingCount = computed(() => props.activities.length - completedCount.value);
+
+function handleActivityTypeChange() {
+  if (activityForm.activity_type === 'inbound') {
+    activityForm.destination = '';
+  } else {
+    activityForm.remarks = '';
+  }
+}
+
+function openActivityModal(type) {
+  editingActivityId.value = null;
+  activityForm.reset();
+  activityForm.activity_date = dateFilter.value;
+  activityForm.activity_type = type;
+  activityForm.loading_status = 'belum_merapat';
+  activityForm.doc_scan_status = 'pending';
+  activityForm.pallet_count = 0;
+  activityForm.net_weight_kg = 0;
+  showActivityModal.value = true;
+}
+
+function openEditActivity(activity) {
+  activityForm.reset();
+  editingActivityId.value = activity.id;
+  activityForm.activity_date = activity.activityDate;
+  activityForm.activity_type = activity.activityType;
+  activityForm.loading_status = activity.loadingStatus;
+  activityForm.customer_id = activity.customerId ? String(activity.customerId) : '';
+  activityForm.vehicle_number = activity.vehicleNumber || '';
+  activityForm.driver = activity.driver || '';
+  activityForm.loading_start = activity.loadingStart || '';
+  activityForm.loading_finish = activity.loadingFinish || '';
+  activityForm.destination = activity.destination || '';
+  activityForm.remarks = activity.remarks || '';
+  activityForm.doc_scan_status = activity.docScanStatus;
+  activityForm.pallet_count = activity.palletCount ?? 0;
+  activityForm.net_weight_kg = activity.netWeightKg ?? 0;
+  showActivityModal.value = true;
+}
+
+function closeActivityModal() {
+  if (!activityForm.processing) {
+    showActivityModal.value = false;
+    editingActivityId.value = null;
+  }
+}
+
+function submitActivity() {
+  const options = {
+    preserveScroll: true,
+    onSuccess: () => {
+      showActivityModal.value = false;
+      editingActivityId.value = null;
+      activityForm.reset();
+    },
+  };
+
+  if (editingActivityId.value) {
+    activityForm.put(`/dashboard/cold-chain-activities/${editingActivityId.value}`, options);
+  } else {
+    activityForm.post('/dashboard/cold-chain-activities', options);
+  }
+}
+
+function requestDeleteActivity(activity) {
+  pendingDeleteActivity.value = activity;
+}
+
+function closeDeleteModal() {
+  if (!isDeletingActivity.value) pendingDeleteActivity.value = null;
+}
+
+function confirmDeleteActivity() {
+  if (!pendingDeleteActivity.value || isDeletingActivity.value) return;
+
+  const activityId = pendingDeleteActivity.value.id;
+  isDeletingActivity.value = true;
+  router.delete(`/dashboard/cold-chain-activities/${activityId}`, {
+    preserveScroll: true,
+    onSuccess: () => {
+      pendingDeleteActivity.value = null;
+    },
+    onFinish: () => {
+      isDeletingActivity.value = false;
+    },
+  });
+}
+
+function openRepackModal() {
+  editingRepackId.value = null;
+  repackForm.reset();
+  repackForm.shift_date = dateFilter.value;
+  repackForm.job = 'Re-pack';
+  repackForm.shift_number = '1';
+  repackForm.status = 'waiting';
+  repackForm.doc_scan_status = 'pending';
+  showRepackModal.value = true;
+}
+
+function openEditRepack(shift) {
+  repackForm.reset();
+  editingRepackId.value = shift.id;
+  repackForm.shift_date = shift.shiftDate;
+  repackForm.customer_id = shift.customerId ? String(shift.customerId) : '';
+  repackForm.job = shift.job;
+  repackForm.item = shift.item;
+  repackForm.shift_number = String(shift.shiftNumber);
+  repackForm.start_time = shift.startTime || '';
+  repackForm.end_time = shift.endTime || '';
+  repackForm.pic = shift.pic;
+  repackForm.status = shift.status;
+  repackForm.doc_scan_status = shift.docScanStatus;
+  showRepackModal.value = true;
+}
+
+function closeRepackModal() {
+  if (!repackForm.processing) {
+    showRepackModal.value = false;
+    editingRepackId.value = null;
+  }
+}
+
+function submitRepack() {
+  const options = {
+    preserveScroll: true,
+    onSuccess: () => {
+      showRepackModal.value = false;
+      editingRepackId.value = null;
+      repackForm.reset();
+    },
+  };
+
+  if (editingRepackId.value) {
+    repackForm.put(`/dashboard/repack-shifts/${editingRepackId.value}`, options);
+  } else {
+    repackForm.post('/dashboard/repack-shifts', options);
+  }
+}
+
+function closeDeleteRepackModal() {
+  if (!isDeletingRepack.value) pendingDeleteRepack.value = null;
+}
+
+function confirmDeleteRepack() {
+  if (!pendingDeleteRepack.value || isDeletingRepack.value) return;
+
+  const shiftId = pendingDeleteRepack.value.id;
+  isDeletingRepack.value = true;
+  router.delete(`/dashboard/repack-shifts/${shiftId}`, {
+    preserveScroll: true,
+    onSuccess: () => {
+      pendingDeleteRepack.value = null;
+    },
+    onFinish: () => {
+      isDeletingRepack.value = false;
+    },
+  });
+}
+
+function formatDate(value) {
+  if (!value) return '-';
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+}
+
+function loadingStatusLabel(status) {
+  return loadingStatuses.find((item) => item.value === status)?.label || status;
+}
+
+function loadingStatusClasses(status) {
+  return {
+    belum_merapat: 'bg-rose-100 text-rose-700',
+    waiting_loading: 'bg-amber-100 text-amber-800',
+    loading: 'bg-lime-100 text-lime-800',
+    done: 'bg-emerald-600 text-white',
+  }[status] || 'bg-slate-100 text-slate-600';
+}
+
+function repackStatusLabel(status) {
+  return {
+    waiting: 'WAITING',
+    in_progress: 'PROSES',
+    done: 'DONE',
+  }[status] || status;
+}
+
+function repackStatusClasses(status) {
+  return {
+    waiting: 'bg-rose-100 text-rose-700',
+    in_progress: 'bg-orange-500 text-white',
+    done: 'bg-emerald-600 text-white',
+  }[status] || 'bg-slate-100 text-slate-600';
+}
 </script>
+
+<style scoped>
+.dashboard-launch {
+  box-sizing: border-box;
+  position: relative;
+  min-height: calc(100vh - 4rem);
+  overflow: hidden;
+  padding: 2rem clamp(1.25rem, 3vw, 2rem);
+  color: #f8fafc;
+  background:
+    radial-gradient(ellipse at 0% 38%, rgb(255 132 51 / 8%), transparent 35%),
+    #203c48;
+}
+
+.dashboard-launch::before {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 5%) 1px, transparent 1px);
+  background-size: 48px 48px;
+  content: '';
+  pointer-events: none;
+}
+
+.dashboard-launch__header,
+.dashboard-launch__main {
+  position: relative;
+  z-index: 1;
+}
+
+.dashboard-launch__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-launch__brand,
+.dashboard-launch__status,
+.dashboard-launch__progress-heading,
+.dashboard-launch__progress-label {
+  display: flex;
+  align-items: center;
+}
+
+.dashboard-launch__brand {
+  gap: 0.875rem;
+}
+
+.dashboard-launch__brand-icon {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border: 1px solid rgb(255 132 51 / 55%);
+  border-radius: 0.875rem;
+  background: rgb(255 132 51 / 9%);
+  color: #ff842f;
+}
+
+.dashboard-launch__brand-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.dashboard-launch__brand-name {
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.dashboard-launch__brand-version {
+  color: #9eacb8;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+
+.dashboard-launch__status {
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 9999px;
+  background: rgb(12 32 43 / 37%);
+  color: #b7c3ce;
+  font-size: 0.8125rem;
+}
+
+.dashboard-launch__status strong {
+  color: #f8fafc;
+}
+
+.dashboard-launch__status-dot,
+.dashboard-launch__badge-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex: none;
+  border-radius: 50%;
+}
+
+.dashboard-launch__status-dot {
+  background: #6b5547;
+}
+
+.dashboard-launch__main {
+  display: flex;
+  min-height: calc(100vh - 16rem);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0 3rem;
+  text-align: center;
+}
+
+.dashboard-launch__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid rgb(255 132 51 / 48%);
+  border-radius: 9999px;
+  background: rgb(255 132 51 / 10%);
+  color: #ff842f;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.dashboard-launch__badge-dot {
+  background: #ff842f;
+  box-shadow: 0 0 0 4px rgb(255 132 51 / 16%);
+}
+
+.dashboard-launch__main h1 {
+  max-width: 900px;
+  margin: 3rem 0 0.75rem;
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+}
+
+.dashboard-launch__progress {
+  width: min(100%, 690px);
+  margin-top: 3rem;
+  padding: 1.5rem;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 1.25rem;
+  background: rgb(15 37 48 / 38%);
+  text-align: left;
+}
+
+.dashboard-launch__progress-heading,
+.dashboard-launch__progress-footer {
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dashboard-launch__progress-label {
+  gap: 0.625rem;
+  color: #d3dce4;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.dashboard-launch__progress-label svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: #ff842f;
+}
+
+.dashboard-launch__progress-heading > strong {
+  color: #ff842f;
+  font-size: 1.25rem;
+}
+
+.dashboard-launch__progress-track {
+  height: 0.75rem;
+  margin-top: 1rem;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 9999px;
+  background: #284653;
+}
+
+.dashboard-launch__progress-track span {
+  display: block;
+  width: 65%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #f47b2d, #ff842f);
+}
+
+.dashboard-launch__progress-footer {
+  display: flex;
+  margin-top: 1rem;
+  color: #93a3b2;
+  font-size: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .dashboard-launch__header {
+    align-items: flex-start;
+  }
+
+  .dashboard-launch__brand-version {
+    font-size: 0.625rem;
+  }
+
+  .dashboard-launch__status {
+    max-width: 10rem;
+    padding: 0.5rem 0.625rem;
+    font-size: 0.6875rem;
+  }
+
+  .dashboard-launch__main {
+    min-height: calc(100vh - 16rem);
+  }
+
+  .dashboard-launch__main h1 {
+    margin-top: 2rem;
+    letter-spacing: -0.02em;
+  }
+
+  .dashboard-launch__progress {
+    margin-top: 2rem;
+    padding: 1.125rem;
+  }
+
+  .dashboard-launch__progress-footer {
+    flex-direction: column;
+    gap: 0.375rem;
+  }
+}
+
+.form-input {
+  display: block;
+  width: 100%;
+  border: 1px solid rgb(203 213 225);
+  border-radius: 0.75rem;
+  background: white;
+  padding: 0.625rem 0.75rem;
+  color: rgb(15 23 42);
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.form-input:focus {
+  border-color: rgb(251 146 60);
+  box-shadow: 0 0 0 2px rgb(255 237 213);
+}
+
+.form-input:disabled {
+  cursor: not-allowed;
+  background: rgb(241 245 249);
+}
+
+.form-input[readonly] {
+  cursor: not-allowed;
+  background: rgb(241 245 249);
+  color: rgb(100 116 139);
+}
+
+.form-error {
+  display: block;
+  margin-top: 0.25rem;
+  color: rgb(225 29 72);
+  font-size: 0.75rem;
+}
+</style>

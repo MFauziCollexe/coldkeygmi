@@ -2,6 +2,7 @@
 
 namespace App\Services\CrossOdoo;
 
+use App\Models\Customer;
 use App\Services\OdooXmlRpcService;
 
 class ColdStorageDataService
@@ -13,6 +14,14 @@ class ColdStorageDataService
      */
     public function fetch(): array
     {
+        $customerNamesByOdooId = [];
+        foreach (Customer::query()->whereNotNull('customers_id_odoo')->get(['customers_id_odoo', 'name']) as $customer) {
+            $customerId = filter_var(trim((string) $customer->customers_id_odoo), FILTER_VALIDATE_INT);
+            if (is_int($customerId) && $customerId > 0) {
+                $customerNamesByOdooId[$customerId] = (string) $customer->name;
+            }
+        }
+
         $coldStorageRoots = $this->odoo->searchRead(
             'stock.location',
             ['id', 'name', 'complete_name'],
@@ -158,7 +167,7 @@ class ColdStorageDataService
             if (! isset($customerSlots[$ownerId])) {
                 $customerSlots[$ownerId] = [
                     'id' => $ownerId,
-                    'customer' => (string) $owner[1],
+                    'customer' => $customerNamesByOdooId[$ownerId] ?? (string) $owner[1],
                     'occupiedSlots' => 0,
                 ];
             }
@@ -167,7 +176,7 @@ class ColdStorageDataService
             if (! isset($customerSlotsByStorage[$storageId][$ownerId])) {
                 $customerSlotsByStorage[$storageId][$ownerId] = [
                     'id' => $ownerId,
-                    'customer' => (string) $owner[1],
+                    'customer' => $customerNamesByOdooId[$ownerId] ?? (string) $owner[1],
                     'occupiedSlots' => 0,
                 ];
             }

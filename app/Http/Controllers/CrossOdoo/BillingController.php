@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\CrossOdoo;
 
 use App\Services\CrossOdoo\BillingLedgerService;
+use App\Services\CrossOdooCustomerAccessService;
 use App\Services\OdooXmlRpcService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -14,17 +15,25 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BillingController
 {
-    public function __construct(private BillingLedgerService $ledgerService) {}
+    public function __construct(
+        private BillingLedgerService $ledgerService,
+        private CrossOdooCustomerAccessService $customerAccess,
+    ) {}
 
     public function index(Request $request): Response
     {
         $odoo = new OdooXmlRpcService;
-        $catalog = $this->ledgerService->catalog($odoo);
+        $customers = $this->customerAccess->accessibleCustomers($request->user());
+        $catalog = $this->ledgerService->catalog($odoo, $customers);
         $customers = $catalog['customers'];
         $products = $catalog['products'];
 
+        $selectedCustomerId = CrossOdooCustomerAccessService::resolveCustomerId(
+            $request->input('customer_id'),
+            $customers,
+        );
         $selection = $this->ledgerService->resolveSelection(
-            $request->integer('customer_id') ?: null,
+            $selectedCustomerId,
             null,
             $customers,
             $products,
@@ -98,9 +107,14 @@ class BillingController
     public function export(Request $request): StreamedResponse
     {
         $odoo = new OdooXmlRpcService;
-        $catalog = $this->ledgerService->catalog($odoo);
+        $customers = $this->customerAccess->accessibleCustomers($request->user());
+        $catalog = $this->ledgerService->catalog($odoo, $customers);
+        $selectedCustomerId = CrossOdooCustomerAccessService::resolveCustomerId(
+            $request->input('customer_id'),
+            $catalog['customers'],
+        );
         $selection = $this->ledgerService->resolveSelection(
-            $request->integer('customer_id') ?: null,
+            $selectedCustomerId,
             null,
             $catalog['customers'],
             $catalog['products'],
