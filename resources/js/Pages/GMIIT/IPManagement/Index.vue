@@ -101,7 +101,7 @@
                 type="button"
                 class="group h-9 rounded-md border text-[11px] font-bold transition hover:z-10 hover:scale-[1.08] hover:shadow-md"
                 :class="ipClasses(record.status)"
-                :title="record.hostname ? `${record.ip} - ${record.hostname}` : record.ip"
+                :title="`${record.ip} - ${record.hostname || '-'} - ${record.pic || '-'}`"
                 @click="openIpModal(record)"
               >
                 {{ record.ip.split('.').pop() }}
