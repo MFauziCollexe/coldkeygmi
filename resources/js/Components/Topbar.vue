@@ -3,9 +3,9 @@
     <div class="flex items-center gap-4">
       <button @click="$emit('toggle-sidebar')" class="text-slate-300 hover:text-white text-xl">☰</button>
 
-      <div class="hidden md:flex items-center bg-slate-800 rounded-lg px-4 py-2 gap-2">
-        <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-        <input type="text" placeholder="Search or type command..." class="bg-transparent outline-none text-sm w-64 text-slate-200" />
+      <div class="hidden md:flex flex-col leading-tight">
+        <span class="text-sm text-slate-300">{{ appVersion }} · Commit {{ gitCommit }}</span>
+        <span class="mt-1 text-[11px] text-slate-500">Developed by Mukhammad Fauzi</span>
       </div>
     </div>
 
@@ -119,6 +119,8 @@ const passwordForm = useForm({
   password_confirmation: '',
 });
 const page = usePage();
+const appVersion = __APP_VERSION__;
+const gitCommit = __GIT_COMMIT__;
 
 const displayUserName = computed(() => {
   const currentUser = page.props.auth?.user;

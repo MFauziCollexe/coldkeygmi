@@ -8,6 +8,7 @@ use App\Models\ItAssetCategory;
 use App\Models\ItAssetLocation;
 use App\Models\ItAssetMutation;
 use App\Models\ItAssetVlan;
+use App\Models\ItIpamRecord;
 use App\Services\ItAssetReachabilityChecker;
 use App\Support\Ipv4Subnet;
 use Illuminate\Http\Request;
@@ -146,6 +147,21 @@ class ItAssetInventoryController extends Controller
         $this->validateAssetIp($data);
 
         $ipAddress = $data['ip_address'] ?? null;
+        $linkedIpamRecord = ItIpamRecord::query()->where('asset_id', $asset->id)->first();
+        if ($ipAddress !== null) {
+            $ipamAddressQuery = ItIpamRecord::query()
+                ->where('vlan_id', $data['vlan_id'])
+                ->where('ip_address', $ipAddress);
+            if ($linkedIpamRecord) {
+                $ipamAddressQuery->where('id', '!=', $linkedIpamRecord->id);
+            }
+            if ($ipamAddressQuery->exists()) {
+                throw ValidationException::withMessages([
+                    'ip_address' => 'Alamat IP tersebut sudah memiliki alokasi IPAM. Pilih IP lain atau ubah alokasi tersebut terlebih dahulu.',
+                ]);
+            }
+        }
+
         $updates = [
             'asset_code' => $data['asset_code'],
             'category_id' => $data['category_id'],
@@ -166,7 +182,33 @@ class ItAssetInventoryController extends Controller
             ];
         }
 
-        $asset->update($updates);
+        DB::transaction(function () use ($asset, $updates, $ipAddress): void {
+            $asset->update($updates);
+
+            $linkedRecord = ItIpamRecord::query()
+                ->where('asset_id', $asset->id)
+                ->first();
+
+            if (!$linkedRecord) {
+                return;
+            }
+
+            if ($ipAddress === null) {
+                $linkedRecord->delete();
+
+                return;
+            }
+
+            $asset->refresh();
+            $linkedRecord->update([
+                'vlan_id' => $asset->vlan_id,
+                'ip_address' => $asset->ip_address,
+                'category_id' => $asset->category_id,
+                'hostname' => $asset->name,
+                'pic' => $this->assetPicLabel($asset),
+                'notes' => $asset->specification,
+            ]);
+        });
 
         return redirect()->route('gmiit.inventaris.index')
             ->with('success', 'Data aset berhasil diperbarui.');
@@ -286,6 +328,9 @@ class ItAssetInventoryController extends Controller
                 'condition' => $data['condition'],
                 'status' => $data['new_status'],
             ]);
+            ItIpamRecord::query()
+                ->where('asset_id', $asset->id)
+                ->update(['pic' => $targetPicName]);
 
             return $mutation;
         });

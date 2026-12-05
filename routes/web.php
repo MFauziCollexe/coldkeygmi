@@ -15,6 +15,24 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('auth')->name('dashboard');
+Route::post('/dashboard/cold-chain-activities', [DashboardController::class, 'storeActivity'])
+    ->middleware('auth')
+    ->name('dashboard.cold-chain-activities.store');
+Route::put('/dashboard/cold-chain-activities/{activity}', [DashboardController::class, 'updateActivity'])
+    ->middleware('auth')
+    ->name('dashboard.cold-chain-activities.update');
+Route::delete('/dashboard/cold-chain-activities/{activity}', [DashboardController::class, 'destroyActivity'])
+    ->middleware('auth')
+    ->name('dashboard.cold-chain-activities.destroy');
+Route::post('/dashboard/repack-shifts', [DashboardController::class, 'storeRepackShift'])
+    ->middleware('auth')
+    ->name('dashboard.repack-shifts.store');
+Route::put('/dashboard/repack-shifts/{shift}', [DashboardController::class, 'updateRepackShift'])
+    ->middleware('auth')
+    ->name('dashboard.repack-shifts.update');
+Route::delete('/dashboard/repack-shifts/{shift}', [DashboardController::class, 'destroyRepackShift'])
+    ->middleware('auth')
+    ->name('dashboard.repack-shifts.destroy');
 
 Route::get('/debug', function () {
     return response()->json([
@@ -285,6 +303,18 @@ Route::get('gmiic/checklist', [App\Http\Controllers\ChecklistEntryController::cl
 Route::get('gmiit/inventaris', [App\Http\Controllers\ItAssetInventoryController::class, 'index'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
     ->name('gmiit.inventaris.index');
+Route::get('gmiit/ip-management', [App\Http\Controllers\ItIpamController::class, 'index'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.ip_management'])
+    ->name('gmiit.ip-management.index');
+Route::post('gmiit/ip-management/records', [App\Http\Controllers\ItIpamController::class, 'store'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.ip_management'])
+    ->name('gmiit.ip-management.records.store');
+Route::delete('gmiit/ip-management/records/{record}', [App\Http\Controllers\ItIpamController::class, 'destroy'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.ip_management'])
+    ->name('gmiit.ip-management.records.destroy');
+Route::delete('gmiit/ip-management/slots', [App\Http\Controllers\ItIpamController::class, 'destroySlot'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.ip_management'])
+    ->name('gmiit.ip-management.slots.destroy');
 Route::post('gmiit/inventaris/assets', [App\Http\Controllers\ItAssetInventoryController::class, 'storeAsset'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.inventaris'])
     ->name('gmiit.inventaris.assets.store');
@@ -548,12 +578,12 @@ Route::resource('master-data/department', DepartmentController::class)
     ->names('departments');
 
 // Master Data - Customer (route: /master-data/customer)
-Route::resource('master-data/customer', CustomerController::class)
+Route::get('master-data/customer', [CustomerController::class, 'index'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.master_data.customer'])
-    ->names('customers');
-Route::post('master-data/customer/import', [CustomerController::class, 'import'])
+    ->name('customers.index');
+Route::post('master-data/customer/refresh', [CustomerController::class, 'refresh'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.master_data.customer'])
-    ->name('customers.import');
+    ->name('customers.refresh');
 
 // Master Data - Products (route: /master-data/products)
 Route::get('master-data/products', [App\Http\Controllers\ProductsController::class, 'index'])

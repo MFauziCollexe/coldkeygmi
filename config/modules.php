@@ -66,6 +66,7 @@ return [
         'label' => 'GMIIT (Information Technology)',
         'children' => [
             ['key' => 'gmiit.inventaris', 'label' => 'IT Asset & Inventory'],
+            ['key' => 'gmiit.ip_management', 'label' => 'IP Management'],
         ],
     ],
     [

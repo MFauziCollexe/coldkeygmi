@@ -199,6 +199,13 @@ export const sidebarMenuConfig = [
                 route: "/gmiit/inventaris",
                 module_key: "gmiit.inventaris",
             },
+            {
+                id: "gmiit-ip-management",
+                label: "IP Management",
+                icon: "Network",
+                route: "/gmiit/ip-management",
+                module_key: "gmiit.ip_management",
+            },
         ],
     },
     {

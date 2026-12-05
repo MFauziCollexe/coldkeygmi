@@ -9,6 +9,7 @@ use App\Models\ItAssetCategory;
 use App\Models\ItAssetLocation;
 use App\Models\ItAssetMutation;
 use App\Models\ItAssetVlan;
+use App\Models\ItIpamRecord;
 use App\Services\ItAssetReachabilityChecker;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Database\Schema\Blueprint;
@@ -50,6 +51,8 @@ class ItAssetInventoryTest extends TestCase
         $assetMigration->up();
         $reachabilityMigration = require base_path('database/migrations/2026_12_10_000003_add_reachability_columns_to_it_assets.php');
         $reachabilityMigration->up();
+        $ipamMigration = require base_path('database/migrations/2026_12_11_000001_create_it_ipam_records.php');
+        $ipamMigration->up();
 
         $this->withoutMiddleware([
             Authenticate::class,
@@ -187,6 +190,162 @@ class ItAssetInventoryTest extends TestCase
         ]);
     }
 
+    public function test_inventory_ip_changes_synchronize_linked_ipam_allocation_and_removing_ip_releases_it(): void
+    {
+        [$category, $location, $vlan] = $this->createMasters();
+        $asset = ItAsset::query()->create($this->assetData($category, $location, [
+            'ip_address' => '10.10.10.25',
+            'vlan_id' => $vlan->id,
+        ]));
+        $record = ItIpamRecord::query()->create([
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+            'status' => 'used',
+            'category_id' => $category->id,
+            'asset_id' => $asset->id,
+            'hostname' => $asset->name,
+            'notes' => $asset->specification,
+        ]);
+
+        $payload = [
+            'asset_code' => $asset->asset_code,
+            'category_id' => $category->id,
+            'name' => 'PC Test Updated',
+            'specification' => 'Core i7, 32GB RAM',
+            'serial_number' => $asset->serial_number,
+            'acquired_at' => '2026-11-20',
+            'location_id' => $location->id,
+            'ip_address' => '10.10.10.30',
+            'vlan_id' => $vlan->id,
+        ];
+
+        $this->put("/gmiit/inventaris/assets/{$asset->id}", $payload)
+            ->assertRedirect(route('gmiit.inventaris.index'));
+        $this->assertDatabaseHas('it_ipam_records', [
+            'id' => $record->id,
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.30',
+            'hostname' => 'PC Test Updated',
+            'notes' => 'Core i7, 32GB RAM',
+        ]);
+
+        $payload['ip_address'] = '';
+        $payload['vlan_id'] = '';
+        $this->put("/gmiit/inventaris/assets/{$asset->id}", $payload)
+            ->assertRedirect(route('gmiit.inventaris.index'));
+        $this->assertDatabaseMissing('it_ipam_records', ['id' => $record->id]);
+    }
+
+    public function test_ipam_can_sync_an_inventory_asset_or_store_a_manual_entry_without_creating_an_asset(): void
+    {
+        [$category, $location, $vlan] = $this->createMasters();
+        $asset = ItAsset::query()->create($this->assetData($category, $location));
+
+        $this->post('/gmiit/ip-management/records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+            'status' => 'used',
+            'category_id' => $category->id,
+            'asset_id' => $asset->id,
+            'hostname' => $asset->name,
+        ])->assertRedirect(route('gmiit.ip-management.index'));
+
+        $this->assertDatabaseHas('it_assets', [
+            'id' => $asset->id,
+            'ip_address' => '10.10.10.25',
+            'vlan_id' => $vlan->id,
+        ]);
+        $this->assertDatabaseHas('it_ipam_records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+            'asset_id' => $asset->id,
+        ]);
+
+        $this->post('/gmiit/ip-management/records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.27',
+            'status' => 'used',
+            'category_id' => $category->id,
+            'asset_id' => $asset->id,
+            'hostname' => $asset->name,
+        ])->assertRedirect(route('gmiit.ip-management.index'));
+
+        $this->assertDatabaseHas('it_assets', [
+            'id' => $asset->id,
+            'ip_address' => '10.10.10.27',
+            'vlan_id' => $vlan->id,
+        ]);
+        $this->assertDatabaseHas('it_ipam_records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.27',
+            'asset_id' => $asset->id,
+        ]);
+        $this->assertDatabaseMissing('it_ipam_records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+        ]);
+
+        $this->post('/gmiit/ip-management/records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.26',
+            'status' => 'used',
+            'hostname' => 'Manual Device',
+        ])->assertRedirect(route('gmiit.ip-management.index'));
+
+        $this->assertDatabaseHas('it_ipam_records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.26',
+            'asset_id' => null,
+            'hostname' => 'Manual Device',
+        ]);
+        $this->assertDatabaseCount('it_assets', 1);
+    }
+
+    public function test_ipam_slot_delete_releases_a_linked_asset_or_removes_a_manual_record(): void
+    {
+        [$category, $location, $vlan] = $this->createMasters();
+        $asset = ItAsset::query()->create($this->assetData($category, $location, [
+            'ip_address' => '10.10.10.25',
+            'vlan_id' => $vlan->id,
+        ]));
+        ItIpamRecord::query()->create([
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+            'status' => 'used',
+            'category_id' => $category->id,
+            'asset_id' => $asset->id,
+        ]);
+
+        $this->delete('/gmiit/ip-management/slots', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+        ])->assertRedirect(route('gmiit.ip-management.index'));
+        $this->assertDatabaseHas('it_assets', [
+            'id' => $asset->id,
+            'ip_address' => null,
+            'vlan_id' => null,
+        ]);
+        $this->assertDatabaseMissing('it_ipam_records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+        ]);
+
+        ItIpamRecord::query()->create([
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.26',
+            'status' => 'reserved',
+            'hostname' => 'Manual Reservation',
+        ]);
+        $this->delete('/gmiit/ip-management/slots', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.26',
+        ])->assertRedirect(route('gmiit.ip-management.index'));
+        $this->assertDatabaseMissing('it_ipam_records', [
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.26',
+        ]);
+    }
+
     public function test_asset_without_mutations_can_be_deleted(): void
     {
         [$category, $location] = $this->createMasters();
@@ -227,7 +386,7 @@ class ItAssetInventoryTest extends TestCase
 
     public function test_mutation_updates_asset_and_keeps_location_and_pic_snapshots(): void
     {
-        [$category, $sourceLocation] = $this->createMasters();
+        [$category, $sourceLocation, $vlan] = $this->createMasters();
         $targetLocation = ItAssetLocation::query()->create([
             'code' => 'LOC-IT-02',
             'name' => 'Ruang Operasional',
@@ -239,7 +398,18 @@ class ItAssetInventoryTest extends TestCase
         $asset = ItAsset::query()->create($this->assetData($category, $sourceLocation, [
             'employee_id' => $sourceEmployee->id,
             'status' => 'in_use',
+            'ip_address' => '10.10.10.25',
+            'vlan_id' => $vlan->id,
         ]));
+        ItIpamRecord::query()->create([
+            'vlan_id' => $vlan->id,
+            'ip_address' => '10.10.10.25',
+            'status' => 'used',
+            'category_id' => $category->id,
+            'asset_id' => $asset->id,
+            'hostname' => $asset->name,
+            'pic' => 'PIC Asal (Finance)',
+        ]);
 
         $this->post('/gmiit/inventaris/mutations', [
             'asset_id' => $asset->id,
@@ -265,6 +435,10 @@ class ItAssetInventoryTest extends TestCase
             'target_pic_name' => 'PIC Tujuan (Finance)',
             'previous_status' => 'in_use',
             'new_status' => 'in_use',
+        ]);
+        $this->assertDatabaseHas('it_ipam_records', [
+            'asset_id' => $asset->id,
+            'pic' => 'PIC Tujuan (Finance)',
         ]);
         $this->assertStringStartsWith('MUT/2026/11/', \App\Models\ItAssetMutation::query()->value('document_number'));
     }
