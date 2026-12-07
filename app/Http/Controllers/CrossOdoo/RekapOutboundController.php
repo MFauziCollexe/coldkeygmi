@@ -106,7 +106,7 @@ class RekapOutboundController extends Controller
         $startDate = $period.'-01';
         $endDate = Carbon::parse($period.'-01')->endOfMonth()->toDateString();
 
-        $headers = ['NO', 'TANGGAL', 'KD CUSTOMER', 'NM CUSTOMER', 'NO DELIVERY', 'SOURCE DOCUMENTS', 'NO MOBIL', 'KD BARANG', 'NM BARANG', 'QTY', 'QTY KG', 'UOM', 'KETERANGAN ToS'];
+        $headers = ['NO', 'TANGGAL', 'KD CUSTOMER', 'NM CUSTOMER', 'DELIVERY ADDRESS CHILD', 'NO DELIVERY', 'SOURCE DOCUMENTS', 'NO MOBIL', 'KD BARANG', 'NM BARANG', 'QTY', 'QTY KG', 'UOM', 'KETERANGAN ToS'];
         $data = [];
 
         if ($filtersApplied && $selectedCustomerId !== null) {
@@ -124,6 +124,7 @@ class RekapOutboundController extends Controller
                     $row['tanggal'],
                     $row['kd_customer'],
                     $row['nm_customer'],
+                    $row['delivery_address_child'],
                     $row['no_delivery'],
                     $row['source_documents'],
                     $row['no_mobil'],
@@ -335,6 +336,10 @@ class RekapOutboundController extends Controller
             $ownerId = is_array($owner) ? (int) $owner[0] : null;
             $partnerId = $ownerId ?? ($pickingInfo['partner_id'] ?? null);
             $partner = $partnerId !== null ? ($pickings['_partners'][$partnerId] ?? null) : null;
+            $deliveryAddressPartnerId = $pickingInfo['partner_id'] ?? null;
+            $deliveryAddressChild = $deliveryAddressPartnerId !== null
+                ? ($pickings['_partners'][$deliveryAddressPartnerId]['name'] ?? null)
+                : null;
 
             $product = $line['product_id'] ?? false;
             $productId = is_array($product) ? (int) $product[0] : null;
@@ -347,6 +352,7 @@ class RekapOutboundController extends Controller
                 'tanggal' => substr((string) ($line['date'] ?? ''), 0, 10),
                 'kd_customer' => $partner['ref'] ?? null,
                 'nm_customer' => $partner['name'] ?? null,
+                'delivery_address_child' => $deliveryAddressChild,
                 'transaksi' => ($line['reference'] ?? false) !== false ? (string) $line['reference'] : null,
                 'no_delivery' => $pickingInfo['name'] ?? null,
                 'source_documents' => $pickingInfo['origin'] ?? null,
@@ -368,6 +374,7 @@ class RekapOutboundController extends Controller
                 $row['transaksi'],
                 $row['kd_customer'],
                 $row['nm_customer'],
+                $row['delivery_address_child'],
                 $row['no_delivery'],
                 $row['source_documents'],
                 $row['no_mobil'],
@@ -503,6 +510,7 @@ class RekapOutboundController extends Controller
                 'transaksi' => $first['transaksi'],
                 'kd_customer' => null,
                 'nm_customer' => null,
+                'delivery_address_child' => null,
                 'no_delivery' => $first['no_delivery'],
                 'source_documents' => $first['source_documents'],
                 'no_mobil' => null,

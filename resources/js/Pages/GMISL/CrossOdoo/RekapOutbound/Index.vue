@@ -94,6 +94,7 @@
               <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-semibold">TANGGAL</th>
               <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-semibold">KD CUSTOMER</th>
               <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-semibold">NM CUSTOMER</th>
+              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-semibold">DELIVERY ADDRESS CHILD</th>
               <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-semibold">NO DELIVERY</th>
               <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-semibold">SOURCE DOCUMENTS</th>
               <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-semibold">NO MOBIL</th>
@@ -107,13 +108,13 @@
           </thead>
           <tbody>
             <tr v-if="!paginatedRows.length">
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-6 text-center text-slate-400" colspan="13">
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-6 text-center text-slate-400" colspan="14">
                 {{ filtersApplied ? 'Tidak ada data untuk filter yang dipilih.' : 'Pilih filter lalu klik Apply filter untuk memuat data.' }}
               </td>
             </tr>
             <template v-for="(row, index) in paginatedRows" :key="index">
               <tr v-if="row.is_subtotal" class="bg-slate-200 text-slate-900">
-                <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 font-bold" colspan="9">SUBTOTAL TRANSAKSI - {{ row.transaksi || row.no_delivery || row.source_documents || '-' }}</td>
+                <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 font-bold" colspan="10">SUBTOTAL TRANSAKSI - {{ row.transaksi || row.no_delivery || row.source_documents || '-' }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">{{ formatNumber(row.qty) }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">{{ formatNumber(row.qty_kg) }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5" colspan="2"></td>
@@ -127,6 +128,7 @@
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ formatDateShort(row.tanggal) }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row.kd_customer || '-' }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row.nm_customer || '-' }}</td>
+                <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row.delivery_address_child || '-' }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row.no_delivery || '-' }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row.source_documents || '-' }}</td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row.no_mobil || '-' }}</td>
@@ -141,7 +143,7 @@
           </tbody>
           <tfoot>
             <tr class="bg-slate-200 text-slate-900">
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-bold" colspan="9">TOTAL</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-bold" colspan="10">TOTAL</td>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">{{ formatNumber(totalQty) }}</td>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">{{ formatNumber(totalQtyKg) }}</td>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5" colspan="2"></td>
