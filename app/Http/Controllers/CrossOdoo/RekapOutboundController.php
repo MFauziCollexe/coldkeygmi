@@ -336,10 +336,7 @@ class RekapOutboundController extends Controller
             $ownerId = is_array($owner) ? (int) $owner[0] : null;
             $partnerId = $ownerId ?? ($pickingInfo['partner_id'] ?? null);
             $partner = $partnerId !== null ? ($pickings['_partners'][$partnerId] ?? null) : null;
-            $deliveryAddressPartnerId = $pickingInfo['partner_id'] ?? null;
-            $deliveryAddressChild = $deliveryAddressPartnerId !== null
-                ? ($pickings['_partners'][$deliveryAddressPartnerId]['name'] ?? null)
-                : null;
+            $deliveryAddressChild = $pickingInfo['delivery_address_child'] ?? null;
 
             $product = $line['product_id'] ?? false;
             $productId = is_array($product) ? (int) $product[0] : null;
@@ -539,7 +536,7 @@ class RekapOutboundController extends Controller
 
         $pickings = $odoo->searchRead(
             'stock.picking',
-            ['id', 'name', 'origin', 'partner_id', 'x_studio_no_kendaraan'],
+            ['id', 'name', 'origin', 'partner_id', 'x_studio_no_kendaraan', 'x_studio_delivery_address_child'],
             null,
             [['id', 'in', $pickingIds]],
         );
@@ -557,6 +554,12 @@ class RekapOutboundController extends Controller
 
             $origin = $picking['origin'] ?? false;
             $plate = $picking['x_studio_no_kendaraan'] ?? false;
+            $deliveryAddress = $picking['x_studio_delivery_address_child'] ?? false;
+            $deliveryAddressChild = is_array($deliveryAddress) && isset($deliveryAddress[1])
+                ? (string) $deliveryAddress[1]
+                : (($deliveryAddress !== false && $deliveryAddress !== null && $deliveryAddress !== '')
+                    ? (string) $deliveryAddress
+                    : null);
 
             $map[$id] = [
                 'id' => $id,
@@ -564,6 +567,7 @@ class RekapOutboundController extends Controller
                 'origin' => ($origin !== false && $origin !== null && $origin !== '') ? (string) $origin : null,
                 'plate' => ($plate !== false && $plate !== null && $plate !== '') ? (string) $plate : null,
                 'partner_id' => $partnerId,
+                'delivery_address_child' => $deliveryAddressChild,
             ];
         }
 

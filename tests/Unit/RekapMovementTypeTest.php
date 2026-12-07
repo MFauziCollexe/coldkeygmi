@@ -4,7 +4,9 @@ namespace Tests\Unit;
 
 use App\Http\Controllers\CrossOdoo\RekapInboundController;
 use App\Http\Controllers\CrossOdoo\RekapOutboundController;
+use App\Services\OdooXmlRpcService;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Mockery;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -82,5 +84,36 @@ class RekapMovementTypeTest extends TestCase
             ['quantity' => null, 'source' => 'Kuantitas aktual dan fallback global tidak tersedia; kuantitas demand tidak digunakan', 'available' => false, 'fallback_allocated' => false],
             $method->invoke($controller, ['product_uom_qty' => 10], [], [], false)
         );
+    }
+
+    public function test_outbound_delivery_address_child_uses_the_odoo_child_field(): void
+    {
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.picking',
+                ['id', 'name', 'origin', 'partner_id', 'x_studio_no_kendaraan', 'x_studio_delivery_address_child'],
+                null,
+                [['id', 'in', [3577]]],
+            )
+            ->andReturn([[
+                'id' => 3577,
+                'name' => 'GMI/DO/03577',
+                'partner_id' => [10, 'PT ONE SUITE TECHNOLOGIES'],
+                'x_studio_delivery_address_child' => [11, 'PT ONE SUITE TECHNOLOGIES, CV. KATUFIS'],
+            ]]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with('res.partner', ['id', 'ref', 'name'], null, [['id', 'in', [10]]])
+            ->andReturn([['id' => 10, 'ref' => 'OS01', 'name' => 'PT ONE SUITE TECHNOLOGIES']]);
+
+        $controller = new RekapOutboundController;
+        $method = new ReflectionMethod($controller, 'fetchPickings');
+        $method->setAccessible(true);
+        $pickings = $method->invoke($controller, $odoo, [3577]);
+
+        $this->assertSame('PT ONE SUITE TECHNOLOGIES', $pickings['_partners'][10]['name']);
+        $this->assertSame('PT ONE SUITE TECHNOLOGIES, CV. KATUFIS', $pickings[3577]['delivery_address_child']);
     }
 }
