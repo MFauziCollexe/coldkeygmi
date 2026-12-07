@@ -145,11 +145,28 @@
           <div v-if="errors.position_id" class="mt-1 text-sm text-red-400">{{ errors.position_id }}</div>
         </div>
 
-        <CustomerMultiSelect
-          v-model="form.customer_ids"
-          :options="customers"
-          :error="customerSelectionError"
-        />
+        <div class="rounded-lg border border-slate-700 p-3">
+          <label class="flex cursor-pointer items-start gap-2">
+            <input v-model="form.is_customer_user" type="checkbox" class="mt-1 h-4 w-4 rounded bg-slate-700 text-indigo-600" />
+            <span>
+              <span class="text-sm text-slate-200">Akun customer</span>
+              <span class="mt-1 block text-xs text-slate-400">
+                Centang untuk membatasi akses ke customer yang ditugaskan. Jika tidak dicentang, user internal dapat mengakses semua customer.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div v-if="form.is_customer_user">
+          <CustomerMultiSelect
+            v-model="form.customer_ids"
+            :options="customers"
+            :error="customerSelectionError"
+          />
+          <p v-if="form.customer_ids.length === 0" class="mt-2 text-sm text-amber-300">
+            Belum ada customer ditugaskan. User ini tidak akan dapat mengakses customer sampai assignment ditambahkan.
+          </p>
+        </div>
 
         <div class="pt-2">
           <label class="flex cursor-pointer items-center gap-2">
@@ -206,6 +223,7 @@ const form = reactive({
   position_id: userData.position_id || userData.position?.id || '',
   customer_ids: (userData.customers || []).map((customer) => Number(customer.id)),
   is_admin: userData.is_admin || false,
+  is_customer_user: userData.is_customer_user || false,
 });
 
 const filteredPositions = computed(() => {

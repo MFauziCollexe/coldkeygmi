@@ -96,26 +96,20 @@ class CrossOdooCustomerAccessService
      */
     private function assignedCustomerByOdooId(?User $user): ?array
     {
-        $assignedCustomers = $user?->customers()->get() ?? collect();
-        if ($assignedCustomers->isEmpty() && $user?->customer_id !== null) {
+        if (! $user || ! $user->is_customer_user) {
+            return null;
+        }
+
+        $assignedCustomers = $user->customers()->get();
+        if ($assignedCustomers->isEmpty() && $user->customer_id !== null) {
             $legacyCustomer = Customer::query()->find($user->customer_id);
             if ($legacyCustomer) {
                 $assignedCustomers->push($legacyCustomer);
             }
         }
 
-        $assignedCustomerByOdooId = null;
-        if ($assignedCustomers->isNotEmpty()) {
-            $assignedCustomerByOdooId = [];
-            foreach ($assignedCustomers as $assignedCustomer) {
-                $assignedOdooId = filter_var(trim((string) $assignedCustomer->customers_id_odoo), FILTER_VALIDATE_INT);
-                abort_unless($assignedCustomer->is_active && is_int($assignedOdooId) && $assignedOdooId > 0, 403);
-                $assignedCustomerByOdooId[$assignedOdooId] = $assignedCustomer;
-            }
-        }
-
         if ($assignedCustomers->isEmpty()) {
-            return null;
+            return [];
         }
 
         $assignedCustomerByOdooId = [];

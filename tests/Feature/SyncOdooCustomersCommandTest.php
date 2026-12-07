@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\User;
+use App\Services\CrossOdooCustomerAccessService;
 use App\Services\OdooCustomerSyncService;
 use App\Services\OdooXmlRpcService;
 use Illuminate\Database\Schema\Blueprint;
@@ -18,6 +20,17 @@ class SyncOdooCustomersCommandTest extends TestCase
     {
         parent::setUp();
 
+        Schema::create('users', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->unsignedBigInteger('customer_id')->nullable();
+            $table->boolean('is_customer_user')->default(false);
+        });
+        Schema::create('customer_user', function (Blueprint $table): void {
+            $table->unsignedBigInteger('customer_id');
+            $table->unsignedBigInteger('user_id');
+            $table->primary(['customer_id', 'user_id']);
+        });
         (require base_path('database/migrations/2026_03_01_000004_create_customers_table.php'))->up();
         (require base_path('database/migrations/2026_03_01_000005_add_detail_fields_to_customers_table.php'))->up();
         (require base_path('database/migrations/2026_08_15_000002_add_customers_id_odoo_to_customers_table.php'))->up();
@@ -27,6 +40,7 @@ class SyncOdooCustomersCommandTest extends TestCase
     {
         Schema::dropIfExists('customer_user');
         Schema::dropIfExists('customers');
+        Schema::dropIfExists('users');
 
         parent::tearDown();
     }
@@ -156,46 +170,72 @@ class SyncOdooCustomersCommandTest extends TestCase
         ]);
     }
 
-    public function test_refresh_does_not_delete_stale_customers_still_assigned_to_users(): void
+    public function test_refresh_removes_stale_assignments_and_respects_customer_user_type(): void
     {
-        $existing = Customer::query()->create([
+        Customer::query()->create([
             'customer_type' => 'company',
-            'name' => 'Old Odoo Name',
+            'name' => 'Current Odoo Customer',
             'customers_id_odoo' => '501',
             'is_active' => true,
         ]);
-        Customer::query()->create([
+        $stale = Customer::query()->create([
             'customer_type' => 'company',
             'name' => 'Assigned Stale Customer',
             'customers_id_odoo' => '503',
             'is_active' => true,
         ]);
-        Schema::create('customer_user', function (Blueprint $table): void {
-            $table->unsignedBigInteger('customer_id');
-            $table->unsignedBigInteger('user_id');
-        });
+        DB::table('users')->insert([
+            ['id' => 1, 'name' => 'Stale-only User', 'customer_id' => $stale->id, 'is_customer_user' => true],
+            ['id' => 2, 'name' => 'Multi-customer User', 'customer_id' => $stale->id, 'is_customer_user' => true],
+            ['id' => 3, 'name' => 'Internal User', 'customer_id' => null, 'is_customer_user' => false],
+        ]);
         DB::table('customer_user')->insert([
-            'customer_id' => Customer::query()->where('customers_id_odoo', '503')->value('id'),
-            'user_id' => 1,
+            ['customer_id' => $stale->id, 'user_id' => 1],
+            ['customer_id' => $stale->id, 'user_id' => 2],
+            ['customer_id' => Customer::query()->where('customers_id_odoo', '501')->value('id'), 'user_id' => 2],
+            ['customer_id' => Customer::query()->where('customers_id_odoo', '501')->value('id'), 'user_id' => 3],
         ]);
 
         $odoo = Mockery::mock(OdooXmlRpcService::class);
         $odoo->shouldReceive('searchRead')->once()->andReturn([
             ['id' => 501, 'name' => 'Updated Odoo Name'],
+            ['id' => 502, 'name' => 'Another Odoo Customer'],
         ]);
         $sync = new OdooCustomerSyncService($odoo);
 
-        try {
-            $sync->sync();
-            $this->fail('A stale customer assigned to a user must block the refresh.');
-        } catch (RuntimeException $exception) {
-            $this->assertStringContainsString('still assigned to users', $exception->getMessage());
-        }
+        $counts = $sync->sync();
 
-        $this->assertDatabaseHas('customers', [
-            'id' => $existing->id,
-            'name' => 'Old Odoo Name',
+        $this->assertSame(1, $counts['deleted']);
+        $this->assertDatabaseMissing('customers', ['customers_id_odoo' => '503']);
+        $this->assertDatabaseMissing('customer_user', ['customer_id' => $stale->id]);
+        $this->assertDatabaseHas('customer_user', [
+            'customer_id' => Customer::query()->where('customers_id_odoo', '501')->value('id'),
+            'user_id' => 2,
         ]);
-        $this->assertDatabaseHas('customers', ['customers_id_odoo' => '503']);
+        $this->assertDatabaseHas('users', [
+            'id' => 1,
+            'customer_id' => null,
+            'is_customer_user' => true,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'id' => 2,
+            'customer_id' => null,
+            'is_customer_user' => true,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'id' => 3,
+            'is_customer_user' => false,
+        ]);
+
+        $access = new CrossOdooCustomerAccessService(Mockery::mock(OdooXmlRpcService::class));
+        $this->assertSame([], $access->accessibleCustomers(User::query()->findOrFail(1)));
+        $this->assertSame(
+            [501],
+            array_column($access->accessibleCustomers(User::query()->findOrFail(2)), 'customer_id')
+        );
+        $this->assertSame(
+            [502, 501],
+            array_column($access->accessibleCustomers(User::query()->findOrFail(3)), 'customer_id')
+        );
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Customer;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -142,15 +143,7 @@ class OdooCustomerSyncService
             $staleCustomerIds = (clone $staleCustomers)->pluck('id');
 
             if ($staleCustomerIds->isNotEmpty()) {
-                $hasAssignments = Schema::hasTable('customer_user')
-                    && DB::table('customer_user')->whereIn('customer_id', $staleCustomerIds)->exists();
-                $hasLegacyAssignments = Schema::hasTable('users')
-                    && Schema::hasColumn('users', 'customer_id')
-                    && DB::table('users')->whereIn('customer_id', $staleCustomerIds)->exists();
-
-                if ($hasAssignments || $hasLegacyAssignments) {
-                    throw new RuntimeException('Stale customers are still assigned to users. Reassign those users before refreshing the master.');
-                }
+                $this->removeStaleAssignments($staleCustomerIds);
             }
 
             $counts['deleted'] = $staleCustomers->count();
@@ -158,6 +151,21 @@ class OdooCustomerSyncService
         });
 
         return $counts;
+    }
+
+    private function removeStaleAssignments(Collection $staleCustomerIds): void
+    {
+        if (Schema::hasTable('customer_user')) {
+            DB::table('customer_user')
+                ->whereIn('customer_id', $staleCustomerIds)
+                ->delete();
+        }
+
+        if (Schema::hasTable('users') && Schema::hasColumn('users', 'customer_id')) {
+            DB::table('users')
+                ->whereIn('customer_id', $staleCustomerIds)
+                ->update(['customer_id' => null]);
+        }
     }
 
     private function customerType(array $partner): string

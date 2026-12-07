@@ -110,6 +110,7 @@ class UserController extends Controller
             'customer_ids' => 'present|array',
             'customer_ids.*' => 'integer|distinct|exists:customers,id',
             'is_admin' => 'nullable|boolean',
+            'is_customer_user' => 'nullable|boolean',
         ]);
 
         try {
@@ -124,6 +125,7 @@ class UserController extends Controller
                     'position_id' => $validated['position_id'] ?? null,
                     'customer_id' => $validated['customer_ids'][0] ?? null,
                     'is_admin' => $validated['is_admin'] ?? false,
+                    'is_customer_user' => $validated['is_customer_user'] ?? false,
                     'user_created' => Auth::user()->email,
                     'user_updated' => Auth::user()->email,
                 ]);
@@ -195,6 +197,7 @@ class UserController extends Controller
             'customer_ids' => 'present|array',
             'customer_ids.*' => 'integer|distinct|exists:customers,id',
             'is_admin' => 'nullable|boolean',
+            'is_customer_user' => 'nullable|boolean',
         ]);
 
         try {
@@ -210,6 +213,7 @@ class UserController extends Controller
                 'position_id' => $validated['position_id'] ?? null,
                 'customer_id' => $validated['customer_ids'][0] ?? null,
                 'is_admin' => $validated['is_admin'] ?? false,
+                'is_customer_user' => $validated['is_customer_user'] ?? $user->is_customer_user,
                 'user_updated' => Auth::user()->email,
             ];
 

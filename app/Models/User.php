@@ -30,6 +30,7 @@ class User extends Authenticatable
         'account',
         'from_owner_id',
         'customer_id',
+        'is_customer_user',
         'password',
         'status',
         'department_id',
@@ -58,6 +59,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_customer_user' => 'boolean',
             'created_date' => 'datetime',
             'updated_date' => 'datetime',
         ];
