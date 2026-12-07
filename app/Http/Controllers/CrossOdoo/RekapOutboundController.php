@@ -536,7 +536,7 @@ class RekapOutboundController extends Controller
 
         $pickings = $odoo->searchRead(
             'stock.picking',
-            ['id', 'name', 'origin', 'partner_id', 'x_studio_no_kendaraan', 'x_studio_delivery_address_child'],
+            ['id', 'name', 'origin', 'partner_id', 'x_studio_no_kendaraan', 'ns_partner_child_id'],
             null,
             [['id', 'in', $pickingIds]],
         );
@@ -554,7 +554,7 @@ class RekapOutboundController extends Controller
 
             $origin = $picking['origin'] ?? false;
             $plate = $picking['x_studio_no_kendaraan'] ?? false;
-            $deliveryAddress = $picking['x_studio_delivery_address_child'] ?? false;
+            $deliveryAddress = $picking['ns_partner_child_id'] ?? false;
             $deliveryAddressChild = is_array($deliveryAddress) && isset($deliveryAddress[1])
                 ? (string) $deliveryAddress[1]
                 : (($deliveryAddress !== false && $deliveryAddress !== null && $deliveryAddress !== '')

@@ -93,7 +93,7 @@ class RekapMovementTypeTest extends TestCase
             ->once()
             ->with(
                 'stock.picking',
-                ['id', 'name', 'origin', 'partner_id', 'x_studio_no_kendaraan', 'x_studio_delivery_address_child'],
+                ['id', 'name', 'origin', 'partner_id', 'x_studio_no_kendaraan', 'ns_partner_child_id'],
                 null,
                 [['id', 'in', [3577]]],
             )
@@ -101,7 +101,7 @@ class RekapMovementTypeTest extends TestCase
                 'id' => 3577,
                 'name' => 'GMI/DO/03577',
                 'partner_id' => [10, 'PT ONE SUITE TECHNOLOGIES'],
-                'x_studio_delivery_address_child' => [11, 'PT ONE SUITE TECHNOLOGIES, CV. KATUFIS'],
+                'ns_partner_child_id' => [11, 'PT ONE SUITE TECHNOLOGIES, CV. KATUFIS'],
             ]]);
         $odoo->shouldReceive('searchRead')
             ->once()
