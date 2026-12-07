@@ -67,6 +67,7 @@ return [
         'children' => [
             ['key' => 'gmiit.inventaris', 'label' => 'IT Asset & Inventory'],
             ['key' => 'gmiit.ip_management', 'label' => 'IP Management'],
+            ['key' => 'gmiit.stok_consumable', 'label' => 'Stok Consumable IT'],
         ],
     ],
     [

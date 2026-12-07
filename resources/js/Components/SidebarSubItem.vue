@@ -34,6 +34,8 @@ import {
   Gauge,
   Zap,
   Droplets,
+  Boxes,
+  Package,
 } from 'lucide-vue-next';
 import { Link } from '@inertiajs/vue3';
 
@@ -67,6 +69,8 @@ const iconMap = {
   Gauge,
   Zap,
   Droplets,
+  Boxes,
+  Package,
 };
 
 function getIcon(iconName) {

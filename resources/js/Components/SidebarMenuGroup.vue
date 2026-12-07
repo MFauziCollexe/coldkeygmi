@@ -8,7 +8,8 @@
         <component :is="getIcon(item.icon)" :class="`w-5 h-5 ${item.color || 'text-slate-300'}`" />
         <span v-if="sidebarOpen" :class="item.color || 'text-slate-300'">{{ item.label }}</span>
       </div>
-      <span v-if="sidebarOpen" class="text-sm text-slate-400">{{ isOpen ? '▾' : '▸' }}</span>
+      <ChevronDown v-if="sidebarOpen && isOpen" class="h-4 w-4 text-slate-400" aria-hidden="true" />
+      <ChevronRight v-else-if="sidebarOpen" class="h-4 w-4 text-slate-400" aria-hidden="true" />
     </button>
 
     <ul v-if="isOpen && sidebarOpen" class="mt-2 ml-4 space-y-1 text-slate-300">
@@ -52,6 +53,10 @@ import {
   Zap,
   Droplets,
   Snowflake,
+  Boxes,
+  Package,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-vue-next';
 import SidebarSubItem from './SidebarSubItem.vue';
 
@@ -92,6 +97,8 @@ const iconMap = {
   Zap,
   Droplets,
   Snowflake,
+  Boxes,
+  Package,
 };
 
 function getIcon(iconName) {

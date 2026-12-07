@@ -200,6 +200,13 @@ export const sidebarMenuConfig = [
                 module_key: "gmiit.inventaris",
             },
             {
+                id: "gmiit-stok-consumable",
+                label: "Stok Consumable IT",
+                icon: "Boxes",
+                route: "/gmiit/stok-consumable-it",
+                module_key: "gmiit.stok_consumable",
+            },
+            {
                 id: "gmiit-ip-management",
                 label: "IP Management",
                 icon: "Network",

@@ -34,6 +34,7 @@ class ImplementedModuleCatalog
             'gmisl.master_data.products' => ['label' => 'Products', 'uri' => '/master-data/products'],
             'gmiit.master_data.it_inventory' => ['label' => 'Inventaris IT', 'uri' => '/master-data/inventaris-it'],
             'gmiic.checklist' => ['label' => 'Checklist', 'uri' => '/gmiic/checklist'],
+            'gmiit.stok_consumable' => ['label' => 'Stok Consumable IT', 'uri' => '/gmiit/stok-consumable-it'],
             'gmihr.attendance.log' => ['label' => 'Attendance Log', 'uri' => '/attendance-log'],
             'gmihr.attendance.absensi' => ['label' => 'Absensi', 'uri' => '/absensi'],
             'gmihr.attendance.approval' => ['label' => 'Attendance Approval', 'uri' => '/attendance-approval'],

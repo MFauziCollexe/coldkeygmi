@@ -306,6 +306,18 @@ Route::get('gmiit/inventaris', [App\Http\Controllers\ItAssetInventoryController:
 Route::get('gmiit/ip-management', [App\Http\Controllers\ItIpamController::class, 'index'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.ip_management'])
     ->name('gmiit.ip-management.index');
+Route::get('gmiit/stok-consumable-it', [App\Http\Controllers\ConsumableStockController::class, 'index'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.stok_consumable'])
+    ->name('gmiit.consumable-stock.index');
+Route::post('gmiit/stok-consumable-it/orders', [App\Http\Controllers\ConsumableStockController::class, 'storeOrder'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.stok_consumable'])
+    ->name('gmiit.consumable-stock.orders.store');
+Route::post('gmiit/stok-consumable-it/usages', [App\Http\Controllers\ConsumableStockController::class, 'storeUsage'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.stok_consumable'])
+    ->name('gmiit.consumable-stock.usages.store');
+Route::delete('gmiit/stok-consumable-it/usages/{usage}', [App\Http\Controllers\ConsumableStockController::class, 'destroyUsage'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.stok_consumable'])
+    ->name('gmiit.consumable-stock.usages.destroy');
 Route::post('gmiit/ip-management/records', [App\Http\Controllers\ItIpamController::class, 'store'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmiit.ip_management'])
     ->name('gmiit.ip-management.records.store');

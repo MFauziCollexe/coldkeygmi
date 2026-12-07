@@ -57,7 +57,10 @@ export default [
     {
         key: "gmiit",
         label: "GMIIT (Information Technology)",
-        children: [{ key: "gmiit.inventaris", label: "IT Asset & Inventory" }],
+        children: [
+            { key: "gmiit.inventaris", label: "IT Asset & Inventory" },
+            { key: "gmiit.stok_consumable", label: "Stok Consumable IT" },
+        ],
     },
     {
         key: "gmium",
