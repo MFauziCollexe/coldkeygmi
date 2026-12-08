@@ -29,7 +29,7 @@
               <Rocket aria-hidden="true" />
               <span>Progres Kesiapan Peluncuran</span>
             </div>
-            <strong>65%</strong>
+            <strong>68%</strong>
           </div>
           <div class="dashboard-launch__progress-track" role="progressbar" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100">
             <span></span>
