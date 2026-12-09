@@ -46,22 +46,18 @@ class StockOnHandController extends Controller
 
         if ($filtersApplied && $selectedCustomerId !== null) {
             $odoo = app(OdooXmlRpcService::class);
-            $productIdsToProcess = $selectedProductIds !== []
-                ? $selectedProductIds
-                : array_map(
-                    fn ($product) => (int) $product['product_id'],
-                    array_filter(
-                        $products,
-                        fn ($product) => (int) $product['customer_id'] === (int) $selectedCustomerId
-                    )
-                );
-
-            foreach ($productIdsToProcess as $selectedProductId) {
-                $rows = array_merge(
-                    $rows,
-                    $this->computeGroupedRows($odoo, $selectedProductId, (int) $selectedCustomerId, $endDate, $customerName)
-                );
-            }
+            $productsToProcess = array_values(array_filter(
+                $products,
+                fn ($product) => (int) $product['customer_id'] === (int) $selectedCustomerId
+                    && ($selectedProductIds === [] || in_array((int) $product['product_id'], $selectedProductIds, true))
+            ));
+            $rows = $this->computeGroupedRowsForProducts(
+                $odoo,
+                $productsToProcess,
+                (int) $selectedCustomerId,
+                $endDate,
+                $customerName,
+            );
 
             $totalRows = count($rows);
             foreach ($rows as $groupedRow) {
@@ -124,22 +120,18 @@ class StockOnHandController extends Controller
         if ($filtersApplied && $selectedCustomerId !== null) {
             $odoo = app(OdooXmlRpcService::class);
 
-            $grouped = [];
-            $productIdsToProcess = $selectedProductIds !== []
-                ? $selectedProductIds
-                : array_map(
-                    fn ($product) => (int) $product['product_id'],
-                    array_filter(
-                        $products,
-                        fn ($product) => (int) $product['customer_id'] === (int) $selectedCustomerId
-                    )
-                );
-            foreach ($productIdsToProcess as $selectedProductId) {
-                $grouped = array_merge(
-                    $grouped,
-                    $this->computeGroupedRows($odoo, $selectedProductId, (int) $selectedCustomerId, $endDate, $customerName)
-                );
-            }
+            $productsToProcess = array_values(array_filter(
+                $products,
+                fn ($product) => (int) $product['customer_id'] === (int) $selectedCustomerId
+                    && ($selectedProductIds === [] || in_array((int) $product['product_id'], $selectedProductIds, true))
+            ));
+            $grouped = $this->computeGroupedRowsForProducts(
+                $odoo,
+                $productsToProcess,
+                (int) $selectedCustomerId,
+                $endDate,
+                $customerName,
+            );
 
             foreach ($grouped as $row) {
                 $data[] = [
@@ -198,9 +190,9 @@ class StockOnHandController extends Controller
             fn ($id) => $id > 0
         )));
         $selectedProducts = array_values(array_filter(
-                $selectedCustomerProducts,
-                fn ($product) => in_array((int) $product['product_id'], $requestedProductIds, true)
-            ));
+            $selectedCustomerProducts,
+            fn ($product) => in_array((int) $product['product_id'], $requestedProductIds, true)
+        ));
         $selectedProductIds = array_map(fn ($product) => (int) $product['product_id'], $selectedProducts);
         $selectedProductId = count($selectedProductIds) === 1 ? $selectedProductIds[0] : null;
         $productName = $requestedProductIds === []
@@ -232,24 +224,75 @@ class StockOnHandController extends Controller
      */
     protected function computeGroupedRows(OdooXmlRpcService $odoo, int $selectedProductId, int $selectedCustomerId, string $endDate, ?string $customerName): array
     {
-        $variantIds = $this->productVariantIds($odoo, $selectedProductId);
+        return $this->computeGroupedRowsForProducts(
+            $odoo,
+            [['product_id' => $selectedProductId, 'customer_id' => $selectedCustomerId]],
+            $selectedCustomerId,
+            $endDate,
+            $customerName,
+        );
+    }
 
+    /**
+     * @param  array<int, array<string, mixed>>  $products
+     * @return array<int, array<string, mixed>>
+     */
+    private function computeGroupedRowsForProducts(
+        OdooXmlRpcService $odoo,
+        array $products,
+        int $customerId,
+        string $endDate,
+        ?string $customerName,
+    ): array {
+        $templateIds = array_values(array_unique(array_map(
+            fn ($product) => (int) $product['product_id'],
+            $products,
+        )));
+        if ($templateIds === []) {
+            return [];
+        }
+
+        $variants = $odoo->searchRead(
+            'product.product',
+            ['id', 'product_tmpl_id'],
+            null,
+            [['product_tmpl_id', 'in', $templateIds]],
+        );
+
+        $variantIds = [];
+        $templateIdsByVariantId = [];
+        foreach ($variants as $variant) {
+            $template = $variant['product_tmpl_id'] ?? false;
+            if (! is_array($template) || ! isset($template[0])) {
+                continue;
+            }
+
+            $variantId = (int) $variant['id'];
+            $variantIds[] = $variantId;
+            $templateIdsByVariantId[$variantId] = (int) $template[0];
+        }
         if ($variantIds === []) {
             return [];
         }
 
-        $template = $this->fetchTemplateDetails($odoo, $selectedProductId);
-        $quants = $this->fetchStockQuants($odoo, $variantIds, $selectedCustomerId);
+        $templates = $this->fetchTemplateDetails($odoo, array_values(array_unique(array_values($templateIdsByVariantId))));
+        $templatesByVariantId = [];
+        foreach ($templateIdsByVariantId as $variantId => $templateId) {
+            if (isset($templates[$templateId])) {
+                $templatesByVariantId[$variantId] = $templates[$templateId];
+            }
+        }
 
+        $quants = $this->fetchStockQuants($odoo, $variantIds, $customerId);
         if ($quants === []) {
             return [];
         }
 
         $cutoff = $this->fetchPostCutoffQuantities($odoo, $variantIds, $endDate);
-
         $locationIds = [];
         $lotIds = [];
         $packageIds = [];
+        $untrackedVariantIds = [];
         foreach ($quants as $quant) {
             $locationRef = $quant['location_id'] ?? false;
             if (is_array($locationRef) && isset($locationRef[0])) {
@@ -259,6 +302,11 @@ class StockOnHandController extends Controller
             $lotRef = $quant['lot_id'] ?? false;
             if (is_array($lotRef) && isset($lotRef[0])) {
                 $lotIds[(int) $lotRef[0]] = true;
+            } else {
+                $productRef = $quant['product_id'] ?? false;
+                if (is_array($productRef) && isset($productRef[0])) {
+                    $untrackedVariantIds[(int) $productRef[0]] = true;
+                }
             }
 
             $packageRef = $quant['package_id'] ?? false;
@@ -270,11 +318,11 @@ class StockOnHandController extends Controller
         $locationInfos = $this->fetchLocationInfos($odoo, array_keys($locationIds));
         $lotInfos = $this->fetchLotInfos($odoo, array_keys($lotIds));
         $packageInfos = $this->fetchPackageInfos($odoo, array_keys($packageIds));
-        $history = $this->fetchMovementHistory($odoo, $variantIds);
+        $history = $this->fetchMovementHistory($odoo, $variantIds, array_keys($lotIds), array_keys($untrackedVariantIds));
 
         return $this->aggregateRows(
             $quants,
-            $template,
+            $templatesByVariantId,
             $cutoff,
             $locationInfos,
             $lotInfos,
@@ -296,58 +344,54 @@ class StockOnHandController extends Controller
     }
 
     /**
-     * @return array<int, int>
+     * @param  array<int, int>  $templateIds
+     * @return array<int, array<string, mixed>>
      */
-    private function productVariantIds(OdooXmlRpcService $odoo, int $templateId): array
-    {
-        $variants = $odoo->searchRead(
-            'product.product',
-            ['id'],
-            null,
-            [['product_tmpl_id', '=', $templateId]],
-        );
-
-        return array_map(fn ($variant) => (int) $variant['id'], $variants);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function fetchTemplateDetails(OdooXmlRpcService $odoo, int $templateId): array
+    private function fetchTemplateDetails(OdooXmlRpcService $odoo, array $templateIds): array
     {
         $templates = $odoo->searchRead(
             'product.template',
             ['id', 'default_code', 'name', 'weight', 'uom_id'],
             null,
-            [['id', '=', $templateId]],
+            [['id', 'in', $templateIds]],
             ['lang' => 'en_US'],
         );
 
-        if ($templates === []) {
-            return ['default_code' => null, 'name' => null, 'weight' => 1.0, 'uom' => null];
+        $uomIds = [];
+        foreach ($templates as $template) {
+            $uom = $template['uom_id'] ?? false;
+            if (is_array($uom) && isset($uom[0])) {
+                $uomIds[(int) $uom[0]] = true;
+            }
         }
 
-        $template = $templates[0];
-
-        $uomId = is_array($template['uom_id'] ?? false) ? (int) $template['uom_id'][0] : null;
-        $uomName = null;
-        if ($uomId !== null) {
+        $uomNames = [];
+        if ($uomIds !== []) {
             $uoms = $odoo->searchRead(
                 'uom.uom',
                 ['id', 'name'],
                 null,
-                [['id', '=', $uomId]],
+                [['id', 'in', array_keys($uomIds)]],
                 ['lang' => 'en_US'],
             );
-            $uomName = isset($uoms[0]['name']) ? (string) $uoms[0]['name'] : null;
+            foreach ($uoms as $uom) {
+                $uomNames[(int) $uom['id']] = (string) ($uom['name'] ?? '');
+            }
         }
 
-        return [
-            'default_code' => ($template['default_code'] ?? false) !== false ? (string) $template['default_code'] : null,
-            'name' => (string) $template['name'],
-            'weight' => (float) ($template['weight'] ?? 1) ?: 1.0,
-            'uom' => $uomName,
-        ];
+        $templateDetails = [];
+        foreach ($templates as $template) {
+            $uom = $template['uom_id'] ?? false;
+            $uomId = is_array($uom) && isset($uom[0]) ? (int) $uom[0] : null;
+            $templateDetails[(int) $template['id']] = [
+                'default_code' => ($template['default_code'] ?? false) !== false ? (string) $template['default_code'] : null,
+                'name' => (string) $template['name'],
+                'weight' => (float) ($template['weight'] ?? 1) ?: 1.0,
+                'uom' => $uomId !== null ? ($uomNames[$uomId] ?? null) : null,
+            ];
+        }
+
+        return $templateDetails;
     }
 
     /**
@@ -438,18 +482,42 @@ class StockOnHandController extends Controller
      * @param  array<int, int>  $variantIds
      * @return array<string, array<string, array<string, string>>>
      */
-    private function fetchMovementHistory(OdooXmlRpcService $odoo, array $variantIds): array
-    {
-        $lines = $odoo->searchRead(
-            'stock.move.line',
-            ['id', 'product_id', 'lot_id', 'reference', 'picking_id', 'location_id', 'location_dest_id', 'picking_type_id'],
-            null,
-            [
-                ['state', '=', 'done'],
-                ['product_id', 'in', $variantIds],
-                ['date', '>=', self::HISTORY_START_DATE.' 00:00:00'],
-            ],
-        );
+    private function fetchMovementHistory(
+        OdooXmlRpcService $odoo,
+        array $variantIds,
+        array $lotIds,
+        array $untrackedVariantIds,
+    ): array {
+        $lines = [];
+        if ($lotIds !== []) {
+            $lines = $odoo->searchRead(
+                'stock.move.line',
+                ['id', 'product_id', 'lot_id', 'reference', 'picking_id', 'location_id', 'location_dest_id', 'picking_type_id'],
+                null,
+                [
+                    ['state', '=', 'done'],
+                    ['product_id', 'in', $variantIds],
+                    ['date', '>=', self::HISTORY_START_DATE.' 00:00:00'],
+                    ['lot_id', 'in', $lotIds],
+                ],
+            );
+        }
+        if ($untrackedVariantIds !== []) {
+            array_push(
+                $lines,
+                ...$odoo->searchRead(
+                    'stock.move.line',
+                    ['id', 'product_id', 'lot_id', 'reference', 'picking_id', 'location_id', 'location_dest_id', 'picking_type_id'],
+                    null,
+                    [
+                        ['state', '=', 'done'],
+                        ['product_id', 'in', $untrackedVariantIds],
+                        ['date', '>=', self::HISTORY_START_DATE.' 00:00:00'],
+                        ['lot_id', '=', false],
+                    ],
+                ),
+            );
+        }
 
         if ($lines === []) {
             return ['preferences' => [], 'sourceDocs' => [], 'nopols' => []];
@@ -750,7 +818,7 @@ class StockOnHandController extends Controller
 
     /**
      * @param  array<int, array<string, mixed>>  $quants
-     * @param  array<string, mixed>  $template
+     * @param  array<int, array<string, mixed>>  $templatesByVariantId
      * @param  array<string, float>  $cutoff
      * @param  array<int, string>  $locations
      * @param  array<int, array{expiration: string|null}>  $lots
@@ -760,7 +828,7 @@ class StockOnHandController extends Controller
      */
     private function aggregateRows(
         array $quants,
-        array $template,
+        array $templatesByVariantId,
         array $cutoff,
         array $locations,
         array $lots,
@@ -777,6 +845,10 @@ class StockOnHandController extends Controller
                 continue;
             }
             $productId = (int) $productRef[0];
+            $template = $templatesByVariantId[$productId] ?? null;
+            if ($template === null) {
+                continue;
+            }
 
             $locationRef = $quant['location_id'] ?? false;
             if (! is_array($locationRef) || ! isset($locationRef[0])) {

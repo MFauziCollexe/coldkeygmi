@@ -267,8 +267,8 @@ class StockCardController extends Controller
     }
 
     /**
-    * @param  array<int, int>  $variantIds
-    * @return array{allRows: array<int, array<string, mixed>>, openingBalance: float, openingBalanceKg: float, totalIn: float, totalOut: float, finalSaldo: float, totalInKg: float, totalOutKg: float, finalSaldoKg: float}
+     * @param  array<int, int>  $variantIds
+     * @return array{allRows: array<int, array<string, mixed>>, openingBalance: float, openingBalanceKg: float, totalIn: float, totalOut: float, finalSaldo: float, totalInKg: float, totalOutKg: float, finalSaldoKg: float}
      */
     private function computeAllRows(OdooXmlRpcService $odoo, array $variantIds, int $customerId, ?string $openingStartDate, string $startDate, string $endDate): array
     {
@@ -408,49 +408,176 @@ class StockCardController extends Controller
             return $totals;
         }
 
+        $productsToProcess = array_values(array_filter(
+            $products,
+            fn ($product) => (int) $product['customer_id'] === $selectedCustomerId
+                && ($selectedProductIds === [] || in_array((int) $product['product_id'], $selectedProductIds, true))
+        ));
+
+        return $this->buildStockRowsForAllItems(
+            $odoo,
+            $productsToProcess,
+            $selectedCustomerId,
+            $openingStartDate,
+            $startDate,
+            $endDate,
+        );
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $products
+     * @return array{rows: array<int, array<string, mixed>>, openingBalance: float, openingBalanceKg: float, totalIn: float, totalOut: float, finalSaldo: float, totalInKg: float, totalOutKg: float, finalSaldoKg: float}
+     */
+    private function buildStockRowsForAllItems(
+        OdooXmlRpcService $odoo,
+        array $products,
+        int $customerId,
+        ?string $openingStartDate,
+        string $startDate,
+        string $endDate,
+    ): array {
+        $totals = [
+            'rows' => [],
+            'openingBalance' => 0.0,
+            'openingBalanceKg' => 0.0,
+            'totalIn' => 0.0,
+            'totalOut' => 0.0,
+            'finalSaldo' => 0.0,
+            'totalInKg' => 0.0,
+            'totalOutKg' => 0.0,
+            'finalSaldoKg' => 0.0,
+        ];
+        $templateIds = array_values(array_unique(array_map(
+            fn ($product) => (int) $product['product_id'],
+            $products,
+        )));
+        if ($templateIds === []) {
+            return $totals;
+        }
+
+        $variants = $odoo->searchRead(
+            'product.product',
+            ['id', 'product_tmpl_id'],
+            null,
+            [['product_tmpl_id', 'in', $templateIds]],
+        );
+        $variantIds = [];
+        $templateIdByVariantId = [];
+        $variantIdsByTemplate = [];
+        foreach ($variants as $variant) {
+            $template = $variant['product_tmpl_id'] ?? false;
+            if (! is_array($template) || ! isset($template[0])) {
+                continue;
+            }
+
+            $variantId = (int) $variant['id'];
+            $templateId = (int) $template[0];
+            $variantIds[] = $variantId;
+            $templateIdByVariantId[$variantId] = $templateId;
+            $variantIdsByTemplate[$templateId][] = $variantId;
+        }
+        if ($variantIds === []) {
+            return $totals;
+        }
+
+        $productWeights = $this->fetchProductWeights($odoo, $variantIds);
+        $openingBalances = $this->fetchOpeningBalancesByTemplate(
+            $odoo,
+            $variantIds,
+            $templateIdByVariantId,
+            $openingStartDate,
+            $startDate,
+            $productWeights,
+        );
+        $sohWeights = $this->fetchSohWeightsByTemplate($odoo, $variantIds, $templateIdByVariantId, $customerId);
+        $groups = $this->fetchTransactionGroups(
+            $odoo,
+            $variantIds,
+            $startDate,
+            $endDate,
+            $templateIdByVariantId,
+        );
+        $neurusoftOpeningGroups = $startDate < self::OPENING_BALANCE_START_DATE
+            ? $this->fetchNeurusoftOpeningGroupsByTemplate($odoo, $variantIds, $templateIdByVariantId, $endDate)
+            : [];
+        $groupsByTemplate = [];
+        foreach ($groups as $group) {
+            $templateId = $group['_template_id'] ?? null;
+            if ($templateId !== null) {
+                $groupsByTemplate[(int) $templateId][] = $group;
+            }
+        }
+
         foreach ($products as $product) {
-            if ((int) $product['customer_id'] !== $selectedCustomerId) {
-                continue;
-            }
-            if ($selectedProductIds !== [] && ! in_array((int) $product['product_id'], $selectedProductIds, true)) {
-                continue;
-            }
-
-            $variantIds = $this->productVariantIds($odoo, (int) $product['product_id']);
-            if ($variantIds === []) {
+            $templateId = (int) $product['product_id'];
+            if (empty($variantIdsByTemplate[$templateId])) {
                 continue;
             }
 
-            $computed = $this->computeAllRows($odoo, $variantIds, $selectedCustomerId, $openingStartDate, $startDate, $endDate);
+            $openingBalance = (float) ($openingBalances[$templateId]['quantity'] ?? 0.0)
+                + (float) ($neurusoftOpeningGroups[$templateId]['balance_delta'] ?? 0.0);
+            $productGroups = $groupsByTemplate[$templateId] ?? [];
+            $productGroups = $this->sortGroups($productGroups);
 
-            if ($computed['allRows'] === [] && (float) $computed['openingBalance'] == 0 && (float) $computed['openingBalanceKg'] == 0) {
+            $balanceInKg = 0.0;
+            $balanceOutKg = 0.0;
+            $totalIn = 0.0;
+            $totalOut = 0.0;
+            $totalInKg = 0.0;
+            $totalOutKg = 0.0;
+            foreach ($productGroups as $group) {
+                $balanceInKg += (float) ($group['qty_in_kg'] ?? 0.0);
+                $balanceOutKg += (float) ($group['qty_out_kg'] ?? 0.0);
+                if (! empty($group['displayable'])) {
+                    $totalIn += (float) ($group['qty_in'] ?? 0.0);
+                    $totalOut += (float) ($group['qty_out'] ?? 0.0);
+                    $totalInKg += (float) ($group['qty_in_kg'] ?? 0.0);
+                    $totalOutKg += (float) ($group['qty_out_kg'] ?? 0.0);
+                }
+            }
+
+            $openingBalanceKg = (float) ($sohWeights[$templateId] ?? 0.0) - ($balanceInKg - $balanceOutKg);
+            $running = $openingBalance;
+            $runningKg = $openingBalanceKg;
+            $allRows = [];
+            foreach ($productGroups as $group) {
+                $running += $group['balance_delta'] ?? ($group['qty_in'] - $group['qty_out']);
+                $runningKg += $group['balance_delta_kg'] ?? ($group['qty_in_kg'] - $group['qty_out_kg']);
+                if (empty($group['displayable'])) {
+                    continue;
+                }
+                $group['saldo'] = $running;
+                $group['saldo_kg'] = $runningKg;
+                $allRows[] = $group;
+            }
+
+            if ($allRows === [] && $openingBalance == 0.0 && $openingBalanceKg == 0.0) {
                 continue;
             }
 
-            $kd = $product['default_code'] ?? null;
-            $nm = $product['product_name'] ?? null;
-
+            $code = $product['default_code'] ?? null;
+            $name = $product['product_name'] ?? null;
             $totals['rows'][] = [
                 'date' => $startDate,
                 'operation_type' => 'Saldo Awal',
                 'trans' => '-',
                 'source_document' => '-',
                 'nopol' => '-',
-                'kd_barang' => $kd,
-                'nm_barang' => $nm,
+                'kd_barang' => $code,
+                'nm_barang' => $name,
                 'qty_in' => null,
                 'qty_out' => null,
-                'saldo' => $computed['openingBalance'],
+                'saldo' => $openingBalance,
                 'qty_in_kg' => null,
                 'qty_out_kg' => null,
-                'saldo_kg' => $computed['openingBalanceKg'],
+                'saldo_kg' => $openingBalanceKg,
                 'item_start' => true,
                 'item_subtotal' => false,
             ];
 
-            foreach ($computed['allRows'] as $row) {
-                $row['kd_barang'] = $kd;
-                $row['nm_barang'] = $nm;
+            foreach ($allRows as $row) {
+                $row['kd_barang'] = $code;
+                $row['nm_barang'] = $name;
                 $row['item_start'] = false;
                 $row['item_subtotal'] = false;
                 $totals['rows'][] = $row;
@@ -462,26 +589,26 @@ class StockCardController extends Controller
                 'trans' => 'Subtotal',
                 'source_document' => '-',
                 'nopol' => '-',
-                'kd_barang' => $kd,
-                'nm_barang' => $nm,
-                'qty_in' => $computed['totalIn'],
-                'qty_out' => $computed['totalOut'],
-                'saldo' => $computed['finalSaldo'],
-                'qty_in_kg' => $computed['totalInKg'],
-                'qty_out_kg' => $computed['totalOutKg'],
-                'saldo_kg' => $computed['finalSaldoKg'],
+                'kd_barang' => $code,
+                'nm_barang' => $name,
+                'qty_in' => $totalIn,
+                'qty_out' => $totalOut,
+                'saldo' => $running,
+                'qty_in_kg' => $totalInKg,
+                'qty_out_kg' => $totalOutKg,
+                'saldo_kg' => $runningKg,
                 'item_start' => false,
                 'item_subtotal' => true,
             ];
 
-            $totals['openingBalance'] += $computed['openingBalance'];
-            $totals['openingBalanceKg'] += $computed['openingBalanceKg'];
-            $totals['totalIn'] += $computed['totalIn'];
-            $totals['totalOut'] += $computed['totalOut'];
-            $totals['finalSaldo'] += $computed['finalSaldo'];
-            $totals['totalInKg'] += $computed['totalInKg'];
-            $totals['totalOutKg'] += $computed['totalOutKg'];
-            $totals['finalSaldoKg'] += $computed['finalSaldoKg'];
+            $totals['openingBalance'] += $openingBalance;
+            $totals['openingBalanceKg'] += $openingBalanceKg;
+            $totals['totalIn'] += $totalIn;
+            $totals['totalOut'] += $totalOut;
+            $totals['finalSaldo'] += $running;
+            $totals['totalInKg'] += $totalInKg;
+            $totals['totalOutKg'] += $totalOutKg;
+            $totals['finalSaldoKg'] += $runningKg;
         }
 
         return $totals;
@@ -572,6 +699,72 @@ class StockCardController extends Controller
 
     /**
      * @param  array<int, int>  $variantIds
+     * @param  array<int, int>  $templateIdByVariantId
+     * @param  array<int, float>  $productWeights
+     * @return array<int, array{quantity: float, weight: float}>
+     */
+    private function fetchOpeningBalancesByTemplate(
+        OdooXmlRpcService $odoo,
+        array $variantIds,
+        array $templateIdByVariantId,
+        ?string $openingStartDate,
+        string $startDate,
+        array $productWeights,
+    ): array {
+        $templateIds = array_values(array_unique(array_values($templateIdByVariantId)));
+        $balances = array_fill_keys($templateIds, ['quantity' => 0.0, 'weight' => 0.0]);
+        $domain = [
+            ['state', '=', 'done'],
+            ['product_id', 'in', $variantIds],
+            ['date', '<', $startDate.' 00:00:00'],
+        ];
+        if ($openingStartDate !== null) {
+            $domain[] = ['date', '>=', $openingStartDate.' 00:00:00'];
+        }
+
+        $lines = $odoo->searchRead(
+            'stock.move.line',
+            ['quantity', 'product_id', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
+            null,
+            $domain,
+        );
+        $locationUsages = $this->fetchLocationUsages($odoo, $lines);
+
+        foreach ($lines as $line) {
+            $product = $line['product_id'] ?? false;
+            $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
+            $templateId = $templateIdByVariantId[$productId] ?? null;
+            if ($templateId === null) {
+                continue;
+            }
+
+            $reference = ($line['reference'] ?? false) !== false
+                ? strtoupper((string) $line['reference'])
+                : '';
+            if ($this->isNeurusoftResetMovement($reference)) {
+                continue;
+            }
+
+            $direction = $this->movementDirection($line, $locationUsages);
+            $quantity = (float) ($line['quantity'] ?? 0);
+            $weight = $this->lineWeightKg($line, $productWeights);
+            if ($direction === 'in') {
+                $balances[$templateId]['quantity'] += $quantity;
+                $balances[$templateId]['weight'] += $weight;
+            } elseif ($direction === 'out') {
+                $balances[$templateId]['quantity'] -= $quantity;
+                $balances[$templateId]['weight'] -= $weight;
+            } elseif ($this->isNeurusoftOpeningMovement($reference)) {
+                $balances[$templateId]['quantity'] += $quantity;
+                $balances[$templateId]['weight'] += $weight;
+            }
+        }
+
+        return $balances;
+    }
+
+    /**
+     * @param  array<int, int>  $variantIds
      * @return array<int, float>
      */
     private function fetchProductWeights(OdooXmlRpcService $odoo, array $variantIds): array
@@ -619,6 +812,44 @@ class StockCardController extends Controller
         }
 
         return $total;
+    }
+
+    /**
+     * @param  array<int, int>  $variantIds
+     * @param  array<int, int>  $templateIdByVariantId
+     * @return array<int, float>
+     */
+    private function fetchSohWeightsByTemplate(
+        OdooXmlRpcService $odoo,
+        array $variantIds,
+        array $templateIdByVariantId,
+        int $customerId,
+    ): array {
+        $quants = $odoo->searchRead(
+            'stock.quant',
+            ['product_id', 'ns_weight'],
+            null,
+            [
+                ['location_id.usage', 'in', ['internal', 'transit']],
+                ['quantity', '>', 0],
+                ['product_id', 'in', $variantIds],
+                '|',
+                ['owner_id', '=', false],
+                ['owner_id', '=', $customerId],
+            ],
+        );
+
+        $weights = [];
+        foreach ($quants as $quant) {
+            $product = $quant['product_id'] ?? false;
+            $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
+            $templateId = $templateIdByVariantId[$productId] ?? null;
+            if ($templateId !== null) {
+                $weights[$templateId] = ($weights[$templateId] ?? 0.0) + (float) ($quant['ns_weight'] ?? 0.0);
+            }
+        }
+
+        return $weights;
     }
 
     /**
@@ -700,6 +931,65 @@ class StockCardController extends Controller
         ];
     }
 
+    /**
+     * @param  array<int, int>  $variantIds
+     * @param  array<int, int>  $templateIdByVariantId
+     * @return array<int, array{balance_delta: float, balance_delta_kg: float}>
+     */
+    private function fetchNeurusoftOpeningGroupsByTemplate(
+        OdooXmlRpcService $odoo,
+        array $variantIds,
+        array $templateIdByVariantId,
+        string $endDate,
+    ): array {
+        $lines = $odoo->searchRead(
+            'stock.move.line',
+            ['date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id', 'product_id'],
+            null,
+            [
+                ['state', '=', 'done'],
+                ['product_id', 'in', $variantIds],
+                ['date', '>=', self::OPENING_BALANCE_START_DATE.' 00:00:00'],
+                ['date', '<=', $endDate.' 23:59:59'],
+            ],
+        );
+        if ($lines === []) {
+            return [];
+        }
+
+        $locationUsages = $this->fetchLocationUsages($odoo, $lines);
+        $groups = [];
+        foreach ($lines as $line) {
+            $reference = ($line['reference'] ?? false) !== false
+                ? strtoupper((string) $line['reference'])
+                : '';
+            if (! $this->isNeurusoftOpeningMovement($reference)) {
+                continue;
+            }
+
+            $product = $line['product_id'] ?? false;
+            $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
+            $templateId = $templateIdByVariantId[$productId] ?? null;
+            if ($templateId === null) {
+                continue;
+            }
+
+            $groups[$templateId] ??= ['balance_delta' => 0.0, 'balance_delta_kg' => 0.0];
+            $direction = $this->movementDirection($line, $locationUsages);
+            $quantity = (float) ($line['quantity'] ?? 0);
+            $weight = abs((float) ($line['ns_actual_weight'] ?? 0));
+            if ($direction === 'in') {
+                $groups[$templateId]['balance_delta'] += $quantity;
+                $groups[$templateId]['balance_delta_kg'] += $weight;
+            } elseif ($direction === 'out') {
+                $groups[$templateId]['balance_delta'] -= $quantity;
+                $groups[$templateId]['balance_delta_kg'] -= $weight;
+            }
+        }
+
+        return $groups;
+    }
+
     private function isNeurusoftOpeningMovement(string $reference): bool
     {
         return str_contains($reference, 'PRODUCT QUANTITY UPDATED')
@@ -721,12 +1011,16 @@ class StockCardController extends Controller
 
     /**
      * @param  array<string, mixed>  $line
-    /**
      * @param  array<int, int>  $variantIds
      * @return array<int, array<string, mixed>>
      */
-    private function fetchTransactionGroups(OdooXmlRpcService $odoo, array $variantIds, string $startDate, string $endDate): array
-    {
+    private function fetchTransactionGroups(
+        OdooXmlRpcService $odoo,
+        array $variantIds,
+        string $startDate,
+        string $endDate,
+        array $templateIdByVariantId = [],
+    ): array {
         $lines = $odoo->searchRead(
             'stock.move.line',
             ['id', 'date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'picking_id', 'product_id', 'product_uom_id', 'lot_id', 'location_id', 'location_dest_id', 'package_id', 'result_package_id'],
@@ -797,8 +1091,14 @@ class StockCardController extends Controller
             $source = $pickingInfo !== null ? $pickingInfo['origin'] : null;
             $plate = $pickingInfo !== null ? $pickingInfo['plate'] : null;
             $displayable = $this->isRegularInOutLabel($label);
+            $product = $line['product_id'] ?? false;
+            $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
+            $templateId = $templateIdByVariantId[$productId] ?? null;
 
             $key = $date.'|'.$label.'|'.$direction.'|'.($trans ?? '').'|'.($source ?? '');
+            if ($templateId !== null) {
+                $key .= '|'.$templateId;
+            }
 
             if (! isset($groups[$key])) {
                 $groups[$key] = [
@@ -815,6 +1115,9 @@ class StockCardController extends Controller
                     'qty_in_kg' => 0.0,
                     'qty_out_kg' => 0.0,
                 ];
+                if ($templateId !== null) {
+                    $groups[$key]['_template_id'] = $templateId;
+                }
             }
 
             if ($groups[$key]['nopol'] === null && $plate !== null && $plate !== '') {
@@ -1080,6 +1383,7 @@ class StockCardController extends Controller
         };
 
         $currentLocationName = (string) ($destination[1] ?? '');
+
         return $trace(
             (int) $destination[0],
             $lineDate,

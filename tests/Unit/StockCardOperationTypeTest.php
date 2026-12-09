@@ -3,8 +3,10 @@
 namespace Tests\Unit;
 
 use App\Http\Controllers\CrossOdoo\StockCardController;
-use PHPUnit\Framework\Attributes\DataProvider;
+use App\Services\OdooXmlRpcService;
+use Mockery;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 use Tests\TestCase;
 
@@ -52,6 +54,132 @@ class StockCardOperationTypeTest extends TestCase
         $method->setAccessible(true);
 
         $this->assertTrue($method->invoke($controller, 'RECEIPTS'));
+    }
+
+    public function test_all_item_stock_card_fetches_variants_and_movements_in_batches(): void
+    {
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with('product.product', ['id', 'product_tmpl_id'], null, [['product_tmpl_id', 'in', [11, 12]]])
+            ->andReturn([
+                ['id' => 101, 'product_tmpl_id' => [11, 'Product A']],
+                ['id' => 102, 'product_tmpl_id' => [12, 'Product B']],
+            ]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with('product.product', ['id', 'weight'], null, [['id', 'in', [101, 102]]])
+            ->andReturn([['id' => 101, 'weight' => 1], ['id' => 102, 'weight' => 1]]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.move.line',
+                ['quantity', 'product_id', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
+                null,
+                [
+                    ['state', '=', 'done'],
+                    ['product_id', 'in', [101, 102]],
+                    ['date', '<', '2026-12-01 00:00:00'],
+                    ['date', '>=', '2026-08-17 00:00:00'],
+                ],
+            )
+            ->andReturn([]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.quant',
+                ['product_id', 'ns_weight'],
+                null,
+                [
+                    ['location_id.usage', 'in', ['internal', 'transit']],
+                    ['quantity', '>', 0],
+                    ['product_id', 'in', [101, 102]],
+                    '|',
+                    ['owner_id', '=', false],
+                    ['owner_id', '=', 10],
+                ],
+            )
+            ->andReturn([]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.move.line',
+                ['id', 'date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'picking_id', 'product_id', 'product_uom_id', 'lot_id', 'location_id', 'location_dest_id', 'package_id', 'result_package_id'],
+                null,
+                [
+                    ['state', '=', 'done'],
+                    ['product_id', 'in', [101, 102]],
+                    ['date', '>=', '2026-12-01 00:00:00'],
+                    ['date', '<=', '2026-12-31 23:59:59'],
+                ],
+            )
+            ->andReturn([]);
+
+        $controller = new StockCardController;
+        $method = new ReflectionMethod($controller, 'buildStockRowsForAllItems');
+        $method->setAccessible(true);
+
+        $result = $method->invoke(
+            $controller,
+            $odoo,
+            [
+                ['product_id' => 11, 'customer_id' => 10],
+                ['product_id' => 12, 'customer_id' => 10],
+            ],
+            10,
+            '2026-08-17',
+            '2026-12-01',
+            '2026-12-31',
+        );
+
+        $this->assertSame([], $result['rows']);
+        $this->assertSame(0.0, $result['totalIn']);
+        $this->assertSame(0.0, $result['totalOut']);
+    }
+
+    public function test_stock_card_batches_neurusoft_opening_adjustments_by_product(): void
+    {
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.move.line',
+                ['date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id', 'product_id'],
+                null,
+                [
+                    ['state', '=', 'done'],
+                    ['product_id', 'in', [101, 102]],
+                    ['date', '>=', '2026-08-17 00:00:00'],
+                    ['date', '<=', '2026-08-31 23:59:59'],
+                ],
+            )
+            ->andReturn([
+                [
+                    'product_id' => [101, 'Variant A'],
+                    'quantity' => 5,
+                    'ns_actual_weight' => 1.25,
+                    'reference' => 'PRODUCT QUANTITY UPDATED',
+                    'picking_type_id' => [1, 'Receipts'],
+                ],
+                [
+                    'product_id' => [102, 'Variant B'],
+                    'quantity' => 7,
+                    'ns_actual_weight' => 2.5,
+                    'reference' => 'PRODUCT QUANTITY UPDATED',
+                    'picking_type_id' => [1, 'Receipts'],
+                ],
+            ]);
+
+        $controller = new StockCardController;
+        $method = new ReflectionMethod($controller, 'fetchNeurusoftOpeningGroupsByTemplate');
+        $method->setAccessible(true);
+
+        $groups = $method->invoke($controller, $odoo, [101, 102], [101 => 11, 102 => 12], '2026-08-31');
+
+        $this->assertSame([
+            11 => ['balance_delta' => 5.0, 'balance_delta_kg' => 1.25],
+            12 => ['balance_delta' => 7.0, 'balance_delta_kg' => 2.5],
+        ], $groups);
     }
 
     public function test_stock_card_displays_only_regular_inbound_and_outbound_types(): void
@@ -213,5 +341,4 @@ class StockCardOperationTypeTest extends TestCase
         $this->assertSame('MF004 - 02', $tenCartons[0]['destination_package']);
         $this->assertSame(15.0, $fiveCartons[0]['quantity'] + $tenCartons[0]['quantity']);
     }
-
 }
