@@ -125,7 +125,7 @@
                 </select>
               </label>
             </div>
-            <div class="ipam-table-scroll max-h-[540px] overflow-auto">
+            <div class="table-scrollbar max-h-[540px] overflow-auto">
               <table class="w-full min-w-[960px] border-separate border-spacing-0 text-left">
                 <thead class="text-xs font-bold uppercase tracking-wider text-slate-500">
                   <tr>
@@ -523,30 +523,6 @@ function exportCsv() {
 <style>
 .ipam-page {
   zoom: 0.78;
-}
-
-.ipam-table-scroll {
-  scrollbar-color: #cbd5e1 #f1f5f9;
-  scrollbar-width: thin;
-}
-
-.ipam-table-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.ipam-table-scroll::-webkit-scrollbar-track {
-  border-radius: 4px;
-  background: #f1f5f9;
-}
-
-.ipam-table-scroll::-webkit-scrollbar-thumb {
-  border-radius: 4px;
-  background: #cbd5e1;
-}
-
-.ipam-table-scroll::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
 }
 
 .ipam-page button,

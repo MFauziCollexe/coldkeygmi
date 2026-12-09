@@ -59,3 +59,14 @@
         @apply px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2;
     }
 }
+
+@layer components {
+    .table-scrollbar {
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+}
+
+.table-scrollbar::-webkit-scrollbar {
+    display: none;
+}
