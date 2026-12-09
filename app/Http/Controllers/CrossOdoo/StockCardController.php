@@ -17,6 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StockCardController extends Controller
 {
+    private const ODOO_READ_PAGE_SIZE = 500;
+
     private const OPENING_BALANCE_START_DATE = '2026-08-17';
 
     private const IN_PATTERNS = ['RECEIPTS', 'REPACK INBOUND', 'ADJUSTMENT INBOUND', 'CREDIT NOTE'];
@@ -658,39 +660,39 @@ class StockCardController extends Controller
             $domain[] = ['date', '>=', $openingStartDate.' 00:00:00'];
         }
 
-        $lines = $odoo->searchRead(
-            'stock.move.line',
-            ['quantity', 'product_id', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
-            null,
-            $domain,
-        );
-
-        $locationUsages = $this->fetchLocationUsages($odoo, $lines);
         $productWeights = $this->fetchProductWeights($odoo, $variantIds);
-
         $balance = 0.0;
         $weightBalance = 0.0;
 
-        foreach ($lines as $line) {
-            $reference = ($line['reference'] ?? false) !== false
-                ? strtoupper((string) $line['reference'])
-                : '';
+        foreach ($this->searchReadPages(
+            $odoo,
+            'stock.move.line',
+            ['quantity', 'product_id', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
+            $domain,
+        ) as $lines) {
+            $locationUsages = $this->fetchLocationUsages($odoo, $lines);
 
-            if ($this->isNeurusoftResetMovement($reference)) {
-                continue;
-            }
+            foreach ($lines as $line) {
+                $reference = ($line['reference'] ?? false) !== false
+                    ? strtoupper((string) $line['reference'])
+                    : '';
 
-            $direction = $this->movementDirection($line, $locationUsages);
+                if ($this->isNeurusoftResetMovement($reference)) {
+                    continue;
+                }
 
-            if ($direction === 'in') {
-                $balance += (float) $line['quantity'];
-                $weightBalance += $this->lineWeightKg($line, $productWeights);
-            } elseif ($direction === 'out') {
-                $balance -= (float) $line['quantity'];
-                $weightBalance -= $this->lineWeightKg($line, $productWeights);
-            } elseif ($this->isNeurusoftOpeningMovement($reference)) {
-                $balance += (float) $line['quantity'];
-                $weightBalance += $this->lineWeightKg($line, $productWeights);
+                $direction = $this->movementDirection($line, $locationUsages);
+
+                if ($direction === 'in') {
+                    $balance += (float) $line['quantity'];
+                    $weightBalance += $this->lineWeightKg($line, $productWeights);
+                } elseif ($direction === 'out') {
+                    $balance -= (float) $line['quantity'];
+                    $weightBalance -= $this->lineWeightKg($line, $productWeights);
+                } elseif ($this->isNeurusoftOpeningMovement($reference)) {
+                    $balance += (float) $line['quantity'];
+                    $weightBalance += $this->lineWeightKg($line, $productWeights);
+                }
             }
         }
 
@@ -722,41 +724,42 @@ class StockCardController extends Controller
             $domain[] = ['date', '>=', $openingStartDate.' 00:00:00'];
         }
 
-        $lines = $odoo->searchRead(
+        foreach ($this->searchReadPages(
+            $odoo,
             'stock.move.line',
             ['quantity', 'product_id', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
-            null,
             $domain,
-        );
-        $locationUsages = $this->fetchLocationUsages($odoo, $lines);
+        ) as $lines) {
+            $locationUsages = $this->fetchLocationUsages($odoo, $lines);
 
-        foreach ($lines as $line) {
-            $product = $line['product_id'] ?? false;
-            $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
-            $templateId = $templateIdByVariantId[$productId] ?? null;
-            if ($templateId === null) {
-                continue;
-            }
+            foreach ($lines as $line) {
+                $product = $line['product_id'] ?? false;
+                $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
+                $templateId = $templateIdByVariantId[$productId] ?? null;
+                if ($templateId === null) {
+                    continue;
+                }
 
-            $reference = ($line['reference'] ?? false) !== false
-                ? strtoupper((string) $line['reference'])
-                : '';
-            if ($this->isNeurusoftResetMovement($reference)) {
-                continue;
-            }
+                $reference = ($line['reference'] ?? false) !== false
+                    ? strtoupper((string) $line['reference'])
+                    : '';
+                if ($this->isNeurusoftResetMovement($reference)) {
+                    continue;
+                }
 
-            $direction = $this->movementDirection($line, $locationUsages);
-            $quantity = (float) ($line['quantity'] ?? 0);
-            $weight = $this->lineWeightKg($line, $productWeights);
-            if ($direction === 'in') {
-                $balances[$templateId]['quantity'] += $quantity;
-                $balances[$templateId]['weight'] += $weight;
-            } elseif ($direction === 'out') {
-                $balances[$templateId]['quantity'] -= $quantity;
-                $balances[$templateId]['weight'] -= $weight;
-            } elseif ($this->isNeurusoftOpeningMovement($reference)) {
-                $balances[$templateId]['quantity'] += $quantity;
-                $balances[$templateId]['weight'] += $weight;
+                $direction = $this->movementDirection($line, $locationUsages);
+                $quantity = (float) ($line['quantity'] ?? 0);
+                $weight = $this->lineWeightKg($line, $productWeights);
+                if ($direction === 'in') {
+                    $balances[$templateId]['quantity'] += $quantity;
+                    $balances[$templateId]['weight'] += $weight;
+                } elseif ($direction === 'out') {
+                    $balances[$templateId]['quantity'] -= $quantity;
+                    $balances[$templateId]['weight'] -= $weight;
+                } elseif ($this->isNeurusoftOpeningMovement($reference)) {
+                    $balances[$templateId]['quantity'] += $quantity;
+                    $balances[$templateId]['weight'] += $weight;
+                }
             }
         }
 
@@ -875,43 +878,44 @@ class StockCardController extends Controller
      */
     private function fetchNeurusoftOpeningGroup(OdooXmlRpcService $odoo, array $variantIds, string $endDate): ?array
     {
-        $lines = $odoo->searchRead(
+        $balanceDelta = 0.0;
+        $balanceDeltaKg = 0.0;
+        $found = false;
+
+        foreach ($this->searchReadPages(
+            $odoo,
             'stock.move.line',
             ['date', 'quantity', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
-            null,
             [
                 ['state', '=', 'done'],
                 ['product_id', 'in', $variantIds],
                 ['date', '>=', self::OPENING_BALANCE_START_DATE.' 00:00:00'],
                 ['date', '<=', $endDate.' 23:59:59'],
             ],
-        );
+        ) as $lines) {
+            $locationUsages = $this->fetchLocationUsages($odoo, $lines);
 
-        $locationUsages = $this->fetchLocationUsages($odoo, $lines);
-        $balanceDelta = 0.0;
-        $balanceDeltaKg = 0.0;
-        $found = false;
+            foreach ($lines as $line) {
+                $reference = ($line['reference'] ?? false) !== false
+                    ? strtoupper((string) $line['reference'])
+                    : '';
 
-        foreach ($lines as $line) {
-            $reference = ($line['reference'] ?? false) !== false
-                ? strtoupper((string) $line['reference'])
-                : '';
+                if (! $this->isNeurusoftOpeningMovement($reference)) {
+                    continue;
+                }
 
-            if (! $this->isNeurusoftOpeningMovement($reference)) {
-                continue;
-            }
+                $found = true;
+                $direction = $this->movementDirection($line, $locationUsages);
+                $quantity = (float) $line['quantity'];
+                $weight = abs((float) ($line['ns_actual_weight'] ?? 0));
 
-            $found = true;
-            $direction = $this->movementDirection($line, $locationUsages);
-            $quantity = (float) $line['quantity'];
-            $weight = abs((float) ($line['ns_actual_weight'] ?? 0));
-
-            if ($direction === 'in') {
-                $balanceDelta += $quantity;
-                $balanceDeltaKg += $weight;
-            } elseif ($direction === 'out') {
-                $balanceDelta -= $quantity;
-                $balanceDeltaKg -= $weight;
+                if ($direction === 'in') {
+                    $balanceDelta += $quantity;
+                    $balanceDeltaKg += $weight;
+                } elseif ($direction === 'out') {
+                    $balanceDelta -= $quantity;
+                    $balanceDeltaKg -= $weight;
+                }
             }
         }
 
@@ -942,48 +946,45 @@ class StockCardController extends Controller
         array $templateIdByVariantId,
         string $endDate,
     ): array {
-        $lines = $odoo->searchRead(
+        $groups = [];
+        foreach ($this->searchReadPages(
+            $odoo,
             'stock.move.line',
             ['date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id', 'product_id'],
-            null,
             [
                 ['state', '=', 'done'],
                 ['product_id', 'in', $variantIds],
                 ['date', '>=', self::OPENING_BALANCE_START_DATE.' 00:00:00'],
                 ['date', '<=', $endDate.' 23:59:59'],
             ],
-        );
-        if ($lines === []) {
-            return [];
-        }
+        ) as $lines) {
+            $locationUsages = $this->fetchLocationUsages($odoo, $lines);
+            foreach ($lines as $line) {
+                $reference = ($line['reference'] ?? false) !== false
+                    ? strtoupper((string) $line['reference'])
+                    : '';
+                if (! $this->isNeurusoftOpeningMovement($reference)) {
+                    continue;
+                }
 
-        $locationUsages = $this->fetchLocationUsages($odoo, $lines);
-        $groups = [];
-        foreach ($lines as $line) {
-            $reference = ($line['reference'] ?? false) !== false
-                ? strtoupper((string) $line['reference'])
-                : '';
-            if (! $this->isNeurusoftOpeningMovement($reference)) {
-                continue;
-            }
+                $product = $line['product_id'] ?? false;
+                $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
+                $templateId = $templateIdByVariantId[$productId] ?? null;
+                if ($templateId === null) {
+                    continue;
+                }
 
-            $product = $line['product_id'] ?? false;
-            $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
-            $templateId = $templateIdByVariantId[$productId] ?? null;
-            if ($templateId === null) {
-                continue;
-            }
-
-            $groups[$templateId] ??= ['balance_delta' => 0.0, 'balance_delta_kg' => 0.0];
-            $direction = $this->movementDirection($line, $locationUsages);
-            $quantity = (float) ($line['quantity'] ?? 0);
-            $weight = abs((float) ($line['ns_actual_weight'] ?? 0));
-            if ($direction === 'in') {
-                $groups[$templateId]['balance_delta'] += $quantity;
-                $groups[$templateId]['balance_delta_kg'] += $weight;
-            } elseif ($direction === 'out') {
-                $groups[$templateId]['balance_delta'] -= $quantity;
-                $groups[$templateId]['balance_delta_kg'] -= $weight;
+                $groups[$templateId] ??= ['balance_delta' => 0.0, 'balance_delta_kg' => 0.0];
+                $direction = $this->movementDirection($line, $locationUsages);
+                $quantity = (float) ($line['quantity'] ?? 0);
+                $weight = abs((float) ($line['ns_actual_weight'] ?? 0));
+                if ($direction === 'in') {
+                    $groups[$templateId]['balance_delta'] += $quantity;
+                    $groups[$templateId]['balance_delta_kg'] += $weight;
+                } elseif ($direction === 'out') {
+                    $groups[$templateId]['balance_delta'] -= $quantity;
+                    $groups[$templateId]['balance_delta_kg'] -= $weight;
+                }
             }
         }
 
@@ -1021,158 +1022,153 @@ class StockCardController extends Controller
         string $endDate,
         array $templateIdByVariantId = [],
     ): array {
-        $lines = $odoo->searchRead(
+        $groups = [];
+        foreach ($this->searchReadPages(
+            $odoo,
             'stock.move.line',
             ['id', 'date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'picking_id', 'product_id', 'product_uom_id', 'lot_id', 'location_id', 'location_dest_id', 'package_id', 'result_package_id'],
-            null,
             [
                 ['state', '=', 'done'],
                 ['product_id', 'in', $variantIds],
                 ['date', '>=', $startDate.' 00:00:00'],
                 ['date', '<=', $endDate.' 23:59:59'],
             ],
-        );
+        ) as $lines) {
+            $locationUsages = $this->fetchLocationUsages($odoo, $lines);
+            $previousColdStorageMoves = $this->fetchPreviousColdStorageMoves($odoo, $lines, $variantIds, $endDate);
+            $lotExpirations = $previousColdStorageMoves['lot_expirations'] ?? [];
 
-        if ($lines === []) {
-            return [];
-        }
-
-        $locationUsages = $this->fetchLocationUsages($odoo, $lines);
-        $previousColdStorageMoves = $this->fetchPreviousColdStorageMoves($odoo, $lines, $variantIds, $endDate);
-        $lotExpirations = $previousColdStorageMoves['lot_expirations'] ?? [];
-
-        $pickingIds = [];
-        foreach ($lines as $line) {
-            $picking = $line['picking_id'] ?? false;
-            if (is_array($picking) && isset($picking[0])) {
-                $pickingIds[(int) $picking[0]] = true;
-            }
-        }
-
-        $pickingInfos = $this->fetchPickingInfos($odoo, array_keys($pickingIds));
-
-        $groups = [];
-        foreach ($lines as $line) {
-            $date = (string) ($line['date'] ?? '');
-            $label = $this->pickingTypeLabel($line['picking_type_id'] ?? false);
-            if (! $this->hasDisplayableOperationType($label)) {
-                continue;
-            }
-
-            $reference = ($line['reference'] ?? false) !== false
-                ? strtoupper((string) $line['reference'])
-                : '';
-
-            if (str_contains($reference, 'PRODUCT QUANTITY CONFIRMED')) {
-                continue;
-            }
-
-            if ($this->isWeightAdjustmentMovement($reference)) {
-                continue;
-            }
-
-            $direction = $this->movementDirection($line, $locationUsages);
-            $inbound = $direction === 'in';
-            $outbound = $direction === 'out';
-
-            if ($this->isNeurusoftOpeningMovement($reference)) {
-                continue;
-            }
-
-            if (! $inbound && ! $outbound) {
-                continue;
-            }
-
-            $trans = ($line['reference'] ?? false) !== false ? (string) $line['reference'] : null;
-
-            $picking = $line['picking_id'] ?? false;
-            $pickingId = is_array($picking) ? (int) $picking[0] : null;
-            $pickingInfo = $pickingId !== null ? ($pickingInfos[$pickingId] ?? null) : null;
-            $source = $pickingInfo !== null ? $pickingInfo['origin'] : null;
-            $plate = $pickingInfo !== null ? $pickingInfo['plate'] : null;
-            $displayable = $this->isRegularInOutLabel($label);
-            $product = $line['product_id'] ?? false;
-            $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
-            $templateId = $templateIdByVariantId[$productId] ?? null;
-
-            $key = $date.'|'.$label.'|'.$direction.'|'.($trans ?? '').'|'.($source ?? '');
-            if ($templateId !== null) {
-                $key .= '|'.$templateId;
-            }
-
-            if (! isset($groups[$key])) {
-                $groups[$key] = [
-                    'date' => $date,
-                    'operation_type' => $label,
-                    'trans' => $trans,
-                    'source_document' => $source,
-
-                    'displayable' => $displayable,
-                    'nopol' => null,
-                    'location_details' => [],
-                    'qty_in' => 0.0,
-                    'qty_out' => 0.0,
-                    'qty_in_kg' => 0.0,
-                    'qty_out_kg' => 0.0,
-                ];
-                if ($templateId !== null) {
-                    $groups[$key]['_template_id'] = $templateId;
+            $pickingIds = [];
+            foreach ($lines as $line) {
+                $picking = $line['picking_id'] ?? false;
+                if (is_array($picking) && isset($picking[0])) {
+                    $pickingIds[(int) $picking[0]] = true;
                 }
             }
 
-            if ($groups[$key]['nopol'] === null && $plate !== null && $plate !== '') {
-                $groups[$key]['nopol'] = $plate;
-            }
+            $pickingInfos = $this->fetchPickingInfos($odoo, array_keys($pickingIds));
 
-            $actualWeight = abs((float) ($line['ns_actual_weight'] ?? 0));
-            $estimatedSources = $outbound
-                ? $this->previousColdStorageSources($line, $previousColdStorageMoves)
-                : [];
+            foreach ($lines as $line) {
+                $date = (string) ($line['date'] ?? '');
+                $label = $this->pickingTypeLabel($line['picking_type_id'] ?? false);
+                if (! $this->hasDisplayableOperationType($label)) {
+                    continue;
+                }
 
-            if ($estimatedSources !== []) {
-                foreach ($estimatedSources as $source) {
-                    $detailKey = 'estimated:'.$source['id'];
-                    if (! isset($groups[$key]['location_details'][$detailKey])) {
-                        $groups[$key]['location_details'][$detailKey] = [
-                            'location' => $source['location'],
-                            'lot_serial_number' => $source['lot_serial_number'],
-                            'uom' => $source['uom'],
-                            'expiration_date' => $source['expiration_date'],
-                            'destination_location' => $source['destination'],
-                            'source_package' => $source['source_package'],
-                            'destination_package' => $source['destination_package'],
-                            'qty_in' => 0.0,
-                            'qty_out' => $source['quantity'],
-                            'qty_in_kg' => 0.0,
-                            'qty_out_kg' => $source['weight'],
-                            'tracking' => 'Perkiraan berdasarkan lot',
-                            'source_date' => $source['date'],
-                            'source_move_id' => $source['id'],
-                            'route' => $source['route'],
-                            'reference' => $source['reference'],
-                        ];
+                $reference = ($line['reference'] ?? false) !== false
+                    ? strtoupper((string) $line['reference'])
+                    : '';
+
+                if (str_contains($reference, 'PRODUCT QUANTITY CONFIRMED')) {
+                    continue;
+                }
+
+                if ($this->isWeightAdjustmentMovement($reference)) {
+                    continue;
+                }
+
+                $direction = $this->movementDirection($line, $locationUsages);
+                $inbound = $direction === 'in';
+                $outbound = $direction === 'out';
+
+                if ($this->isNeurusoftOpeningMovement($reference)) {
+                    continue;
+                }
+
+                if (! $inbound && ! $outbound) {
+                    continue;
+                }
+
+                $trans = ($line['reference'] ?? false) !== false ? (string) $line['reference'] : null;
+
+                $picking = $line['picking_id'] ?? false;
+                $pickingId = is_array($picking) ? (int) $picking[0] : null;
+                $pickingInfo = $pickingId !== null ? ($pickingInfos[$pickingId] ?? null) : null;
+                $source = $pickingInfo !== null ? $pickingInfo['origin'] : null;
+                $plate = $pickingInfo !== null ? $pickingInfo['plate'] : null;
+                $displayable = $this->isRegularInOutLabel($label);
+                $product = $line['product_id'] ?? false;
+                $productId = is_array($product) ? (int) ($product[0] ?? 0) : 0;
+                $templateId = $templateIdByVariantId[$productId] ?? null;
+
+                $key = $date.'|'.$label.'|'.$direction.'|'.($trans ?? '').'|'.($source ?? '');
+                if ($templateId !== null) {
+                    $key .= '|'.$templateId;
+                }
+
+                if (! isset($groups[$key])) {
+                    $groups[$key] = [
+                        'date' => $date,
+                        'operation_type' => $label,
+                        'trans' => $trans,
+                        'source_document' => $source,
+                        'displayable' => $displayable,
+                        'nopol' => null,
+                        'location_details' => [],
+                        'qty_in' => 0.0,
+                        'qty_out' => 0.0,
+                        'qty_in_kg' => 0.0,
+                        'qty_out_kg' => 0.0,
+                    ];
+                    if ($templateId !== null) {
+                        $groups[$key]['_template_id'] = $templateId;
                     }
                 }
-            } else {
-                $this->addLocationDetail(
-                    $groups[$key],
-                    $line,
-                    $inbound,
-                    (float) $line['quantity'],
-                    $actualWeight,
-                    $this->relationDisplayName($line['product_uom_id'] ?? false),
-                    $this->lotExpirationDate($line['lot_id'] ?? false, $lotExpirations),
-                );
-            }
 
-            if ($inbound) {
-                $groups[$key]['qty_in'] += (float) $line['quantity'];
-                $groups[$key]['qty_in_kg'] += $actualWeight;
-            }
+                if ($groups[$key]['nopol'] === null && $plate !== null && $plate !== '') {
+                    $groups[$key]['nopol'] = $plate;
+                }
 
-            if ($outbound) {
-                $groups[$key]['qty_out'] += (float) $line['quantity'];
-                $groups[$key]['qty_out_kg'] += $actualWeight;
+                $actualWeight = abs((float) ($line['ns_actual_weight'] ?? 0));
+                $estimatedSources = $outbound
+                    ? $this->previousColdStorageSources($line, $previousColdStorageMoves)
+                    : [];
+
+                if ($estimatedSources !== []) {
+                    foreach ($estimatedSources as $source) {
+                        $detailKey = 'estimated:'.$source['id'];
+                        if (! isset($groups[$key]['location_details'][$detailKey])) {
+                            $groups[$key]['location_details'][$detailKey] = [
+                                'location' => $source['location'],
+                                'lot_serial_number' => $source['lot_serial_number'],
+                                'uom' => $source['uom'],
+                                'expiration_date' => $source['expiration_date'],
+                                'destination_location' => $source['destination'],
+                                'source_package' => $source['source_package'],
+                                'destination_package' => $source['destination_package'],
+                                'qty_in' => 0.0,
+                                'qty_out' => $source['quantity'],
+                                'qty_in_kg' => 0.0,
+                                'qty_out_kg' => $source['weight'],
+                                'tracking' => 'Perkiraan berdasarkan lot',
+                                'source_date' => $source['date'],
+                                'source_move_id' => $source['id'],
+                                'route' => $source['route'],
+                                'reference' => $source['reference'],
+                            ];
+                        }
+                    }
+                } else {
+                    $this->addLocationDetail(
+                        $groups[$key],
+                        $line,
+                        $inbound,
+                        (float) $line['quantity'],
+                        $actualWeight,
+                        $this->relationDisplayName($line['product_uom_id'] ?? false),
+                        $this->lotExpirationDate($line['lot_id'] ?? false, $lotExpirations),
+                    );
+                }
+
+                if ($inbound) {
+                    $groups[$key]['qty_in'] += (float) $line['quantity'];
+                    $groups[$key]['qty_in_kg'] += $actualWeight;
+                }
+
+                if ($outbound) {
+                    $groups[$key]['qty_out'] += (float) $line['quantity'];
+                    $groups[$key]['qty_out_kg'] += $actualWeight;
+                }
             }
         }
 
@@ -1203,18 +1199,6 @@ class StockCardController extends Controller
             return ['moves' => [], 'locations' => [], 'lot_expirations' => []];
         }
 
-        $previousLines = $odoo->searchRead(
-            'stock.move.line',
-            ['id', 'date', 'quantity', 'ns_actual_weight', 'product_id', 'product_uom_id', 'lot_id', 'reference', 'location_id', 'location_dest_id', 'package_id', 'result_package_id'],
-            null,
-            [
-                ['state', '=', 'done'],
-                ['product_id', 'in', $variantIds],
-                ['lot_id', 'in', array_keys($lotIds)],
-                ['date', '<=', $endDate.' 23:59:59'],
-            ],
-        );
-
         $lots = $odoo->searchRead(
             'stock.lot',
             ['id', 'expiration_date'],
@@ -1229,61 +1213,73 @@ class StockCardController extends Controller
                 : null;
         }
 
-        $locationIds = [];
-        foreach ($previousLines as $previousLine) {
-            foreach (['location_id', 'location_dest_id'] as $field) {
-                $location = $previousLine[$field] ?? false;
-                if (is_array($location) && isset($location[0])) {
-                    $locationIds[(int) $location[0]] = true;
+        $moves = [];
+        $locationNames = [];
+        foreach ($this->searchReadPages(
+            $odoo,
+            'stock.move.line',
+            ['id', 'date', 'quantity', 'ns_actual_weight', 'product_id', 'product_uom_id', 'lot_id', 'reference', 'location_id', 'location_dest_id', 'package_id', 'result_package_id'],
+            [
+                ['state', '=', 'done'],
+                ['product_id', 'in', $variantIds],
+                ['lot_id', 'in', array_keys($lotIds)],
+                ['date', '<=', $endDate.' 23:59:59'],
+            ],
+        ) as $previousLines) {
+            $locationIds = [];
+            foreach ($previousLines as $previousLine) {
+                foreach (['location_id', 'location_dest_id'] as $field) {
+                    $location = $previousLine[$field] ?? false;
+                    if (is_array($location) && isset($location[0])) {
+                        $locationIds[(int) $location[0]] = true;
+                    }
                 }
             }
-        }
 
-        $locations = $locationIds === [] ? [] : $odoo->searchRead(
-            'stock.location',
-            ['id', 'complete_name', 'usage'],
-            null,
-            [['id', 'in', array_keys($locationIds)]],
-            ['active_test' => false],
-        );
-        $locationNames = [];
-        foreach ($locations as $location) {
-            $locationNames[(int) $location['id']] = [
-                'name' => (string) ($location['complete_name'] ?? $location['name'] ?? ''),
-                'usage' => (string) ($location['usage'] ?? ''),
-            ];
-        }
-
-        $moves = [];
-        foreach ($previousLines as $previousLine) {
-            $product = $previousLine['product_id'] ?? false;
-            $lot = $previousLine['lot_id'] ?? false;
-            $destination = $previousLine['location_dest_id'] ?? false;
-            $source = $previousLine['location_id'] ?? false;
-            if (! is_array($product) || ! isset($product[0]) || ! is_array($lot) || ! isset($lot[0])
-                || ! is_array($destination) || ! isset($destination[0]) || ! is_array($source) || ! isset($source[0])) {
-                continue;
+            $locations = $locationIds === [] ? [] : $odoo->searchRead(
+                'stock.location',
+                ['id', 'complete_name', 'usage'],
+                null,
+                [['id', 'in', array_keys($locationIds)]],
+                ['active_test' => false],
+            );
+            foreach ($locations as $location) {
+                $locationNames[(int) $location['id']] = [
+                    'name' => (string) ($location['complete_name'] ?? $location['name'] ?? ''),
+                    'usage' => (string) ($location['usage'] ?? ''),
+                ];
             }
 
-            $key = (int) $product[0].'|'.(int) $lot[0].'|'.(int) $destination[0];
-            $moves[$key][] = [
-                'id' => (int) ($previousLine['id'] ?? 0),
-                'location_id' => (int) $source[0],
-                'location' => $locationNames[(int) $source[0]]['name'] ?? (string) ($source[1] ?? ''),
-                'destination_id' => (int) $destination[0],
-                'destination' => $locationNames[(int) $destination[0]]['name'] ?? (string) ($destination[1] ?? ''),
-                'source_package' => $this->relationDisplayName($previousLine['package_id'] ?? false),
-                'destination_package' => $this->relationDisplayName($previousLine['result_package_id'] ?? false),
-                'source_package_id' => $this->relationId($previousLine['package_id'] ?? false),
-                'destination_package_id' => $this->relationId($previousLine['result_package_id'] ?? false),
-                'lot_serial_number' => $this->relationDisplayName($previousLine['lot_id'] ?? false),
-                'uom' => $this->relationDisplayName($previousLine['product_uom_id'] ?? false),
-                'expiration_date' => $this->lotExpirationDate($previousLine['lot_id'] ?? false, $lotExpirations),
-                'quantity' => abs((float) ($previousLine['quantity'] ?? 0)),
-                'weight' => abs((float) ($previousLine['ns_actual_weight'] ?? 0)),
-                'reference' => ($previousLine['reference'] ?? false) !== false ? (string) $previousLine['reference'] : null,
-                'date' => (string) ($previousLine['date'] ?? ''),
-            ];
+            foreach ($previousLines as $previousLine) {
+                $product = $previousLine['product_id'] ?? false;
+                $lot = $previousLine['lot_id'] ?? false;
+                $destination = $previousLine['location_dest_id'] ?? false;
+                $source = $previousLine['location_id'] ?? false;
+                if (! is_array($product) || ! isset($product[0]) || ! is_array($lot) || ! isset($lot[0])
+                    || ! is_array($destination) || ! isset($destination[0]) || ! is_array($source) || ! isset($source[0])) {
+                    continue;
+                }
+
+                $key = (int) $product[0].'|'.(int) $lot[0].'|'.(int) $destination[0];
+                $moves[$key][] = [
+                    'id' => (int) ($previousLine['id'] ?? 0),
+                    'location_id' => (int) $source[0],
+                    'location' => $locationNames[(int) $source[0]]['name'] ?? (string) ($source[1] ?? ''),
+                    'destination_id' => (int) $destination[0],
+                    'destination' => $locationNames[(int) $destination[0]]['name'] ?? (string) ($destination[1] ?? ''),
+                    'source_package' => $this->relationDisplayName($previousLine['package_id'] ?? false),
+                    'destination_package' => $this->relationDisplayName($previousLine['result_package_id'] ?? false),
+                    'source_package_id' => $this->relationId($previousLine['package_id'] ?? false),
+                    'destination_package_id' => $this->relationId($previousLine['result_package_id'] ?? false),
+                    'lot_serial_number' => $this->relationDisplayName($previousLine['lot_id'] ?? false),
+                    'uom' => $this->relationDisplayName($previousLine['product_uom_id'] ?? false),
+                    'expiration_date' => $this->lotExpirationDate($previousLine['lot_id'] ?? false, $lotExpirations),
+                    'quantity' => abs((float) ($previousLine['quantity'] ?? 0)),
+                    'weight' => abs((float) ($previousLine['ns_actual_weight'] ?? 0)),
+                    'reference' => ($previousLine['reference'] ?? false) !== false ? (string) $previousLine['reference'] : null,
+                    'date' => (string) ($previousLine['date'] ?? ''),
+                ];
+            }
         }
 
         return ['moves' => $moves, 'locations' => $locationNames, 'lot_expirations' => $lotExpirations];
@@ -1487,6 +1483,39 @@ class StockCardController extends Controller
         $expiration = $lotId !== null ? ($lotExpirations[$lotId] ?? null) : null;
 
         return is_string($expiration) && $expiration !== '' ? substr($expiration, 0, 10) : null;
+    }
+
+    /**
+     * @param  array<int, mixed>  $fields
+     * @param  array<int, mixed>  $domain
+     * @param  array<string, mixed>  $context
+     * @return \Generator<int, array<int, array<string, mixed>>>
+     */
+    private function searchReadPages(
+        OdooXmlRpcService $odoo,
+        string $model,
+        array $fields,
+        array $domain,
+        array $context = [],
+    ): \Generator {
+        $offset = 0;
+        do {
+            $records = $odoo->searchRead(
+                $model,
+                $fields,
+                self::ODOO_READ_PAGE_SIZE,
+                $domain,
+                $context,
+                $offset,
+            );
+            $count = count($records);
+            if ($count === 0) {
+                return;
+            }
+
+            yield $records;
+            $offset += $count;
+        } while ($count === self::ODOO_READ_PAGE_SIZE);
     }
 
     /**

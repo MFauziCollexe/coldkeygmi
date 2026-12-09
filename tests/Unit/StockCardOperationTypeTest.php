@@ -75,13 +75,15 @@ class StockCardOperationTypeTest extends TestCase
             ->with(
                 'stock.move.line',
                 ['quantity', 'product_id', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
-                null,
+                500,
                 [
                     ['state', '=', 'done'],
                     ['product_id', 'in', [101, 102]],
                     ['date', '<', '2026-12-01 00:00:00'],
                     ['date', '>=', '2026-08-17 00:00:00'],
                 ],
+                [],
+                0,
             )
             ->andReturn([]);
         $odoo->shouldReceive('searchRead')
@@ -105,13 +107,15 @@ class StockCardOperationTypeTest extends TestCase
             ->with(
                 'stock.move.line',
                 ['id', 'date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'picking_id', 'product_id', 'product_uom_id', 'lot_id', 'location_id', 'location_dest_id', 'package_id', 'result_package_id'],
-                null,
+                500,
                 [
                     ['state', '=', 'done'],
                     ['product_id', 'in', [101, 102]],
                     ['date', '>=', '2026-12-01 00:00:00'],
                     ['date', '<=', '2026-12-31 23:59:59'],
                 ],
+                [],
+                0,
             )
             ->andReturn([]);
 
@@ -145,13 +149,15 @@ class StockCardOperationTypeTest extends TestCase
             ->with(
                 'stock.move.line',
                 ['date', 'quantity', 'ns_actual_weight', 'reference', 'picking_type_id', 'location_id', 'location_dest_id', 'product_id'],
-                null,
+                500,
                 [
                     ['state', '=', 'done'],
                     ['product_id', 'in', [101, 102]],
                     ['date', '>=', '2026-08-17 00:00:00'],
                     ['date', '<=', '2026-08-31 23:59:59'],
                 ],
+                [],
+                0,
             )
             ->andReturn([
                 [
@@ -180,6 +186,52 @@ class StockCardOperationTypeTest extends TestCase
             11 => ['balance_delta' => 5.0, 'balance_delta_kg' => 1.25],
             12 => ['balance_delta' => 7.0, 'balance_delta_kg' => 2.5],
         ], $groups);
+    }
+
+    public function test_stock_card_reads_odoo_history_in_pages(): void
+    {
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $firstPage = array_map(fn ($id) => ['id' => $id], range(1, 500));
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with('stock.move.line', ['id'], 500, [['state', '=', 'done']], [], 0)
+            ->andReturn($firstPage);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with('stock.move.line', ['id'], 500, [['state', '=', 'done']], [], 500)
+            ->andReturn([['id' => 501]]);
+
+        $controller = new StockCardController;
+        $method = new ReflectionMethod($controller, 'searchReadPages');
+        $method->setAccessible(true);
+
+        $pages = iterator_to_array($method->invoke(
+            $controller,
+            $odoo,
+            'stock.move.line',
+            ['id'],
+            [['state', '=', 'done']],
+        ));
+
+        $this->assertCount(2, $pages);
+        $this->assertCount(500, $pages[0]);
+        $this->assertSame(501, $pages[1][0]['id']);
+    }
+
+    public function test_odoo_search_read_passes_offset_to_xmlrpc_kwargs(): void
+    {
+        $domain = [['state', '=', 'done']];
+        $fields = ['id'];
+        $service = Mockery::mock(OdooXmlRpcService::class)->makePartial();
+        $service->shouldReceive('executeKw')
+            ->once()
+            ->with('stock.move.line', 'search_read', [$domain], ['fields' => $fields, 'limit' => 500, 'offset' => 500])
+            ->andReturn([['id' => 501]]);
+
+        $this->assertSame(
+            [['id' => 501]],
+            $service->searchRead('stock.move.line', $fields, 500, $domain, [], 500),
+        );
     }
 
     public function test_stock_card_displays_only_regular_inbound_and_outbound_types(): void

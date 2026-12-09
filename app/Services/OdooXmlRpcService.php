@@ -11,10 +11,15 @@ use RuntimeException;
 class OdooXmlRpcService
 {
     private string $url;
+
     private string $db;
+
     private int $uid;
+
     private string $password;
+
     private Client $objectClient;
+
     private Encoder $encoder;
 
     public function __construct(?string $url = null, ?string $db = null, ?string $username = null, ?string $password = null)
@@ -28,7 +33,7 @@ class OdooXmlRpcService
             throw new RuntimeException('Konfigurasi Odoo belum lengkap. Isi ODOO_URL, ODOO_DB, dan ODOO_USERNAME pada file .env.');
         }
 
-        $this->encoder = new Encoder();
+        $this->encoder = new Encoder;
         $this->uid = $this->authenticate($username);
         $this->objectClient = $this->createClient('/xmlrpc/2/object');
     }
@@ -44,12 +49,16 @@ class OdooXmlRpcService
      * @param  array<string, mixed>  $context
      * @return array<int, array<string, mixed>>
      */
-    public function searchRead(string $model, array $fields, ?int $limit = 50, array $domain = [], array $context = []): array
+    public function searchRead(string $model, array $fields, ?int $limit = 50, array $domain = [], array $context = [], int $offset = 0): array
     {
         $kwargs = ['fields' => $fields];
 
         if ($limit !== null) {
             $kwargs['limit'] = $limit;
+        }
+
+        if ($offset > 0) {
+            $kwargs['offset'] = $offset;
         }
 
         if ($context !== []) {
@@ -93,12 +102,12 @@ class OdooXmlRpcService
 
         $response = $this->objectClient->send(new XmlRpcRequest('execute_kw', $params));
 
-        if (!$response) {
+        if (! $response) {
             throw new RuntimeException('Tidak ada respons dari server Odoo.');
         }
 
         if ($response->faultCode()) {
-            throw new RuntimeException('Odoo error: ' . $response->faultString());
+            throw new RuntimeException('Odoo error: '.$response->faultString());
         }
 
         return $this->encoder->decode($response->value());
@@ -115,12 +124,12 @@ class OdooXmlRpcService
             new Value([], 'array'),
         ]));
 
-        if (!$response) {
+        if (! $response) {
             throw new RuntimeException('Tidak ada respons dari server Odoo.');
         }
 
         if ($response->faultCode()) {
-            throw new RuntimeException('Odoo error: ' . $response->faultString());
+            throw new RuntimeException('Odoo error: '.$response->faultString());
         }
 
         $uid = (int) $response->value()->scalarVal();
@@ -134,7 +143,7 @@ class OdooXmlRpcService
 
     private function createClient(string $endpoint): Client
     {
-        $client = new Client($this->url . $endpoint);
+        $client = new Client($this->url.$endpoint);
         $verifySsl = (bool) config('services.odoo.verify_ssl', true);
         $options = [
             Client::OPT_TIMEOUT => (int) config('services.odoo.timeout', 30),
