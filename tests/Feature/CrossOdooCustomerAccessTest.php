@@ -172,7 +172,7 @@ class CrossOdooCustomerAccessTest extends TestCase
         $odoo = Mockery::mock(OdooXmlRpcService::class);
         $odoo->shouldReceive('searchRead')
             ->times(8)
-            ->with('product.template', ['id', 'name', 'default_code', 'x_studio_customer'], null, [['x_studio_customer', '!=', false]], ['lang' => 'en_US'])
+            ->with('product.template', ['id', 'name', 'default_code', 'x_studio_customer'], null, [['x_studio_customer', 'in', [501]]], ['lang' => 'en_US'])
             ->andReturn([
                 ['id' => 11, 'name' => 'Product A', 'default_code' => 'A', 'x_studio_customer' => [501, 'Assigned']],
                 ['id' => 12, 'name' => 'Product B', 'default_code' => 'B', 'x_studio_customer' => [502, 'Other']],

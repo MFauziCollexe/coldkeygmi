@@ -216,16 +216,19 @@ class RekapOutboundController extends Controller
      */
     private function computeRows(
         OdooXmlRpcService $odoo,
-        int $templateId,
-        ?int $customerId,
+        array $templateIds,
         string $startDate,
         string $endDate,
     ): array {
+        if ($templateIds === []) {
+            return [];
+        }
+
         $variants = $odoo->searchRead(
             'product.product',
             ['id'],
             null,
-            [['product_tmpl_id', '=', $templateId]],
+            [['product_tmpl_id', 'in', $templateIds]],
         );
 
         if ($variants === []) {
@@ -430,9 +433,8 @@ class RekapOutboundController extends Controller
     }
 
     /**
-     * Hitung baris untuk satu product terpilih.
-     * Jika null (All Item), kelompokkan seluruh product customer per item
-     * (urut per item, lalu diakhiri baris subtotal QTY & QTY KG per item).
+     * Hitung baris untuk seluruh product terpilih dalam satu rangkaian query.
+     * Hasil tetap dikelompokkan per item, lalu diakhiri subtotal per transaksi.
      *
      * @param  array<int, array<string, mixed>>  $products
      * @return array<int, array<string, mixed>>
@@ -445,18 +447,11 @@ class RekapOutboundController extends Controller
         string $startDate,
         string $endDate,
     ): array {
-        if (count($selectedProductIds) === 1) {
-            return $this->groupRowsByTransaction(
-                $this->computeRows($odoo, $selectedProductIds[0], $selectedCustomerId, $startDate, $endDate)
-            );
-        }
+        $templateIds = $this->productTemplateIds($selectedCustomerId, $products, $selectedProductIds);
 
-        $rows = [];
-        foreach ($this->productTemplateIds($selectedCustomerId, $products, $selectedProductIds) as $templateId) {
-            array_push($rows, ...$this->computeRows($odoo, $templateId, $selectedCustomerId, $startDate, $endDate));
-        }
-
-        return $this->groupRowsByTransaction($rows);
+        return $this->groupRowsByTransaction(
+            $this->computeRows($odoo, $templateIds, $startDate, $endDate)
+        );
     }
 
     /**

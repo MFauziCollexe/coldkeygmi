@@ -116,4 +116,46 @@ class RekapMovementTypeTest extends TestCase
         $this->assertSame('PT ONE SUITE TECHNOLOGIES', $pickings['_partners'][10]['name']);
         $this->assertSame('PT ONE SUITE TECHNOLOGIES, CV. KATUFIS', $pickings[3577]['delivery_address_child']);
     }
+
+    public function test_outbound_all_items_fetches_variants_and_move_lines_in_batches(): void
+    {
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with('product.product', ['id'], null, [['product_tmpl_id', 'in', [11, 12]]])
+            ->andReturn([['id' => 101], ['id' => 102]]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.move.line',
+                ['id', 'date', 'quantity', 'ns_actual_weight', 'product_id', 'lot_id', 'owner_id', 'picking_id', 'move_id', 'product_uom_id', 'reference', 'picking_type_id', 'location_id', 'location_dest_id'],
+                null,
+                [
+                    ['state', '=', 'done'],
+                    ['product_id', 'in', [101, 102]],
+                    ['date', '>=', '2026-01-01 00:00:00'],
+                    ['date', '<=', '2026-01-31 23:59:59'],
+                ],
+            )
+            ->andReturn([]);
+
+        $controller = new RekapOutboundController;
+        $method = new ReflectionMethod($controller, 'buildAllRows');
+        $method->setAccessible(true);
+
+        $rows = $method->invoke(
+            $controller,
+            $odoo,
+            [],
+            501,
+            [
+                ['product_id' => 11, 'customer_id' => 501],
+                ['product_id' => 12, 'customer_id' => 501],
+            ],
+            '2026-01-01',
+            '2026-01-31',
+        );
+
+        $this->assertSame([], $rows);
+    }
 }

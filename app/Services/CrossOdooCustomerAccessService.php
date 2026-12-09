@@ -22,13 +22,16 @@ class CrossOdooCustomerAccessService
             $customerNamesByOdooId[$customer['customer_id']] = $customer['customer_name'];
         }
 
-        $templates = $this->odoo->searchRead(
-            'product.template',
-            ['id', 'name', 'default_code', 'x_studio_customer'],
-            null,
-            [['x_studio_customer', '!=', false]],
-            ['lang' => 'en_US'],
-        );
+        $customerIds = array_map('intval', array_keys($customerNamesByOdooId));
+        $templates = $customerIds === []
+            ? []
+            : $this->odoo->searchRead(
+                'product.template',
+                ['id', 'name', 'default_code', 'x_studio_customer'],
+                null,
+                [['x_studio_customer', 'in', $customerIds]],
+                ['lang' => 'en_US'],
+            );
 
         $products = [];
 
