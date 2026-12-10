@@ -9,6 +9,7 @@ use App\Services\CrossOdoo\ColdStorageDataService;
 use App\Services\CrossOdooCustomerAccessService;
 use App\Services\OdooXmlRpcService;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Mockery;
@@ -20,6 +21,8 @@ class CrossOdooMasterCustomerSourceTest extends TestCase
     {
         parent::setUp();
 
+        Cache::flush();
+
         Schema::create('customers', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
@@ -30,6 +33,7 @@ class CrossOdooMasterCustomerSourceTest extends TestCase
         Schema::create('users', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('customer_id')->nullable();
+            $table->boolean('is_customer_user')->default(false);
         });
         Schema::create('customer_user', function (Blueprint $table): void {
             $table->unsignedBigInteger('customer_id');
@@ -76,13 +80,20 @@ class CrossOdooMasterCustomerSourceTest extends TestCase
 
         [$customers, $products] = (new CrossOdooCustomerAccessService($odoo))
             ->fetchCustomersAndProducts(null);
+        [$cachedCustomers, $cachedProducts] = (new CrossOdooCustomerAccessService($odoo))
+            ->fetchCustomersAndProducts(null);
 
         $this->assertSame([501, 502], array_column($customers, 'customer_id'));
         $this->assertSame(['Master Customer A', 'Master Customer B'], array_column($customers, 'customer_name'));
         $this->assertSame([11, 12], array_column($products, 'product_id'));
         $this->assertSame(['Master Customer A', 'Master Customer B'], array_column($products, 'customer_name'));
+        $this->assertSame($customers, $cachedCustomers);
+        $this->assertSame($products, $cachedProducts);
 
-        $userId = DB::table('users')->insertGetId(['customer_id' => $firstCustomer->id]);
+        $userId = DB::table('users')->insertGetId([
+            'customer_id' => $firstCustomer->id,
+            'is_customer_user' => true,
+        ]);
         $user = User::query()->findOrFail($userId);
         $assignedOdoo = Mockery::mock(OdooXmlRpcService::class);
         $assignedOdoo->shouldReceive('searchRead')->once()->andReturn($templates);

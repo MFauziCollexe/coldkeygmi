@@ -32,6 +32,10 @@ function isGlobalLoadingPopup() {
 }
 
 function openGlobalLoading() {
+    if (document.body?.hasAttribute("data-cross-odoo-report-loading")) {
+        return;
+    }
+
     if (isGlobalLoadingPopup()) {
         return;
     }
@@ -137,7 +141,10 @@ document.addEventListener("inertia:exception", (event) => {
     }
 });
 
-const pages = import.meta.glob("./Pages/**/*.vue", { eager: true });
+const pages = import.meta.glob("./Pages/**/*.vue");
+const pagePathsByLowercase = new Map(
+    Object.keys(pages).map((path) => [path.toLowerCase(), path]),
+);
 
 const appName = import.meta.env.VITE_APP_NAME || "ColdKey";
 
@@ -145,16 +152,11 @@ createInertiaApp({
     title: (title) => `${title} - ${appName}`,
     resolve: (name) => {
         const directKey = `./Pages/${name}.vue`;
-        const directPage = pages[directKey];
+        const pageKey = pages[directKey] ? directKey : pagePathsByLowercase.get(directKey.toLowerCase());
+        const pageImport = pageKey ? pages[pageKey] : null;
 
-        if (directPage) {
-            return directPage.default || directPage;
-        }
-
-        const fallbackKey = Object.keys(pages).find((key) => key.toLowerCase() === directKey.toLowerCase());
-        if (fallbackKey) {
-            const fallbackPage = pages[fallbackKey];
-            return fallbackPage.default || fallbackPage;
+        if (pageImport) {
+            return pageImport();
         }
 
         throw new Error(`Inertia page not found: ${name}`);

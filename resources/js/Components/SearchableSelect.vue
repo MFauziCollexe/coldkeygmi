@@ -167,25 +167,23 @@ const open = ref(false);
 const openUp = ref(false);
 let rafId = null;
 
-const filteredOptions = computed(() => {
+const searchResults = computed(() => {
   const q = String(query.value || '').trim().toLowerCase();
   const list = Array.isArray(props.options) ? props.options : [];
-  const filtered = !q
-    ? list
-    : list.filter((option) => String(getOptionLabel(option) || '').toLowerCase().includes(q));
-
   const limit = Number.isFinite(props.maxOptions) ? Math.max(1, Math.floor(props.maxOptions)) : 200;
-  return filtered.slice(0, limit);
-});
+  const filteredOptions = [];
+  let matchCount = 0;
 
-const matchCount = computed(() => {
-  const q = String(query.value || '').trim().toLowerCase();
-  const list = Array.isArray(props.options) ? props.options : [];
-  if (!q) return list.length;
-  return list.reduce((count, option) => {
-    return String(getOptionLabel(option) || '').toLowerCase().includes(q) ? count + 1 : count;
-  }, 0);
+  for (const option of list) {
+    if (q && !String(getOptionLabel(option) || '').toLowerCase().includes(q)) continue;
+    matchCount += 1;
+    if (filteredOptions.length < limit) filteredOptions.push(option);
+  }
+
+  return { filteredOptions, matchCount };
 });
+const filteredOptions = computed(() => searchResults.value.filteredOptions);
+const matchCount = computed(() => searchResults.value.matchCount);
 
 function getOptionValue(option) {
   if (option !== null && typeof option === 'object') {
@@ -269,7 +267,7 @@ function handleOutsideClick(event) {
 }
 
 watch(() => props.modelValue, syncQueryFromModel, { immediate: true });
-watch(() => props.options, syncQueryFromModel, { deep: true });
+watch(() => props.options, syncQueryFromModel);
 watch(open, async (isOpen) => {
   if (!isOpen) return;
   await nextTick();

@@ -13,13 +13,13 @@
         </div>
         <div class="flex flex-col items-end gap-2">
           <div class="text-sm text-slate-400">
-            Total: <span class="font-semibold text-slate-200">{{ totalRows }}</span> data
+            Total: <span class="font-semibold text-slate-200">{{ isLoading ? 'Memuat...' : totalRows }}</span> data
           </div>
           <a
             :href="exportUrl"
             data-inertia-ignore
-            :aria-disabled="!filtersApplied"
-            :class="['inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700', !filtersApplied && 'pointer-events-none opacity-50']"
+            :aria-disabled="!filtersApplied || isLoading"
+            :class="['inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700', (!filtersApplied || isLoading) && 'pointer-events-none opacity-50']"
           >
             Export
           </a>
@@ -43,6 +43,7 @@
               empty-label="Pilih customer"
               input-class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
               button-class="border-l border-slate-300"
+              :disabled="isLoading"
               @update:modelValue="onCustomerChange"
             />
           </div>
@@ -59,21 +60,23 @@
               option-value="product_id"
               option-label="label"
               placeholder="Ketik untuk mencari product..."
+              :disabled="isLoading"
             />
             <button
               type="button"
-              class="inline-flex items-center justify-center rounded bg-slate-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+              class="inline-flex items-center justify-center rounded bg-slate-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              :disabled="isLoading"
               @click="applyFilters"
             >
-              Apply filter
+              {{ isLoading ? 'Memuat...' : 'Apply filter' }}
             </button>
           </div>
         </div>
       </div>
 
-      <div class="table-scrollbar max-h-[540px] overflow-auto rounded border border-slate-600 bg-white">
+      <div ref="tableScrollRef" class="table-scrollbar max-h-[540px] overflow-auto rounded border border-slate-600 bg-white" @scroll="updateScroll">
         <table class="w-full border-collapse text-xs text-slate-900" style="table-layout: auto;">
-          <thead>
+          <thead ref="tableHeadRef">
             <tr class="bg-sky-100 text-slate-900">
               <th v-if="showDate" class="sticky top-0 z-10 whitespace-nowrap border border-slate-300 bg-sky-100 px-2 py-1.5 text-left font-semibold">Date</th>
               <th class="sticky top-0 z-10 whitespace-nowrap border border-slate-300 bg-sky-100 px-2 py-1.5 text-left font-semibold">Owner</th>
@@ -93,16 +96,21 @@
               <th class="sticky top-0 z-10 whitespace-nowrap border border-slate-300 bg-sky-100 px-2 py-1.5 text-left font-semibold">Nopol</th>
             </tr>
           </thead>
-          <tbody>
+          <CrossOdooReportSkeleton v-if="isLoading" :columns="showDate ? 16 : 15" />
+          <tbody v-else>
             <tr v-if="!paginatedRows.length">
               <td class="whitespace-nowrap border border-slate-300 px-2 py-6 text-center text-slate-400" :colspan="showDate ? 16 : 15">
                 {{ filtersApplied ? 'Tidak ada data untuk filter yang dipilih.' : 'Pilih filter lalu klik Apply filter untuk memuat data.' }}
               </td>
             </tr>
+            <tr v-if="topSpacerHeight > 0" aria-hidden="true">
+              <td :colspan="showDate ? 16 : 15" :style="{ height: `${topSpacerHeight}px`, padding: 0, border: 0, lineHeight: 0 }"></td>
+            </tr>
             <tr
-              v-for="(row, index) in paginatedRows"
-              :key="index"
-              :class="(index % 2 === 0 ? 'bg-white' : 'bg-slate-50') + ' text-slate-900'"
+              v-for="(row, index) in visibleRows"
+              :key="virtualStartIndex + index"
+              :style="{ height: `${ROW_HEIGHT}px` }"
+              :class="((virtualStartIndex + index) % 2 === 0 ? 'bg-white' : 'bg-slate-50') + ' text-slate-900'"
               class="hover:bg-blue-50"
             >
               <td v-if="showDate" class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row['Date'] || '-' }}</td>
@@ -122,8 +130,11 @@
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row['Lot'] || '-' }}</td>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-slate-900">{{ row['Nopol'] || '-' }}</td>
             </tr>
+            <tr v-if="bottomSpacerHeight > 0" aria-hidden="true">
+              <td :colspan="showDate ? 16 : 15" :style="{ height: `${bottomSpacerHeight}px`, padding: 0, border: 0, lineHeight: 0 }"></td>
+            </tr>
           </tbody>
-          <tfoot>
+          <tfoot v-if="!isLoading">
             <tr class="bg-slate-200 text-slate-900">
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-bold" :colspan="showDate ? 9 : 8">TOTAL</td>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-right font-bold text-slate-900">{{ formatNumber(totalSoh) }}</td>
@@ -140,11 +151,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { computed, onMounted, ref, watch } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import CrossOdooReportSkeleton from '@/Components/CrossOdooReportSkeleton.vue';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import SearchableMultiSelect from '@/Components/SearchableMultiSelect.vue';
+import { useCrossOdooReportNavigation } from '@/Composables/useCrossOdooReportNavigation.js';
 
 const props = defineProps({
   pageTitle:            { type: String,   default: 'Cross Odoo - SOH' },
@@ -166,7 +178,45 @@ const props = defineProps({
   totalOnHandAvailable:  { type: Number,   default: 0 },
 });
 
-const paginatedRows   = computed(() => props.rows || []);
+const { isLoading, visit } = useCrossOdooReportNavigation();
+
+const ROW_HEIGHT = 28;
+const OVERSCAN_ROWS = 8;
+const tableScrollRef = ref(null);
+const tableHeadRef = ref(null);
+const scrollTop = ref(0);
+const containerHeight = ref(540);
+const headerHeight = ref(0);
+
+const paginatedRows = computed(() => props.rows || []);
+const visibleWindowSize = computed(() =>
+  Math.ceil(containerHeight.value / ROW_HEIGHT) + OVERSCAN_ROWS * 2,
+);
+const virtualStartIndex = computed(() => {
+  const rowsAfterViewport = Math.max(0, paginatedRows.value.length - visibleWindowSize.value);
+  const scrollOffset = Math.max(0, scrollTop.value - headerHeight.value);
+  const requestedStart = Math.max(0, Math.floor(scrollOffset / ROW_HEIGHT) - OVERSCAN_ROWS);
+  return Math.min(requestedStart, rowsAfterViewport);
+});
+const visibleRows = computed(() =>
+  paginatedRows.value.slice(virtualStartIndex.value, virtualStartIndex.value + visibleWindowSize.value),
+);
+const topSpacerHeight = computed(() => virtualStartIndex.value * ROW_HEIGHT);
+const bottomSpacerHeight = computed(() =>
+  Math.max(0, paginatedRows.value.length - virtualStartIndex.value - visibleRows.value.length) * ROW_HEIGHT,
+);
+
+function updateScroll() {
+  scrollTop.value = tableScrollRef.value?.scrollTop ?? 0;
+  containerHeight.value = tableScrollRef.value?.clientHeight ?? 540;
+  headerHeight.value = tableHeadRef.value?.offsetHeight ?? 0;
+}
+
+onMounted(updateScroll);
+watch(() => props.rows, () => {
+  if (tableScrollRef.value) tableScrollRef.value.scrollTop = 0;
+  scrollTop.value = 0;
+});
 
 const customerOptions = computed(() =>
   (props.customers || []).map(c => ({ customer_id: c.customer_id, label: c.customer_name }))
@@ -211,7 +261,7 @@ function buildParams(overrides = {}) {
 }
 
 function reload(params, only) {
-  router.get(props.basePath, params, {
+  visit(props.basePath, params, {
     preserveState: true,
     preserveScroll: true,
     only,

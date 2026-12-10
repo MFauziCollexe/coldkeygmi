@@ -4,12 +4,11 @@ namespace App\Services;
 
 use App\Models\Customer;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 
 class CrossOdooCustomerAccessService
 {
-    public function __construct(private OdooXmlRpcService $odoo)
-    {
-    }
+    public function __construct(private OdooXmlRpcService $odoo) {}
 
     /**
      * @return array{0: array<int, array<string, mixed>>, 1: array<int, array<string, mixed>>}
@@ -23,14 +22,19 @@ class CrossOdooCustomerAccessService
         }
 
         $customerIds = array_map('intval', array_keys($customerNamesByOdooId));
+        sort($customerIds, SORT_NUMERIC);
         $templates = $customerIds === []
             ? []
-            : $this->odoo->searchRead(
-                'product.template',
-                ['id', 'name', 'default_code', 'x_studio_customer'],
-                null,
-                [['x_studio_customer', 'in', $customerIds]],
-                ['lang' => 'en_US'],
+            : Cache::remember(
+                'cross-odoo:product-templates:v1:'.hash('sha256', implode(',', $customerIds)),
+                now()->addMinutes(5),
+                fn () => $this->odoo->searchRead(
+                    'product.template',
+                    ['id', 'name', 'default_code', 'x_studio_customer'],
+                    null,
+                    [['x_studio_customer', 'in', $customerIds]],
+                    ['lang' => 'en_US'],
+                ),
             );
 
         $products = [];

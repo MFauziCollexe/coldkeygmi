@@ -6,12 +6,51 @@ use App\Models\Customer;
 use App\Services\CrossOdooCustomerAccessService;
 use App\Services\OdooXmlRpcService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Mockery;
 use Tests\TestCase;
 
 class CrossOdooCustomerAccessTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Cache::flush();
+    }
+
+    public function test_product_catalog_is_cached_for_the_same_authorized_customer_set(): void
+    {
+        Cache::flush();
+
+        $firstCustomer = Customer::create([
+            'name' => 'Customer One',
+            'customers_id_odoo' => '501',
+            'is_active' => true,
+        ]);
+        $secondCustomer = Customer::create([
+            'name' => 'Customer Two',
+            'customers_id_odoo' => '502',
+            'is_active' => true,
+        ]);
+        $assignedUser = $this->createUser(['is_customer_user' => true]);
+        $assignedUser->customers()->sync([$secondCustomer->id, $firstCustomer->id]);
+
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')->once()->andReturn([
+            ['id' => 11, 'name' => 'Product A', 'default_code' => 'A', 'x_studio_customer' => [501, 'Odoo Name A']],
+            ['id' => 12, 'name' => 'Product B', 'default_code' => 'B', 'x_studio_customer' => [502, 'Odoo Name B']],
+        ]);
+        $access = new CrossOdooCustomerAccessService($odoo);
+
+        $allCustomers = $access->fetchCustomersAndProducts($this->createUser());
+        $assignedCustomers = $access->fetchCustomersAndProducts($assignedUser);
+
+        $this->assertSame([11, 12], array_column($allCustomers[1], 'product_id'));
+        $this->assertSame([11, 12], array_column($assignedCustomers[1], 'product_id'));
+    }
 
     public function test_customer_options_and_product_names_come_from_active_master_customers(): void
     {
@@ -171,7 +210,7 @@ class CrossOdooCustomerAccessTest extends TestCase
 
         $odoo = Mockery::mock(OdooXmlRpcService::class);
         $odoo->shouldReceive('searchRead')
-            ->times(8)
+            ->once()
             ->with('product.template', ['id', 'name', 'default_code', 'x_studio_customer'], null, [['x_studio_customer', 'in', [501]]], ['lang' => 'en_US'])
             ->andReturn([
                 ['id' => 11, 'name' => 'Product A', 'default_code' => 'A', 'x_studio_customer' => [501, 'Assigned']],

@@ -14,13 +14,13 @@
         </div>
         <div class="flex flex-col items-end gap-2">
           <div class="text-sm text-slate-400">
-            Total: <span class="font-semibold text-slate-200">{{ totalRows }}</span> data
+            Total: <span class="font-semibold text-slate-200">{{ isLoading ? 'Memuat...' : totalRows }}</span> data
           </div>
           <a
             :href="exportUrl"
             data-inertia-ignore
-            :aria-disabled="!filtersApplied"
-            :class="['inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700', !filtersApplied && 'pointer-events-none opacity-50']"
+            :aria-disabled="!filtersApplied || isLoading"
+            :class="['inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700', (!filtersApplied || isLoading) && 'pointer-events-none opacity-50']"
           >
             Export
           </a>
@@ -44,6 +44,7 @@
               empty-label="Pilih customer"
               input-class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500"
               button-class="border-l border-slate-300"
+              :disabled="isLoading"
               @update:modelValue="onCustomerChange"
             />
           </div>
@@ -59,6 +60,7 @@
               option-value="product_id"
               option-label="label"
               placeholder="Ketik untuk mencari product..."
+              :disabled="isLoading"
             />
           </div>
 
@@ -70,16 +72,18 @@
               type="month"
               class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500"
               v-model="periodInput"
+              :disabled="isLoading"
             />
             </div>
 
             <div class="flex w-36 shrink-0 items-end">
             <button
               type="button"
-              class="inline-flex w-full justify-center rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800"
+              class="inline-flex w-full justify-center rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              :disabled="isLoading"
               @click="applyFilters"
             >
-              Apply filter
+              {{ isLoading ? 'Memuat...' : 'Apply filter' }}
             </button>
             </div>
           </div>
@@ -105,7 +109,8 @@
               <th class="sticky top-0 z-10 whitespace-nowrap border border-slate-300 bg-sky-100 px-2 py-1.5 text-left font-semibold">KETERANGAN ToS</th>
             </tr>
           </thead>
-          <tbody>
+          <CrossOdooReportSkeleton v-if="isLoading" :columns="13" />
+          <tbody v-else>
             <tr v-if="!paginatedRows.length">
               <td class="whitespace-nowrap border border-slate-300 px-2 py-6 text-center text-slate-400" colspan="13">
                 {{ filtersApplied ? 'Tidak ada data untuk filter yang dipilih.' : 'Pilih filter lalu klik Apply filter untuk memuat data.' }}
@@ -139,7 +144,7 @@
               </tr>
             </template>
           </tbody>
-          <tfoot>
+          <tfoot v-if="!isLoading">
             <tr class="bg-slate-200 text-slate-900">
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left font-bold" colspan="9">TOTAL</td>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold text-slate-900">{{ formatNumber(totalQty) }}</td>
@@ -155,10 +160,11 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import CrossOdooReportSkeleton from '@/Components/CrossOdooReportSkeleton.vue';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import SearchableMultiSelect from '@/Components/SearchableMultiSelect.vue';
+import { useCrossOdooReportNavigation } from '@/Composables/useCrossOdooReportNavigation.js';
 
 const props = defineProps({
   rows:               { type: Array,    default: () => [] },
@@ -178,6 +184,8 @@ const props = defineProps({
   totalQty:           { type: Number,   default: 0 },
   totalQtyKg:         { type: Number,   default: 0 },
 });
+
+const { isLoading, visit } = useCrossOdooReportNavigation();
 
 const todayDate    = new Date();
 const defaultPeriod = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}`;
@@ -239,7 +247,7 @@ function buildParams(overrides = {}) {
 }
 
 function reload(params, only) {
-  router.get('/gmisl/cross-odoo/rekap-inbound', params, {
+  visit('/gmisl/cross-odoo/rekap-inbound', params, {
     preserveState: true,
     preserveScroll: true,
     only,
