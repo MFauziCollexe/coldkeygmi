@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-[100] overflow-y-auto bg-slate-50/95 p-4 backdrop-blur-sm sm:p-8" role="status" aria-live="polite" aria-busy="true">
+  <div class="absolute inset-0 z-20 overflow-y-auto bg-slate-50/95 p-4 backdrop-blur-sm sm:p-8" role="status" aria-live="polite" aria-busy="true">
     <div class="mx-auto max-w-7xl space-y-5">
       <header class="flex items-center gap-4 border-b border-slate-200 pb-5">
         <div class="h-12 w-12 animate-pulse rounded-2xl bg-orange-200"></div>

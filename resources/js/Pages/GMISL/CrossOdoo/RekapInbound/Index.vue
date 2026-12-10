@@ -79,11 +79,17 @@
             <div class="flex w-36 shrink-0 items-end">
             <button
               type="button"
-              class="inline-flex w-full justify-center rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              class="inline-flex w-full items-center justify-center gap-2 rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               :disabled="isLoading"
+              :aria-busy="isLoading"
               @click="applyFilters"
             >
-              {{ isLoading ? 'Memuat...' : 'Apply filter' }}
+              <span>{{ isLoading ? 'Memuat...' : 'Apply filter' }}</span>
+              <span
+                v-if="isLoading"
+                class="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white"
+                aria-hidden="true"
+              ></span>
             </button>
             </div>
           </div>

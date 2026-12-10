@@ -15,7 +15,7 @@
       </div>
       <Topbar @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
-      <main class="min-w-0 overflow-auto bg-slate-900">
+      <main class="relative min-h-0 min-w-0 flex-1 overflow-auto bg-slate-900">
         <slot />
       </main>
     </div>
