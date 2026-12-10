@@ -22,6 +22,7 @@ class BillingController
 
     public function index(Request $request): Response
     {
+        $filtersApplied = $request->boolean('filters_applied');
         $odoo = new OdooXmlRpcService;
         $customers = $this->customerAccess->accessibleCustomers($request->user());
         $catalog = $this->ledgerService->catalog($odoo, $customers);
@@ -67,7 +68,7 @@ class BillingController
         $dailySummaries = [];
         $dailyTransactionPallets = [];
 
-        if ($selectedProductIds !== [] && $selectedCustomerId !== null) {
+        if ($filtersApplied && $selectedProductIds !== [] && $selectedCustomerId !== null) {
             $ledger = $this->ledgerService->ledgers(
                 $odoo,
                 $selectedProductIds,
@@ -94,6 +95,7 @@ class BillingController
             'selectedProductId' => $selectedProductId,
             'selectedProductIds' => $productSelection['selectedProductIdsForUi'],
             'allProducts' => $productSelection['allProducts'],
+            'filtersApplied' => $filtersApplied,
             'customerName' => $customerName,
             'productName' => $productName,
             'startDate' => $startDate,
@@ -106,6 +108,7 @@ class BillingController
 
     public function export(Request $request): StreamedResponse
     {
+        $filtersApplied = $request->boolean('filters_applied');
         $odoo = new OdooXmlRpcService;
         $customers = $this->customerAccess->accessibleCustomers($request->user());
         $catalog = $this->ledgerService->catalog($odoo, $customers);
@@ -145,7 +148,7 @@ class BillingController
             }
         }
 
-        if ($selectedProductIds !== [] && $selection['selectedCustomerId'] !== null) {
+        if ($filtersApplied && $selectedProductIds !== [] && $selection['selectedCustomerId'] !== null) {
             $ledger = $this->ledgerService->ledgers(
                 $odoo,
                 $selectedProductIds,

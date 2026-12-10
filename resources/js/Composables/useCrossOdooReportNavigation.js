@@ -6,14 +6,14 @@ const LOADING_ATTRIBUTE = 'data-cross-odoo-report-loading';
 export function useCrossOdooReportNavigation() {
   const isLoading = ref(false);
 
-  function visit(url, params, options = {}) {
+  function navigate(startVisit, options) {
     if (isLoading.value) return false;
 
     isLoading.value = true;
     document.body.setAttribute(LOADING_ATTRIBUTE, '');
 
     try {
-      router.get(url, params, {
+      startVisit({
         ...options,
         onFinish: (event) => {
           isLoading.value = false;
@@ -30,5 +30,13 @@ export function useCrossOdooReportNavigation() {
     return true;
   }
 
-  return { isLoading, visit };
+  function visit(url, params, options = {}) {
+    return navigate((visitOptions) => router.get(url, params, visitOptions), options);
+  }
+
+  function reload(options = {}) {
+    return navigate((visitOptions) => router.reload(visitOptions), options);
+  }
+
+  return { isLoading, visit, reload };
 }

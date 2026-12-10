@@ -19,89 +19,94 @@ class ItIpamController extends Controller
         $vlans = ItAssetVlan::query()
             ->where('is_active', true)
             ->orderBy('vlan_id')
-            ->get(['id', 'vlan_id', 'segment_name', 'subnet_cidr', 'gateway_ip'])
-            ->map(function (ItAssetVlan $vlan) {
-                $prefix = explode('/', $vlan->subnet_cidr)[0];
-                $parts = explode('.', $prefix);
-                $networkPrefix = count($parts) === 4 ? implode('.', array_slice($parts, 0, 3)) : $prefix;
+            ->get(['id', 'vlan_id', 'segment_name', 'subnet_cidr', 'gateway_ip']);
+        $vlanIds = $vlans->modelKeys();
+        $recordsByVlan = ItIpamRecord::query()
+            ->with(['category:id,name'])
+            ->whereIn('vlan_id', $vlanIds)
+            ->get(['id', 'vlan_id', 'ip_address', 'status', 'category_id', 'asset_id', 'hostname', 'pic', 'mac_address', 'notes'])
+            ->groupBy('vlan_id')
+            ->map(fn ($records) => $records->keyBy('ip_address'));
+        $assetsByVlan = ItAsset::query()
+            ->with(['category:id,name', 'employee:id,name'])
+            ->whereIn('vlan_id', $vlanIds)
+            ->whereNotNull('ip_address')
+            ->get(['id', 'vlan_id', 'ip_address', 'category_id', 'employee_id', 'name', 'specification', 'reachability_status'])
+            ->groupBy('vlan_id')
+            ->map(fn ($assets) => $assets->keyBy('ip_address'));
 
-                $records = [];
-                $stored = ItIpamRecord::query()
-                    ->with(['category:id,name', 'asset:id,asset_code,name'])
-                    ->where('vlan_id', $vlan->id)
-                    ->get();
+        $vlans = $vlans->map(function (ItAssetVlan $vlan) use ($recordsByVlan, $assetsByVlan) {
+            $prefix = explode('/', $vlan->subnet_cidr)[0];
+            $parts = explode('.', $prefix);
+            $networkPrefix = count($parts) === 4 ? implode('.', array_slice($parts, 0, 3)) : $prefix;
 
-                $storedByIp = $stored->keyBy('ip_address');
-                $assetsByIp = ItAsset::query()
-                    ->with(['category:id,name', 'employee:id,name'])
-                    ->where('vlan_id', $vlan->id)
-                    ->whereNotNull('ip_address')
-                    ->get()
-                    ->keyBy('ip_address');
+            $records = [];
+            $storedByIp = $recordsByVlan->get($vlan->id, collect());
+            $assetsByIp = $assetsByVlan->get($vlan->id, collect());
 
-                for ($host = 1; $host <= 254; $host++) {
-                    $ip = $networkPrefix.'.'.$host;
-                    $asset = $assetsByIp->get($ip);
-                    $record = $storedByIp->get($ip);
+            for ($host = 1; $host <= 254; $host++) {
+                $ip = $networkPrefix.'.'.$host;
+                $asset = $assetsByIp->get($ip);
+                $record = $storedByIp->get($ip);
 
-                    $status = 'available';
-                    $category = null;
-                    $assetId = null;
-                    $hostname = null;
-                    $pic = null;
-                    $macAddress = null;
-                    $notes = null;
-                    $recordId = null;
+                $status = 'available';
+                $category = null;
+                $assetId = null;
+                $hostname = null;
+                $pic = null;
+                $macAddress = null;
+                $notes = null;
+                $recordId = null;
 
-                    if ($ip === $vlan->gateway_ip) {
-                        $status = 'reserved';
-                        $hostname = 'Gateway';
-                        $notes = 'Gateway VLAN';
-                    }
-
-                    if ($asset) {
-                        $status = 'used';
-                        $category = $asset->category ? ['id' => $asset->category_id, 'name' => $asset->category->name] : null;
-                        $assetId = $asset->id;
-                        $hostname = $asset->name;
-                        $pic = $asset->employee?->name;
-                        $notes = $asset->specification;
-                    }
-
-                    if ($record) {
-                        $status = $record->status;
-                        $category = $record->category ? ['id' => $record->category_id, 'name' => $record->category->name] : $category;
-                        $assetId = $record->asset_id ?? $assetId;
-                        $hostname = $record->hostname ?: $hostname;
-                        $pic = $record->pic ?: $pic;
-                        $macAddress = $record->mac_address;
-                        $notes = $record->notes ?: $notes;
-                        $recordId = $record->id;
-                    }
-
-                    $records[] = [
-                        'id' => $recordId,
-                        'ip' => $ip,
-                        'status' => $status,
-                        'category' => $category,
-                        'assetId' => $assetId,
-                        'hostname' => $hostname,
-                        'pic' => $pic,
-                        'macAddress' => $macAddress,
-                        'notes' => $notes,
-                        'reachabilityStatus' => $asset?->reachability_status,
-                    ];
+                if ($ip === $vlan->gateway_ip) {
+                    $status = 'reserved';
+                    $hostname = 'Gateway';
+                    $notes = 'Gateway VLAN';
                 }
 
-                return [
-                    'id' => $vlan->id,
-                    'vlanId' => $vlan->vlan_id,
-                    'name' => $vlan->segment_name,
-                    'cidr' => $vlan->subnet_cidr,
-                    'gateway' => $vlan->gateway_ip,
-                    'records' => $records,
+                if ($asset) {
+                    $status = 'used';
+                    $category = $asset->category ? ['id' => $asset->category_id, 'name' => $asset->category->name] : null;
+                    $assetId = $asset->id;
+                    $hostname = $asset->name;
+                    $pic = $asset->employee?->name;
+                    $notes = $asset->specification;
+                }
+
+                if ($record) {
+                    $status = $record->status;
+                    $category = $record->category ? ['id' => $record->category_id, 'name' => $record->category->name] : $category;
+                    $assetId = $record->asset_id ?? $assetId;
+                    $hostname = $record->hostname ?: $hostname;
+                    $pic = $record->pic ?: $pic;
+                    $macAddress = $record->mac_address;
+                    $notes = $record->notes ?: $notes;
+                    $recordId = $record->id;
+                }
+
+                $records[] = [
+                    'id' => $recordId,
+                    'ip' => $ip,
+                    'status' => $status,
+                    'category' => $category,
+                    'assetId' => $assetId,
+                    'hostname' => $hostname,
+                    'pic' => $pic,
+                    'macAddress' => $macAddress,
+                    'notes' => $notes,
+                    'reachabilityStatus' => $asset?->reachability_status,
                 ];
-            });
+            }
+
+            return [
+                'id' => $vlan->id,
+                'vlanId' => $vlan->vlan_id,
+                'name' => $vlan->segment_name,
+                'cidr' => $vlan->subnet_cidr,
+                'gateway' => $vlan->gateway_ip,
+                'records' => $records,
+            ];
+        });
 
         $assets = ItAsset::query()
             ->with(['category:id,name', 'location:id,name', 'employee:id,name'])
@@ -144,7 +149,7 @@ class ItIpamController extends Controller
         ]);
 
         $vlan = ItAssetVlan::query()->findOrFail($data['vlan_id']);
-        if (!Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
+        if (! Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'ip_address' => 'Alamat IP tidak berada dalam subnet yang dipilih.',
             ]);
@@ -190,7 +195,7 @@ class ItIpamController extends Controller
                 }
             }
 
-            if (!empty($data['asset_id'])) {
+            if (! empty($data['asset_id'])) {
                 $asset = ItAsset::query()->findOrFail($data['asset_id']);
                 $linkedRecord = ItIpamRecord::query()->where('asset_id', $asset->id)->first();
                 if (
@@ -275,7 +280,7 @@ class ItIpamController extends Controller
                 ->with('error', 'Gateway VLAN tidak dapat dihapus dari alokasi IP.');
         }
 
-        if (!Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
+        if (! Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'ip_address' => 'Alamat IP tidak berada dalam subnet yang dipilih.',
             ]);

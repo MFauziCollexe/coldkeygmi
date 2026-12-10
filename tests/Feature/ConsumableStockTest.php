@@ -6,7 +6,9 @@ use App\Http\Middleware\EnsureModulePermission;
 use App\Models\ConsumableStockItem;
 use App\Models\ConsumableStockUsage;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -58,6 +60,13 @@ class ConsumableStockTest extends TestCase
             'note' => 'Operasional barcode',
         ])->assertRedirect(route('gmiit.consumable-stock.index'));
 
+        $orderAggregateQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$orderAggregateQueries): void {
+            if (str_contains(strtolower($query->sql), 'sum(label_qty)')) {
+                $orderAggregateQueries++;
+            }
+        });
+
         $this->get('/gmiit/stok-consumable-it')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
@@ -74,6 +83,8 @@ class ConsumableStockTest extends TestCase
                 ->where('stock.1.remaining', 48)
                 ->has('orders', 2)
                 ->has('usages', 1));
+
+        $this->assertSame(1, $orderAggregateQueries);
     }
 
     public function test_usage_cannot_exceed_balance_and_deleting_usage_restores_stock(): void

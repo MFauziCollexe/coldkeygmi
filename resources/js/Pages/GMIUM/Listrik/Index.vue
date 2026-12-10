@@ -1,5 +1,6 @@
 <template>
   <AppLayout>
+    <GmiumLoadingSkeleton v-if="isLoading" />
     <div class="p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-2xl font-bold">Listrik - Pencatatan</h2>
@@ -89,7 +90,8 @@
                         <button
                           v-if="canDelete"
                           type="button"
-                          class="rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700"
+                          class="rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          :disabled="deletingRecordId === r.id"
                           @click="deleteRecord(r.id)"
                         >
                           Delete
@@ -137,6 +139,7 @@
             :key="photo.url"
             :src="photo.url"
             :alt="photo.label"
+            decoding="async"
             class="max-h-[65vh] max-w-full object-contain"
           />
         </div>
@@ -300,9 +303,10 @@
             </button>
             <button
               type="submit"
-              class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              :disabled="isSaving"
+              class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {{ editingId ? 'Simpan Perubahan' : 'Simpan' }}
+              {{ isSaving ? 'Menyimpan...' : (editingId ? 'Simpan Perubahan' : 'Simpan') }}
             </button>
           </div>
         </form>
@@ -317,13 +321,16 @@ import { ref, computed } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import GmiumLoadingSkeleton from '@/Components/GmiumLoadingSkeleton.vue';
 import { compressImageToMax } from '@/Utils/imageCompression';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useGmiumLoading } from '@/Composables/useGmiumLoading.js';
 
 const props = defineProps({ records: Object, filters: Object, currentUser: Object, canDelete: Boolean });
 const records = computed(() => props.records || { data: [] });
 const errors = computed(() => usePage().props.errors || {});
 const canDelete = computed(() => props.canDelete === true);
+const isLoading = useGmiumLoading();
 
 const isIT = computed(() =>
   String(props.currentUser?.department_code || '').toUpperCase() === 'IT',
@@ -370,6 +377,8 @@ const formFields = computed(() => {
 });
 const form = ref({ lokasi: 'GMI', lbp: '', wbp: '', total: '', kvarh: '', tanggal: '', jam: '' });
 const editingId = ref(null);
+const isSaving = ref(false);
+const deletingRecordId = ref(null);
 
 const photos = ref([]);
 const cameraInput = ref(null);
@@ -378,6 +387,7 @@ const galleryInput = ref(null);
 const maxPhotos = computed(() => (form.value.lokasi === 'GMI' ? 4 : 1));
 
 function resetPhotos() {
+  photos.value.forEach((photo) => URL.revokeObjectURL(photo.preview));
   photos.value = [];
   if (cameraInput.value) cameraInput.value.value = '';
   if (galleryInput.value) galleryInput.value.value = '';
@@ -408,6 +418,7 @@ function openEdit(record) {
 function closeModal() {
   showModal.value = false;
   editingId.value = null;
+  resetPhotos();
 }
 
 function openPhotoPreview(urls, title) {
@@ -445,7 +456,12 @@ async function handlePhotoChange(event) {
     return;
   }
   try {
-    const processed = await compressImageToMax(file);
+    const processed = await compressImageToMax(file, {
+      maxBytes: 1.5 * 1024 * 1024,
+      maxDimension: 1600,
+      outputType: 'image/webp',
+      convertBelowLimit: true,
+    });
     photos.value.push({ file: processed, preview: URL.createObjectURL(processed) });
   } catch (error) {
     alert(error?.message || 'Foto gagal diproses.');
@@ -463,6 +479,9 @@ function normalizeNumber(value) {
 }
 
 function saveRecord() {
+  if (isSaving.value) return;
+
+  isSaving.value = true;
   const payload = {
     lokasi: form.value.lokasi,
     lbp: normalizeNumber(form.value.lbp),
@@ -489,6 +508,9 @@ function saveRecord() {
       form.value = { lokasi: 'GMI', lbp: '', wbp: '', total: '', kvarh: '', tanggal: '', jam: '' };
       resetPhotos();
     },
+    onFinish: () => {
+      isSaving.value = false;
+    },
   };
   if (editingId.value) {
     router.post(`/gmium/listrik/${editingId.value}`, { ...payload, _method: 'put' }, options);
@@ -498,6 +520,8 @@ function saveRecord() {
 }
 
 async function deleteRecord(id) {
+  if (deletingRecordId.value !== null) return;
+
   const confirmed = await swalConfirm({
     title: 'Hapus Data Listrik',
     text: 'Data listrik ini akan dihapus permanen.',
@@ -505,7 +529,15 @@ async function deleteRecord(id) {
     confirmButtonColor: '#dc2626',
   });
   if (!confirmed) return;
-  router.delete(`/gmium/listrik/${id}`, { preserveScroll: true });
+
+  if (deletingRecordId.value !== null) return;
+  deletingRecordId.value = id;
+  router.delete(`/gmium/listrik/${id}`, {
+    preserveScroll: true,
+    onFinish: () => {
+      deletingRecordId.value = null;
+    },
+  });
 }
 
 function search() {

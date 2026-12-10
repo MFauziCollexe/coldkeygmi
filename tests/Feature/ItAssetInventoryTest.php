@@ -12,6 +12,7 @@ use App\Models\ItAssetVlan;
 use App\Models\ItIpamRecord;
 use App\Services\ItAssetReachabilityChecker;
 use Illuminate\Auth\Middleware\Authenticate;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -79,6 +80,49 @@ class ItAssetInventoryTest extends TestCase
                 ->where('assets.0.reachabilityStatus', 'online')
                 ->has('categories', 1)
                 ->has('locations', 1));
+    }
+
+    public function test_ipam_loads_records_in_one_query_for_multiple_vlans(): void
+    {
+        [, , $firstVlan] = $this->createMasters();
+        $secondVlan = ItAssetVlan::query()->create([
+            'vlan_id' => 11,
+            'segment_name' => 'Guest',
+            'subnet_cidr' => '10.10.11.0/24',
+            'gateway_ip' => '10.10.11.1',
+            'dhcp_start_ip' => '10.10.11.50',
+            'dhcp_end_ip' => '10.10.11.200',
+            'is_active' => true,
+        ]);
+        ItIpamRecord::query()->create([
+            'vlan_id' => $firstVlan->id,
+            'ip_address' => '10.10.10.25',
+            'status' => 'reserved',
+            'hostname' => 'Printer',
+        ]);
+        ItIpamRecord::query()->create([
+            'vlan_id' => $secondVlan->id,
+            'ip_address' => '10.10.11.25',
+            'status' => 'reserved',
+            'hostname' => 'Camera',
+        ]);
+
+        $recordQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$recordQueries): void {
+            if (str_contains(strtolower($query->sql), 'from "it_ipam_records"')) {
+                $recordQueries++;
+            }
+        });
+
+        $this->get('/gmiit/ip-management')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('GMIIT/IPManagement/Index')
+                ->has('subnets', 2)
+                ->where('subnets.0.records.24.hostname', 'Printer')
+                ->where('subnets.1.records.24.hostname', 'Camera'));
+
+        $this->assertSame(1, $recordQueries);
     }
 
     public function test_manual_reachability_check_updates_status_and_preserves_last_seen_when_offline(): void
@@ -523,7 +567,7 @@ class ItAssetInventoryTest extends TestCase
 
         return Employee::query()->create([
             'department_id' => $departmentId,
-            'nik' => 'NIK-' . $departmentId,
+            'nik' => 'NIK-'.$departmentId,
             'name' => $name,
             'alias_name' => $name,
             'employment_status' => 'active',

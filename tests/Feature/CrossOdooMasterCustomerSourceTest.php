@@ -110,16 +110,28 @@ class CrossOdooMasterCustomerSourceTest extends TestCase
             ['customer_id' => 501, 'customer_name' => 'Master Billing Customer'],
         ];
         $odoo = Mockery::mock(OdooXmlRpcService::class);
-        $odoo->shouldReceive('searchRead')->once()->andReturn([
-            ['id' => 11, 'name' => 'Product A', 'default_code' => 'A', 'x_studio_customer' => [501, 'Odoo Name'], 'cdp_pallet_mezzanine_qty' => 1],
-            ['id' => 12, 'name' => 'Unmapped Product', 'default_code' => 'B', 'x_studio_customer' => [502, 'Not in Master'], 'cdp_pallet_mezzanine_qty' => 2],
-        ]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'product.template',
+                ['id', 'name', 'default_code', 'x_studio_customer', 'cdp_pallet_mezzanine_qty'],
+                null,
+                [['x_studio_customer', 'in', [501]]],
+                ['lang' => 'en_US'],
+            )
+            ->andReturn([
+                ['id' => 11, 'name' => 'Product A', 'default_code' => 'A', 'x_studio_customer' => [501, 'Odoo Name'], 'cdp_pallet_mezzanine_qty' => 1],
+                ['id' => 12, 'name' => 'Unmapped Product', 'default_code' => 'B', 'x_studio_customer' => [502, 'Not in Master'], 'cdp_pallet_mezzanine_qty' => 2],
+            ]);
 
-        $catalog = (new BillingLedgerService)->catalog($odoo, $customers);
+        $service = new BillingLedgerService;
+        $catalog = $service->catalog($odoo, $customers);
+        $cachedCatalog = $service->catalog($odoo, $customers);
 
         $this->assertSame($customers, $catalog['customers']);
         $this->assertSame([11], array_column($catalog['products'], 'product_id'));
         $this->assertSame('Master Billing Customer', $catalog['products'][0]['customer_name']);
+        $this->assertSame($catalog, $cachedCatalog);
     }
 
     public function test_cold_storage_customer_occupancy_uses_master_name_for_matching_odoo_owner_id(): void

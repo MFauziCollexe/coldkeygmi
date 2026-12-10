@@ -1,5 +1,6 @@
 <template>
   <AppLayout>
+    <GmiitLoadingOverlay v-if="isLoading" />
     <div class="inventory-page min-h-full bg-slate-50 text-slate-800">
       <header class="border-b border-slate-200 bg-slate-50 text-slate-800">
         <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
@@ -127,13 +128,13 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  <tr v-for="usage in filteredUsages" :key="usage.id" class="transition hover:bg-orange-50/30">
+                  <tr v-for="usage in visibleUsages" :key="usage.id" class="transition hover:bg-orange-50/30">
                     <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-700">{{ formatDate(usage.date) }}</td>
                     <td class="px-5 py-4"><span class="rounded-full border px-3 py-1 text-xs font-bold" :class="usage.type === 'label' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-blue-200 bg-blue-50 text-blue-700'"><CircleDot class="mr-1.5 inline h-3 w-3 align-middle" aria-hidden="true" />{{ usage.itemName }}</span></td>
                     <td class="whitespace-nowrap px-5 py-4 text-right font-bold tabular-nums text-slate-800">{{ usage.quantity }} <span class="font-normal text-slate-500">roll</span></td>
                     <td class="px-5 py-4 text-sm text-slate-600">{{ usage.note || '—' }}</td>
                     <td class="px-5 py-4 text-right">
-                      <button type="button" class="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600" :aria-label="`Hapus catatan pemakaian ${usage.itemName}`" title="Hapus catatan dan kembalikan stok" @click="deleteUsage(usage)">
+                      <button type="button" class="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:cursor-wait disabled:opacity-40" :disabled="deletingUsageId === usage.id" :aria-label="`Hapus catatan pemakaian ${usage.itemName}`" title="Hapus catatan dan kembalikan stok" @click="deleteUsage(usage)">
                         <Trash2 class="h-4 w-4" aria-hidden="true" />
                       </button>
                     </td>
@@ -142,7 +143,14 @@
                 </tbody>
               </table>
             </div>
-            <div class="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Menampilkan {{ filteredUsages.length }} dari {{ usages.length }} catatan.</div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+              <span>Menampilkan {{ visibleUsages.length }} dari {{ filteredUsages.length }} hasil · {{ usages.length }} catatan tersimpan.</span>
+              <div v-if="usagePageCount > 1" class="flex items-center gap-2">
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="usagePage === 1" @click="usagePage--">Sebelumnya</button>
+                <span>Halaman {{ usagePage }} / {{ usagePageCount }}</span>
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="usagePage === usagePageCount" @click="usagePage++">Berikutnya</button>
+              </div>
+            </div>
           </article>
 
           <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -154,7 +162,7 @@
               <button type="button" class="rounded-lg p-2 text-orange-500 transition hover:bg-orange-50" aria-label="Tambah order" @click="openOrderModal"><Plus class="h-5 w-5" /></button>
             </div>
             <div class="max-h-[440px] space-y-3 overflow-y-auto p-4">
-              <article v-for="order in orders" :key="order.id" class="rounded-xl border p-4" :class="order.type === 'opening' ? 'border-slate-200 bg-white' : 'border-orange-100 bg-orange-50/30'">
+              <article v-for="order in visibleOrders" :key="order.id" class="rounded-xl border p-4" :class="order.type === 'opening' ? 'border-slate-200 bg-white' : 'border-orange-100 bg-orange-50/30'">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <div class="flex flex-wrap items-center gap-2">
                     <h3 class="font-bold text-slate-900">{{ order.name }}</h3>
@@ -172,7 +180,14 @@
                 Belum ada order. Catat saldo awal atau order baru untuk memulai.
               </div>
             </div>
-            <div class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-500">Saldo stok dihitung otomatis dari semua order dan pemakaian.</div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-500">
+              <span>Saldo stok dihitung otomatis dari semua order dan pemakaian.</span>
+              <div v-if="orderPageCount > 1" class="flex items-center gap-2">
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="orderPage === 1" @click="orderPage--">Sebelumnya</button>
+                <span>Halaman {{ orderPage }} / {{ orderPageCount }}</span>
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="orderPage === orderPageCount" @click="orderPage++">Berikutnya</button>
+              </div>
+            </div>
           </article>
         </section>
       </main>
@@ -270,9 +285,11 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import GmiitLoadingOverlay from '@/Components/GmiitLoadingOverlay.vue';
+import { useGmiitLoading } from '@/Composables/useGmiitLoading.js';
 import { Circle, CircleDot, Info, MinusCircle, Package, PackagePlus, Plus, Tag, Trash2, TrendingDown, X } from 'lucide-vue-next';
 import { swalConfirm } from '@/Utils/swalConfirm';
 
@@ -282,6 +299,7 @@ const props = defineProps({
   usages: { type: Array, default: () => [] },
 });
 
+const isLoading = useGmiitLoading();
 const stock = computed(() => props.stock);
 const orders = computed(() => props.orders);
 const usages = computed(() => props.usages);
@@ -291,6 +309,11 @@ const flashSuccess = computed(() => page.props.flash?.success || '');
 const orderModalOpen = ref(false);
 const usageModalOpen = ref(false);
 const usageFilter = ref('all');
+const usagePage = ref(1);
+const orderPage = ref(1);
+const deletingUsageId = ref(null);
+const USAGE_PAGE_SIZE = 50;
+const ORDER_PAGE_SIZE = 20;
 const today = todayInputValue();
 const orderForm = useForm({
   name: '',
@@ -316,6 +339,26 @@ const usageFilters = [
 const filteredUsages = computed(() => usageFilter.value === 'all'
   ? usages.value
   : usages.value.filter((usage) => usage.type === usageFilter.value));
+const usagePageCount = computed(() => Math.max(1, Math.ceil(filteredUsages.value.length / USAGE_PAGE_SIZE)));
+const visibleUsages = computed(() => filteredUsages.value.slice(
+  (usagePage.value - 1) * USAGE_PAGE_SIZE,
+  usagePage.value * USAGE_PAGE_SIZE,
+));
+const orderPageCount = computed(() => Math.max(1, Math.ceil(orders.value.length / ORDER_PAGE_SIZE)));
+const visibleOrders = computed(() => orders.value.slice(
+  (orderPage.value - 1) * ORDER_PAGE_SIZE,
+  orderPage.value * ORDER_PAGE_SIZE,
+));
+
+watch(usageFilter, () => {
+  usagePage.value = 1;
+});
+watch(usagePageCount, (pageCount) => {
+  if (usagePage.value > pageCount) usagePage.value = pageCount;
+});
+watch(orderPageCount, (pageCount) => {
+  if (orderPage.value > pageCount) orderPage.value = pageCount;
+});
 
 const selectedStock = computed(() => stock.value.find((item) => item.id === Number(usageForm.item_id)) || null);
 const totalUsage = computed(() => stock.value.reduce((sum, item) => sum + item.used, 0));
@@ -405,6 +448,7 @@ function submitUsage() {
 }
 
 async function deleteUsage(usage) {
+  if (deletingUsageId.value !== null) return;
   const confirmed = await swalConfirm({
     title: 'Hapus catatan pemakaian?',
     text: `${usage.quantity} roll ${usage.itemName} akan dikembalikan ke stok.`,
@@ -413,6 +457,10 @@ async function deleteUsage(usage) {
   });
   if (!confirmed) return;
 
-  router.delete(`/gmiit/stok-consumable-it/usages/${usage.id}`, { preserveScroll: true });
+  deletingUsageId.value = usage.id;
+  router.delete(`/gmiit/stok-consumable-it/usages/${usage.id}`, {
+    preserveScroll: true,
+    onFinish: () => { deletingUsageId.value = null; },
+  });
 }
 </script>

@@ -1,5 +1,6 @@
 <template>
   <AppLayout>
+    <GmiitLoadingOverlay v-if="isLoading" />
     <div class="inventory-page min-h-full bg-slate-50 text-slate-800">
       <header class="border-b border-slate-200 bg-slate-50 text-slate-800">
         <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
@@ -115,8 +116,8 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  <tr v-for="(asset, index) in filteredAssets" :key="asset.id" class="align-top transition hover:bg-orange-50/30">
-                    <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-500">{{ index + 1 }}</td>
+                  <tr v-for="(asset, index) in visibleAssets" :key="asset.id" class="align-top transition hover:bg-orange-50/30">
+                    <td class="whitespace-nowrap px-5 py-4 text-sm text-slate-500">{{ (assetPage - 1) * PAGE_SIZE + index + 1 }}</td>
                     <td class="whitespace-nowrap px-5 py-4">
                       <p class="font-mono text-sm font-bold text-orange-600">{{ asset.code }}</p>
                       <p class="mt-1 whitespace-normal break-all text-xs text-slate-400">SN: {{ asset.serial }}</p>
@@ -181,7 +182,14 @@
                 </tbody>
               </table>
             </div>
-            <div class="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Menampilkan {{ filteredAssets.length }} dari {{ assets.length }} aset tersimpan.</div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+              <span>Menampilkan {{ visibleAssets.length }} dari {{ filteredAssets.length }} hasil · {{ assets.length }} aset tersimpan.</span>
+              <div v-if="assetPageCount > 1" class="flex items-center gap-2">
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="assetPage === 1" @click="assetPage--">Sebelumnya</button>
+                <span>Halaman {{ assetPage }} / {{ assetPageCount }}</span>
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="assetPage === assetPageCount" @click="assetPage++">Berikutnya</button>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -213,7 +221,7 @@
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  <tr v-for="mutation in filteredMutations" :key="mutation.document" class="align-top hover:bg-orange-50/30">
+                  <tr v-for="mutation in visibleMutations" :key="mutation.document" class="align-top hover:bg-orange-50/30">
                     <td class="whitespace-nowrap px-5 py-4">
                       <p class="font-mono text-sm font-bold text-slate-700">{{ mutation.document }}</p>
                       <p class="mt-1 text-xs text-slate-400">{{ formatDate(mutation.date) }}</p>
@@ -251,7 +259,14 @@
                 </tbody>
               </table>
             </div>
-            <div class="border-t border-slate-100 px-5 py-3 text-xs text-slate-400">Menampilkan {{ filteredMutations.length }} dari {{ mutations.length }} riwayat mutasi tersimpan.</div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+              <span>Menampilkan {{ visibleMutations.length }} dari {{ filteredMutations.length }} hasil · {{ mutations.length }} riwayat mutasi tersimpan.</span>
+              <div v-if="mutationPageCount > 1" class="flex items-center gap-2">
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="mutationPage === 1" @click="mutationPage--">Sebelumnya</button>
+                <span>Halaman {{ mutationPage }} / {{ mutationPageCount }}</span>
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="mutationPage === mutationPageCount" @click="mutationPage++">Berikutnya</button>
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -545,11 +560,14 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import InventoryDatePicker from '@/Components/InventoryDatePicker.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { useGmiitLoading } from '@/Composables/useGmiitLoading.js';
+import GmiitLoadingOverlay from '@/Components/GmiitLoadingOverlay.vue';
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -581,7 +599,35 @@ const props = defineProps({
   vlans: { type: Array, default: () => [] },
   employees: { type: Array, default: () => [] },
 });
+const mutationPageCount = computed(() => Math.max(1, Math.ceil(filteredMutations.value.length / PAGE_SIZE)));
+const visibleMutations = computed(() => filteredMutations.value.slice(
+  (mutationPage.value - 1) * PAGE_SIZE,
+  mutationPage.value * PAGE_SIZE,
+));
+const mutationsByAssetCode = computed(() => {
+  const grouped = new Map();
+  for (const mutation of mutations.value) {
+    const history = grouped.get(mutation.assetCode) || [];
+    history.push(mutation);
+    grouped.set(mutation.assetCode, history);
+  }
+  return grouped;
+});
 
+watch([debouncedAssetSearch, categoryFilter, locationFilter, statusFilter], () => {
+  assetPage.value = 1;
+});
+watch([debouncedMutationSearch, mutationTypeFilter], () => {
+  mutationPage.value = 1;
+});
+watch(assetPageCount, (pageCount) => {
+  if (assetPage.value > pageCount) assetPage.value = pageCount;
+});
+watch(mutationPageCount, (pageCount) => {
+  if (mutationPage.value > pageCount) mutationPage.value = pageCount;
+});
+
+const isLoading = useGmiitLoading();
 const assets = computed(() => props.assets);
 const mutations = computed(() => props.mutations);
 const categories = computed(() => props.categories);
@@ -613,6 +659,11 @@ const locationFilter = ref('');
 const statusFilter = ref('');
 const mutationSearch = ref('');
 const mutationTypeFilter = ref('');
+const debouncedAssetSearch = useDebouncedValue(assetSearch);
+const debouncedMutationSearch = useDebouncedValue(mutationSearch);
+const PAGE_SIZE = 50;
+const assetPage = ref(1);
+const mutationPage = ref(1);
 const assetModalOpen = ref(false);
 const editingAsset = ref(null);
 const mutationModalOpen = ref(false);
@@ -650,7 +701,7 @@ const mutationForm = useForm({
 });
 
 const filteredAssets = computed(() => {
-  const search = assetSearch.value.trim().toLowerCase();
+  const search = debouncedAssetSearch.value.trim().toLowerCase();
   return assets.value.filter((asset) => {
     const matchesSearch = !search || [
       asset.code,
@@ -668,9 +719,14 @@ const filteredAssets = computed(() => {
       && (!statusFilter.value || asset.status === statusFilter.value);
   });
 });
+const assetPageCount = computed(() => Math.max(1, Math.ceil(filteredAssets.value.length / PAGE_SIZE)));
+const visibleAssets = computed(() => filteredAssets.value.slice(
+  (assetPage.value - 1) * PAGE_SIZE,
+  assetPage.value * PAGE_SIZE,
+));
 
 const filteredMutations = computed(() => {
-  const search = mutationSearch.value.trim().toLowerCase();
+  const search = debouncedMutationSearch.value.trim().toLowerCase();
   return mutations.value.filter((mutation) => {
     const matchesSearch = !search || [
       mutation.document,
@@ -717,7 +773,7 @@ function findAsset(code) {
 }
 
 function historyFor(asset) {
-  return mutations.value.filter((mutation) => mutation.assetCode === asset.code);
+  return mutationsByAssetCode.value.get(asset.code) || [];
 }
 
 function formatDate(value) {

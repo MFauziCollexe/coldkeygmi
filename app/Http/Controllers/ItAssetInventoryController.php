@@ -29,7 +29,19 @@ class ItAssetInventoryController extends Controller
     public function index()
     {
         $assets = ItAsset::query()
-            ->with(['category:id,name', 'location:id,name', 'employee.department:id,name', 'vlan:id,vlan_id,segment_name'])
+            ->select([
+                'id', 'asset_code', 'category_id', 'name', 'specification', 'serial_number',
+                'acquired_at', 'warranty_until', 'location_id', 'employee_id', 'ip_address',
+                'vlan_id', 'condition', 'status', 'reachability_status', 'ping_latency_ms',
+                'last_checked_at',
+            ])
+            ->with([
+                'category:id,name',
+                'location:id,name',
+                'employee:id,name,alias_name,department_id',
+                'employee.department:id,name',
+                'vlan:id,vlan_id,segment_name',
+            ])
             ->withCount('mutations')
             ->orderBy('asset_code')
             ->get()
@@ -40,7 +52,11 @@ class ItAssetInventoryController extends Controller
             ->with('asset:id,asset_code,name')
             ->orderByDesc('mutation_date')
             ->orderByDesc('id')
-            ->get()
+            ->get([
+                'id', 'document_number', 'asset_id', 'mutation_type', 'mutation_date',
+                'source_location_name', 'source_pic_name', 'target_location_name',
+                'target_pic_name', 'condition', 'reason',
+            ])
             ->map(fn (ItAssetMutation $mutation) => $this->mutationRow($mutation))
             ->values();
 
@@ -189,7 +205,7 @@ class ItAssetInventoryController extends Controller
                 ->where('asset_id', $asset->id)
                 ->first();
 
-            if (!$linkedRecord) {
+            if (! $linkedRecord) {
                 return;
             }
 
@@ -257,7 +273,7 @@ class ItAssetInventoryController extends Controller
 
         $message = $checked === 0
             ? 'Tidak ada aset aktif dengan alamat IP untuk diperiksa.'
-            : "Pemeriksaan selesai: {$online} online, " . ($checked - $online) . ' tidak merespons ping.';
+            : "Pemeriksaan selesai: {$online} online, ".($checked - $online).' tidak merespons ping.';
 
         return redirect()->route('gmiit.inventaris.index')->with('success', $message);
     }
@@ -298,7 +314,7 @@ class ItAssetInventoryController extends Controller
                 ?? ($data['mutation_type'] === 'return' ? 'Stok Gudang IT' : 'Teknisi IT (Vendor Servis)');
 
             $mutation = ItAssetMutation::query()->create([
-                'document_number' => 'TMP-' . Str::uuid(),
+                'document_number' => 'TMP-'.Str::uuid(),
                 'asset_id' => $asset->id,
                 'mutation_type' => $data['mutation_type'],
                 'mutation_date' => $data['mutation_date'],
@@ -376,7 +392,7 @@ class ItAssetInventoryController extends Controller
         }
 
         $vlan = ItAssetVlan::query()->findOrFail($data['vlan_id']);
-        if (!Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
+        if (! Ipv4Subnet::containsUsableAddress($vlan->subnet_cidr, $data['ip_address'])) {
             throw ValidationException::withMessages([
                 'ip_address' => 'Alamat IP harus berada di dalam subnet VLAN dan bukan alamat network/broadcast.',
             ]);
@@ -413,7 +429,7 @@ class ItAssetInventoryController extends Controller
 
     private function employeeLabel(?Employee $employee): ?string
     {
-        if (!$employee) {
+        if (! $employee) {
             return null;
         }
 

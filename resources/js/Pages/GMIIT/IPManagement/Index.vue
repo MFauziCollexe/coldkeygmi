@@ -1,5 +1,6 @@
 <template>
   <AppLayout>
+    <GmiitLoadingOverlay v-if="isLoading" />
     <div class="ipam-page min-h-full bg-slate-50 text-slate-800">
       <header class="border-b border-slate-200 bg-slate-50">
         <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
@@ -151,15 +152,23 @@
                         <button type="button" class="rounded-lg border border-sky-200 bg-sky-50 p-2 text-sky-700 transition hover:bg-sky-100" :aria-label="`Edit alokasi ${record.ip}`" :title="`Edit ${record.ip}`" @click="openIpModal(record)">
                           <Pencil class="h-4 w-4" />
                         </button>
-                        <button type="button" class="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40" :aria-label="`Hapus alokasi ${record.ip}`" :title="deleteTitle(record)" :disabled="!canDelete(record)" @click="deleteSlot(record)">
+                        <button type="button" class="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40" :aria-label="`Hapus alokasi ${record.ip}`" :title="deleteTitle(record)" :disabled="!canDelete(record) || deletingIp" @click="deleteSlot(record)">
                           <Trash2 class="h-4 w-4" />
                         </button>
                       </div>
                     </td>
                   </tr>
-                  <tr v-if="tableRecords.length === 0"><td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">Tidak ada alamat IP yang sesuai.</td></tr>
+                  <tr v-if="filteredRecords.length === 0"><td colspan="7" class="px-5 py-12 text-center text-sm text-slate-500">Tidak ada alamat IP yang sesuai.</td></tr>
                 </tbody>
               </table>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-500">
+              <span>Menampilkan {{ tableRecords.length }} dari {{ filteredRecords.length }} alamat IP.</span>
+              <div v-if="tablePageCount > 1" class="flex items-center gap-2">
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="tablePage === 1" @click="tablePage--">Sebelumnya</button>
+                <span>Halaman {{ tablePage }} / {{ tablePageCount }}</span>
+                <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="tablePage === tablePageCount" @click="tablePage++">Berikutnya</button>
+              </div>
             </div>
           </section>
         </section>
@@ -262,11 +271,14 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { Check, CheckCircle2, ChevronDown, ChevronUp, Download, Grid, Lock, Monitor, MonitorCheck, Network, Pencil, Search, Server, ShieldAlert, Trash2, X } from 'lucide-vue-next';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { useGmiitLoading } from '@/Composables/useGmiitLoading.js';
+import GmiitLoadingOverlay from '@/Components/GmiitLoadingOverlay.vue';
 
 const props = defineProps({
   subnets: { type: Array, default: () => [] },
@@ -274,15 +286,20 @@ const props = defineProps({
   assets: { type: Array, default: () => [] },
 });
 
+const isLoading = useGmiitLoading();
 const subnets = computed(() => props.subnets);
 const categories = computed(() => props.categories);
 const assets = computed(() => props.assets);
 const activeSubnetId = ref(subnets.value[0]?.id ?? null);
 const search = ref('');
 const statusFilter = ref('all');
+const debouncedSearch = useDebouncedValue(search);
+const tablePage = ref(1);
+const PAGE_SIZE = 50;
 const modalOpen = ref(false);
 const selectedRecord = ref(null);
 const gridCollapsed = ref(false);
+const deletingIp = ref(false);
 const page = usePage();
 const flashError = computed(() => page.props.flash?.error || '');
 const flashSuccess = computed(() => page.props.flash?.success || '');
@@ -312,9 +329,9 @@ const form = useForm({
   notes: '',
 });
 
-const visibleRecords = computed(() => {
+const filteredRecords = computed(() => {
   if (!activeSubnet.value) return [];
-  const keyword = search.value.trim().toLowerCase();
+  const keyword = debouncedSearch.value.trim().toLowerCase();
   return activeSubnet.value.records.filter((record) => {
     if (statusFilter.value !== 'all' && record.status !== statusFilter.value) return false;
     if (!keyword) return true;
@@ -323,7 +340,12 @@ const visibleRecords = computed(() => {
   });
 });
 
-const tableRecords = computed(() => visibleRecords.value);
+const visibleRecords = computed(() => filteredRecords.value);
+const tablePageCount = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / PAGE_SIZE)));
+const tableRecords = computed(() => filteredRecords.value.slice(
+  (tablePage.value - 1) * PAGE_SIZE,
+  tablePage.value * PAGE_SIZE,
+));
 const matchingAssets = computed(() => {
   return assets.value.filter((asset) => asset.status !== 'retired');
 });
@@ -388,6 +410,13 @@ const metrics = computed(() => {
   ];
 });
 
+watch([activeSubnetId, debouncedSearch, statusFilter], () => {
+  tablePage.value = 1;
+});
+watch(tablePageCount, (pageCount) => {
+  if (tablePage.value > pageCount) tablePage.value = pageCount;
+});
+
 function subnetMetrics(subnet) {
   const records = subnet.records || [];
   return {
@@ -428,7 +457,7 @@ function deleteTitle(record) {
 }
 
 async function deleteSlot(record) {
-  if (!canDelete(record)) return;
+  if (!canDelete(record) || deletingIp.value) return;
   const confirmed = await swalConfirm({
     title: 'Hapus alokasi IP?',
     text: `IP ${record.ip} akan dikosongkan${record.assetId ? ' dari aset Inventaris IT' : ''}.`,
@@ -436,12 +465,14 @@ async function deleteSlot(record) {
     confirmButtonColor: '#dc2626',
   });
   if (!confirmed) return;
+  deletingIp.value = true;
   router.delete('/gmiit/ip-management/slots', {
     data: {
       vlan_id: activeSubnet.value.id,
       ip_address: record.ip,
     },
     preserveScroll: true,
+    onFinish: () => { deletingIp.value = false; },
   });
 }
 

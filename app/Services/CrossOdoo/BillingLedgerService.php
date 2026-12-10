@@ -4,6 +4,7 @@ namespace App\Services\CrossOdoo;
 
 use App\Services\OdooXmlRpcService;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
 class BillingLedgerService
@@ -22,13 +23,21 @@ class BillingLedgerService
             }
         }
 
-        $templates = $odoo->searchRead(
-            'product.template',
-            ['id', 'name', 'default_code', 'x_studio_customer', 'cdp_pallet_mezzanine_qty'],
-            null,
-            [['x_studio_customer', '!=', false]],
-            ['lang' => 'en_US'],
-        );
+        $customerIds = array_keys($customerNamesById);
+        sort($customerIds, SORT_NUMERIC);
+        $templates = $customerIds === []
+            ? []
+            : Cache::remember(
+                'cross-odoo:billing-product-templates:v1:'.hash('sha256', implode(',', $customerIds)),
+                now()->addMinutes(5),
+                fn () => $odoo->searchRead(
+                    'product.template',
+                    ['id', 'name', 'default_code', 'x_studio_customer', 'cdp_pallet_mezzanine_qty'],
+                    null,
+                    [['x_studio_customer', 'in', $customerIds]],
+                    ['lang' => 'en_US'],
+                ),
+            );
 
         $customers = [];
         $products = [];
@@ -444,7 +453,7 @@ class BillingLedgerService
             'stock.location',
             ['id', 'name', 'complete_name', 'location_id', 'usage'],
             null,
-            [],
+            [['id', 'in', array_keys($ids)]],
             ['active_test' => false],
         );
         $map = [];

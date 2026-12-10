@@ -6,6 +6,8 @@ import axios from "axios";
 
 let globalLoadingCount = 0;
 let isHandlingSessionExpiry = false;
+let isGmiitNavigation = false;
+let isGmiumNavigation = false;
 
 function showSessionExpiredNotice() {
     if (isHandlingSessionExpiry) {
@@ -32,7 +34,11 @@ function isGlobalLoadingPopup() {
 }
 
 function openGlobalLoading() {
-    if (document.body?.hasAttribute("data-cross-odoo-report-loading")) {
+    if (
+        isGmiitNavigation ||
+        isGmiumNavigation ||
+        document.body?.hasAttribute("data-cross-odoo-report-loading")
+    ) {
         return;
     }
 
@@ -56,6 +62,33 @@ function openGlobalLoading() {
         },
     });
 }
+
+document.addEventListener(
+    "inertia:start",
+    (event) => {
+        const visitUrl = event?.detail?.visit?.url;
+        isGmiitNavigation = Boolean(
+            visitUrl &&
+                new URL(visitUrl, document.baseURI).pathname.startsWith("/gmiit/"),
+        );
+        const visitPath = visitUrl
+            ? new URL(visitUrl, document.baseURI).pathname
+            : "";
+        isGmiumNavigation =
+            visitPath.startsWith("/gmium/") ||
+            visitPath === "/gmisl/listrik" ||
+            visitPath === "/gmisl/pdam";
+    },
+    true,
+);
+document.addEventListener(
+    "inertia:finish",
+    () => {
+        isGmiitNavigation = false;
+        isGmiumNavigation = false;
+    },
+    true,
+);
 
 function closeGlobalLoading() {
     if (globalLoadingCount > 0) {

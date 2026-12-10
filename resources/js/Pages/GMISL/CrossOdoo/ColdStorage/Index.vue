@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <main class="cold-storage-report min-h-full bg-gradient-to-br from-sky-50 via-slate-50 to-blue-50 p-4 text-slate-900 md:p-6">
+    <main class="cold-storage-report relative min-h-full bg-gradient-to-br from-sky-50 via-slate-50 to-blue-50 p-4 text-slate-900 md:p-6" :aria-busy="refreshing">
       <div class="mx-auto max-w-375 space-y-5">
         <header class="flex flex-col gap-4 pb-1 sm:flex-row sm:items-center sm:justify-between">
           <div class="flex items-start gap-3">
@@ -304,6 +304,8 @@
         </p>
       </div>
 
+      <ColdStorageLoadingSkeleton v-if="refreshing" />
+
       <div v-if="selectedStorage" class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-0 backdrop-blur-sm sm:items-center sm:p-5" @click.self="selectedStorage = null" @keydown.esc="selectedStorage = null">
         <section role="dialog" aria-modal="true" :aria-label="`Rincian ${selectedStorage.name}`" class="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-xl border border-slate-200 bg-white shadow-2xl sm:rounded-xl">
           <header class="flex shrink-0 items-start justify-between border-b border-slate-800 px-5 py-4">
@@ -337,7 +339,7 @@
           <div class="shrink-0 border-b border-slate-800 px-4 py-3 sm:px-5">
             <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status slot">
               <span class="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tampilkan</span>
-              <button v-for="filter in slotFilters" :key="filter.value" type="button" class="rounded-full px-3 py-1.5 text-xs font-semibold transition" :class="slotFilter === filter.value ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'" @click="slotFilter = filter.value">
+              <button v-for="filter in slotFilters" :key="filter.value" type="button" class="rounded-full px-3 py-1.5 text-xs font-semibold transition" :class="slotFilter === filter.value ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'" @click="setSlotFilter(filter.value)">
                 {{ filter.label }} <span class="ml-1 tabular-nums opacity-75">{{ slotFilterCounts[filter.value] }}</span>
               </button>
             </div>
@@ -353,15 +355,17 @@
                 </tr></thead>
               </table>
             </div>
-            <div class="min-h-0 flex-1 overflow-auto px-4 pb-4 sm:px-5 sm:pb-5">
+            <div ref="slotList" class="min-h-0 flex-1 overflow-auto px-4 pb-4 sm:px-5 sm:pb-5" @scroll="onSlotListScroll">
               <table class="w-full table-fixed border-collapse text-left text-sm">
                 <colgroup><col class="w-[55%]"><col class="w-[22.5%]"><col class="w-[22.5%]"></colgroup>
                 <tbody>
-                  <tr v-for="slot in visibleSelectedSlots" :key="slot.id" class="border-t border-slate-800 text-slate-200">
-                    <td class="truncate px-3 py-2"><span class="font-medium text-white">{{ slot.name }}</span><span v-if="slot.completeName !== slot.name" class="ml-2 text-xs text-slate-500">{{ slot.completeName }}</span></td>
-                    <td class="px-3 py-2 text-right tabular-nums">{{ formatNumber(slot.quantity) }}</td>
-                    <td class="px-3 py-2 text-right tabular-nums text-slate-400">{{ formatNumber(slot.reserved) }}</td>
+                  <tr v-if="slotTopPadding" aria-hidden="true"><td colspan="3" :style="{ height: `${slotTopPadding}px` }"></td></tr>
+                  <tr v-for="slot in visibleSelectedSlots" :key="slot.id" class="border-t border-slate-800 text-slate-200" :style="{ height: `${SLOT_ROW_HEIGHT}px` }">
+                    <td class="truncate px-3 py-0"><span class="font-medium text-white">{{ slot.name }}</span><span v-if="slot.completeName !== slot.name" class="ml-2 text-xs text-slate-500">{{ slot.completeName }}</span></td>
+                    <td class="px-3 py-0 text-right tabular-nums">{{ formatNumber(slot.quantity) }}</td>
+                    <td class="px-3 py-0 text-right tabular-nums text-slate-400">{{ formatNumber(slot.reserved) }}</td>
                   </tr>
+                  <tr v-if="slotBottomPadding" aria-hidden="true"><td colspan="3" :style="{ height: `${slotBottomPadding}px` }"></td></tr>
                 </tbody>
               </table>
             </div>
@@ -374,9 +378,14 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { computed, nextTick, ref } from 'vue';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import ColdStorageLoadingSkeleton from '@/Components/ColdStorageLoadingSkeleton.vue';
+import { useCrossOdooReportNavigation } from '@/Composables/useCrossOdooReportNavigation.js';
+
+const SLOT_ROW_HEIGHT = 40;
+const SLOT_OVERSCAN_ROWS = 6;
+const DEFAULT_SLOT_VIEWPORT_HEIGHT = 360;
 
 const props = defineProps({
   storages: { type: Array, default: () => [] },
@@ -391,7 +400,10 @@ const props = defineProps({
 const statusFilter = ref('all');
 const selectedStorage = ref(null);
 const slotFilter = ref('used');
-const refreshing = ref(false);
+const slotList = ref(null);
+const slotListScrollTop = ref(0);
+const slotListViewportHeight = ref(DEFAULT_SLOT_VIEWPORT_HEIGHT);
+const { isLoading: refreshing, reload } = useCrossOdooReportNavigation();
 const historyEndDate = ref(props.history?.endDate || '');
 const historyStartDate = ref(getDefaultHistoryStartDate());
 
@@ -442,12 +454,29 @@ const historyComparison = computed(() => {
 const filteredStorages = computed(() => statusFilter.value === 'all'
   ? storages.value
   : storages.value.filter((storage) => storage.status === statusFilter.value));
-const visibleSelectedSlots = computed(() => {
+const filteredSelectedSlots = computed(() => {
   if (!selectedStorage.value) return [];
   if (slotFilter.value === 'used') return selectedStorage.value.slots.filter((slot) => Number(slot.quantity) > 0);
   if (slotFilter.value === 'unused') return selectedStorage.value.slots.filter((slot) => Number(slot.quantity) <= 0);
   return selectedStorage.value.slots;
 });
+const visibleSlotStartIndex = computed(() => Math.max(
+  0,
+  Math.floor(slotListScrollTop.value / SLOT_ROW_HEIGHT) - SLOT_OVERSCAN_ROWS,
+));
+const visibleSlotEndIndex = computed(() => Math.min(
+  filteredSelectedSlots.value.length,
+  Math.ceil((slotListScrollTop.value + slotListViewportHeight.value) / SLOT_ROW_HEIGHT) + SLOT_OVERSCAN_ROWS,
+));
+const visibleSelectedSlots = computed(() => filteredSelectedSlots.value.slice(
+  visibleSlotStartIndex.value,
+  visibleSlotEndIndex.value,
+));
+const slotTopPadding = computed(() => visibleSlotStartIndex.value * SLOT_ROW_HEIGHT);
+const slotBottomPadding = computed(() => Math.max(
+  0,
+  (filteredSelectedSlots.value.length - visibleSlotEndIndex.value) * SLOT_ROW_HEIGHT,
+));
 const slotFilterCounts = computed(() => {
   const slots = selectedStorage.value?.slots || [];
   const used = slots.filter((slot) => Number(slot.quantity) > 0).length;
@@ -526,14 +555,32 @@ function customerBreakdownTitle(storage) {
 function openStorage(storage) {
   selectedStorage.value = storage;
   slotFilter.value = 'used';
+  slotListScrollTop.value = 0;
+  slotListViewportHeight.value = DEFAULT_SLOT_VIEWPORT_HEIGHT;
+  nextTick(() => {
+    if (slotList.value) {
+      slotListViewportHeight.value = slotList.value.clientHeight || DEFAULT_SLOT_VIEWPORT_HEIGHT;
+    }
+  });
+}
+
+function setSlotFilter(value) {
+  slotFilter.value = value;
+  slotListScrollTop.value = 0;
+  if (slotList.value) slotList.value.scrollTop = 0;
+}
+
+function onSlotListScroll(event) {
+  slotListScrollTop.value = event.currentTarget.scrollTop;
+  slotListViewportHeight.value = event.currentTarget.clientHeight || DEFAULT_SLOT_VIEWPORT_HEIGHT;
 }
 
 function refreshData() {
-  refreshing.value = true;
-  router.reload({
+  if (refreshing.value) return;
+  selectedStorage.value = null;
+  reload({
     only: ['storages', 'customerOccupancy', 'updatedAt'],
     preserveScroll: true,
-    onFinish: () => { refreshing.value = false; },
   });
 }
 </script>

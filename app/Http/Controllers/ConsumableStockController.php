@@ -15,11 +15,18 @@ class ConsumableStockController extends Controller
 {
     public function index()
     {
-        $items = ConsumableStockItem::query()->orderBy('id')->get();
+        $items = ConsumableStockItem::query()
+            ->orderBy('id')
+            ->get(['id', 'item_key', 'name', 'total_in', 'total_out']);
+        $orderTotals = ConsumableStockOrder::query()
+            ->selectRaw('order_type, SUM(label_qty) as label_qty, SUM(ribbon_qty) as ribbon_qty')
+            ->groupBy('order_type')
+            ->get()
+            ->keyBy('order_type');
         $orders = ConsumableStockOrder::query()
             ->orderByDesc('order_date')
             ->orderByDesc('id')
-            ->get()
+            ->get(['id', 'name', 'order_type', 'order_date', 'label_qty', 'ribbon_qty', 'note'])
             ->map(fn (ConsumableStockOrder $order) => [
                 'id' => $order->id,
                 'name' => $order->name,
@@ -34,7 +41,7 @@ class ConsumableStockController extends Controller
             ->with('item:id,name,item_key')
             ->orderByDesc('used_at')
             ->orderByDesc('id')
-            ->get()
+            ->get(['id', 'item_id', 'used_at', 'quantity', 'note'])
             ->map(fn (ConsumableStockUsage $usage) => [
                 'id' => $usage->id,
                 'itemId' => $usage->item_id,
@@ -45,13 +52,10 @@ class ConsumableStockController extends Controller
                 'note' => $usage->note,
             ]);
 
-        $stock = $items->map(function (ConsumableStockItem $item) {
-            $oldStock = (int) ConsumableStockOrder::query()
-                ->where('order_type', 'opening')
-                ->sum($item->item_key === 'label' ? 'label_qty' : 'ribbon_qty');
-            $newStock = (int) ConsumableStockOrder::query()
-                ->where('order_type', 'purchase')
-                ->sum($item->item_key === 'label' ? 'label_qty' : 'ribbon_qty');
+        $stock = $items->map(function (ConsumableStockItem $item) use ($orderTotals) {
+            $quantityColumn = $item->item_key === 'label' ? 'label_qty' : 'ribbon_qty';
+            $oldStock = (int) ($orderTotals->get('opening')?->{$quantityColumn} ?? 0);
+            $newStock = (int) ($orderTotals->get('purchase')?->{$quantityColumn} ?? 0);
             $total = $oldStock + $newStock;
             $remaining = $item->total_in - $item->total_out;
 

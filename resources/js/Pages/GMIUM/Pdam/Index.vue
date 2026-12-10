@@ -1,5 +1,6 @@
 <template>
   <AppLayout>
+    <GmiumLoadingSkeleton v-if="isLoading" />
     <div class="p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-2xl font-bold">PDAM - Pencatatan</h2>
@@ -49,13 +50,13 @@
                     <td class="border border-black px-2 py-1 text-right">{{ formatNumber(r.meter_2) }}</td>
                     <td class="border border-black px-2 py-1 text-center">
                       <a v-if="r.foto_url_1" :href="r.foto_url_1" target="_blank" rel="noopener">
-                        <img :src="r.foto_url_1" alt="Foto meter PDAM 1" class="inline-block h-10 w-10 rounded object-cover" />
+                        <img :src="r.foto_url_1" alt="Foto meter PDAM 1" :loading="idx < 2 ? 'eager' : 'lazy'" decoding="async" width="40" height="40" class="inline-block h-10 w-10 rounded object-cover" />
                       </a>
                       <span v-else class="text-slate-400">-</span>
                     </td>
                     <td class="border border-black px-2 py-1 text-center">
                       <a v-if="r.foto_url_2" :href="r.foto_url_2" target="_blank" rel="noopener">
-                        <img :src="r.foto_url_2" alt="Foto meter PDAM 2" class="inline-block h-10 w-10 rounded object-cover" />
+                        <img :src="r.foto_url_2" alt="Foto meter PDAM 2" :loading="idx < 2 ? 'eager' : 'lazy'" decoding="async" width="40" height="40" class="inline-block h-10 w-10 rounded object-cover" />
                       </a>
                       <span v-else class="text-slate-400">-</span>
                     </td>
@@ -168,9 +169,10 @@
             </button>
             <button
               type="submit"
-              class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              :disabled="isSaving"
+              class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Simpan
+              {{ isSaving ? 'Menyimpan...' : 'Simpan' }}
             </button>
           </div>
         </form>
@@ -185,11 +187,14 @@ import { ref, computed } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import GmiumLoadingSkeleton from '@/Components/GmiumLoadingSkeleton.vue';
 import { compressImageToMax } from '@/Utils/imageCompression';
+import { useGmiumLoading } from '@/Composables/useGmiumLoading.js';
 
 const props = defineProps({ records: Object, filters: Object });
 const records = computed(() => props.records || { data: [] });
 const errors = computed(() => usePage().props.errors || {});
+const isLoading = useGmiumLoading();
 
 function currentMonth() {
   const now = new Date();
@@ -205,6 +210,7 @@ const fotoCameraInput = ref(null);
 const fotoGalleryInput = ref(null);
 const fotoFile = ref(null);
 const fotoPreview = ref('');
+const isSaving = ref(false);
 
 function openModal() {
   form.value = {
@@ -216,6 +222,7 @@ function openModal() {
 
 function closeModal() {
   showModal.value = false;
+  clearFoto();
 }
 
 function triggerFotoCamera() {
@@ -228,15 +235,21 @@ function triggerFotoGallery() {
 
 async function handleFotoChange(event) {
   const file = event.target.files?.[0];
+  event.target.value = '';
   if (!file) return;
   if (!String(file.type || '').startsWith('image/')) {
     alert('File yang dipilih bukan gambar.');
-    event.target.value = '';
     return;
   }
   try {
-    const processed = await compressImageToMax(file);
+    const processed = await compressImageToMax(file, {
+      maxBytes: 1.5 * 1024 * 1024,
+      maxDimension: 1600,
+      outputType: 'image/webp',
+      convertBelowLimit: true,
+    });
     fotoFile.value = processed;
+    if (fotoPreview.value) URL.revokeObjectURL(fotoPreview.value);
     fotoPreview.value = URL.createObjectURL(processed);
   } catch (error) {
     alert(error?.message || 'Foto gagal diproses.');
@@ -246,6 +259,7 @@ async function handleFotoChange(event) {
 
 function clearFoto() {
   fotoFile.value = null;
+  if (fotoPreview.value) URL.revokeObjectURL(fotoPreview.value);
   fotoPreview.value = '';
   if (fotoCameraInput.value) fotoCameraInput.value.value = '';
   if (fotoGalleryInput.value) fotoGalleryInput.value.value = '';
@@ -257,6 +271,9 @@ function normalizeNumber(value) {
 }
 
 function saveRecord() {
+  if (isSaving.value) return;
+
+  isSaving.value = true;
   router.post(
     '/gmisl/pdam',
     {
@@ -268,6 +285,9 @@ function saveRecord() {
       onSuccess: () => {
         showModal.value = false;
         clearFoto();
+      },
+      onFinish: () => {
+        isSaving.value = false;
       },
     },
   );

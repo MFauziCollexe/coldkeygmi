@@ -16,7 +16,7 @@ function dataUrlToImage(dataUrl) {
   });
 }
 
-function canvasToBlob(canvas, quality) {
+function canvasToBlob(canvas, quality, outputType) {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) {
@@ -24,14 +24,21 @@ function canvasToBlob(canvas, quality) {
         return;
       }
       resolve(blob);
-    }, 'image/jpeg', quality);
+    }, outputType, quality);
   });
 }
 
-function toJpegFile(blob, originalName) {
+function toImageFile(blob, originalName) {
   const baseName = String(originalName || 'foto').replace(/\.[^.]+$/, '');
-  return new File([blob], `${baseName}.jpg`, {
-    type: 'image/jpeg',
+  const extension = {
+    'image/avif': 'avif',
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  }[blob.type] || 'jpg';
+
+  return new File([blob], `${baseName}.${extension}`, {
+    type: blob.type || 'image/jpeg',
     lastModified: Date.now(),
   });
 }
@@ -42,9 +49,11 @@ export async function compressImageToMax(file, options = {}) {
     maxDimension = 1920,
     initialQuality = 0.85,
     minimumQuality = 0.5,
+    outputType = 'image/jpeg',
+    convertBelowLimit = false,
   } = options;
 
-  if (!file || file.size <= maxBytes) {
+  if (!file || (!convertBelowLimit && file.size <= maxBytes)) {
     return file;
   }
 
@@ -76,11 +85,11 @@ export async function compressImageToMax(file, options = {}) {
   context.drawImage(image, 0, 0, targetWidth, targetHeight);
 
   let quality = initialQuality;
-  let blob = await canvasToBlob(canvas, quality);
+  let blob = await canvasToBlob(canvas, quality, outputType);
 
   while (blob.size > maxBytes && quality > minimumQuality) {
     quality = Math.max(minimumQuality, quality - 0.1);
-    blob = await canvasToBlob(canvas, quality);
+    blob = await canvasToBlob(canvas, quality, outputType);
   }
 
   let factor = 0.9;
@@ -90,13 +99,13 @@ export async function compressImageToMax(file, options = {}) {
     canvas.width = resizedWidth;
     canvas.height = resizedHeight;
     context.drawImage(image, 0, 0, resizedWidth, resizedHeight);
-    blob = await canvasToBlob(canvas, quality);
+    blob = await canvasToBlob(canvas, quality, outputType);
     factor -= 0.1;
   }
 
   if (blob.size > maxBytes) {
-    throw new Error('Foto terlalu besar untuk dikompres ke maksimal 5MB.');
+    throw new Error('Foto terlalu besar untuk dikompres ke ukuran yang diizinkan.');
   }
 
-  return toJpegFile(blob, file.name);
+  return toImageFile(blob, file.name);
 }

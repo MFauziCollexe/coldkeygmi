@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Listrik;
 use App\Support\AccessRuleService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 
@@ -16,20 +17,39 @@ class ListrikController extends Controller
     {
         $query = Listrik::query();
         $lokasi = $request->get('lokasi');
-        if (!in_array($lokasi, ['GMI', 'CRMI', 'Office'], true)) {
+        if (! in_array($lokasi, ['GMI', 'CRMI', 'Office'], true)) {
             $lokasi = 'GMI';
         }
 
         $bulan = $request->get('bulan', now()->format('Y-m'));
-        if (!preg_match('/^\d{4}-\d{2}$/', (string) $bulan)) {
+        if (
+            ! preg_match('/^\d{4}-\d{2}$/', (string) $bulan)
+            || ! checkdate((int) substr($bulan, 5, 2), 1, (int) substr($bulan, 0, 4))
+        ) {
             $bulan = now()->format('Y-m');
         }
-        [$year, $month] = array_map('intval', explode('-', $bulan));
-        $query->whereYear('tanggal', $year)->whereMonth('tanggal', $month);
+        $monthStart = Carbon::createFromFormat('Y-m-d', $bulan.'-01');
+        $query
+            ->where('tanggal', '>=', $monthStart->toDateString())
+            ->where('tanggal', '<', $monthStart->copy()->addMonth()->toDateString());
 
         $query->where('lokasi', $lokasi);
 
         $records = $query
+            ->select([
+                'id',
+                'lokasi',
+                'tanggal',
+                'jam',
+                'lbp',
+                'wbp',
+                'total',
+                'kvarh',
+                'foto_path',
+                'foto_path_2',
+                'foto_path_3',
+                'foto_path_4',
+            ])
             ->orderByDesc('tanggal')
             ->orderByDesc('jam')
             ->orderByDesc('id')
@@ -82,8 +102,8 @@ class ListrikController extends Controller
 
         $now = now();
         $data = [
-            'tanggal' => $isIT && !empty($validated['tanggal']) ? $validated['tanggal'] : $now->toDateString(),
-            'jam' => $isIT && !empty($validated['jam']) ? $validated['jam'] : $now->format('H:i'),
+            'tanggal' => $isIT && ! empty($validated['tanggal']) ? $validated['tanggal'] : $now->toDateString(),
+            'jam' => $isIT && ! empty($validated['jam']) ? $validated['jam'] : $now->format('H:i'),
             'lbp' => $validated['lbp'],
             'wbp' => $validated['wbp'] ?? null,
             'total' => $validated['total'] ?? null,
@@ -133,7 +153,7 @@ class ListrikController extends Controller
         $user = $request->user();
         $isIT = $this->isIT($user);
 
-        if (!$isIT) {
+        if (! $isIT) {
             return back()->with('error', 'Hanya role IT yang dapat mengubah data listrik.');
         }
 
@@ -156,8 +176,8 @@ class ListrikController extends Controller
 
         $data = [
             'lokasi' => $validated['lokasi'],
-            'tanggal' => !empty($validated['tanggal']) ? $validated['tanggal'] : $record->tanggal,
-            'jam' => !empty($validated['jam']) ? $validated['jam'] : $record->jam,
+            'tanggal' => ! empty($validated['tanggal']) ? $validated['tanggal'] : $record->tanggal,
+            'jam' => ! empty($validated['jam']) ? $validated['jam'] : $record->jam,
             'lbp' => $validated['lbp'],
             'wbp' => $validated['wbp'] ?? null,
             'total' => $validated['total'] ?? null,
@@ -211,7 +231,7 @@ class ListrikController extends Controller
 
     protected function isIT($user): bool
     {
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 

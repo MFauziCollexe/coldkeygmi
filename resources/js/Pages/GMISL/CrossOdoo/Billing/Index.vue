@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { router } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import CrossOdooReportSkeleton from '@/Components/CrossOdooReportSkeleton.vue';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import SearchableMultiSelect from '@/Components/SearchableMultiSelect.vue';
+import { useCrossOdooReportNavigation } from '@/Composables/useCrossOdooReportNavigation.js';
 
 const props = defineProps({
   rows: { type: Array, default: () => [] },
@@ -14,12 +15,15 @@ const props = defineProps({
   selectedProductId: { type: [String, Number], default: null },
   selectedProductIds: { type: Array, default: () => [] },
   allProducts: { type: Boolean, default: true },
+  filtersApplied: { type: Boolean, default: false },
   startDate: { type: String, default: '' },
   endDate: { type: String, default: '' },
   totalRows: { type: Number, default: 0 },
   dailySummaries: { type: Object, default: () => ({}) },
   dailyTransactionPallets: { type: Object, default: () => ({}) },
 });
+
+const { isLoading, visit } = useCrossOdooReportNavigation();
 
 const localCustomerId = ref(props.selectedCustomerId);
 const localProductIds = ref(props.allProducts
@@ -61,6 +65,7 @@ const productOptions = computed(() => {
 });
 
 const exportUrl = computed(() => {
+  if (!props.filtersApplied) return '#';
   const params = new URLSearchParams();
   if (localCustomerId.value) params.set('customer_id', localCustomerId.value);
   localProductIds.value
@@ -68,6 +73,7 @@ const exportUrl = computed(() => {
     .forEach((id) => params.append('product_id[]', id));
   if (startDateInput.value) params.set('start_date', startDateInput.value);
   if (endDateInput.value) params.set('end_date', endDateInput.value);
+  params.set('filters_applied', '1');
   return `/gmisl/cross-odoo/billing/export?${params.toString()}`;
 });
 
@@ -197,11 +203,12 @@ function applyFilters() {
     return;
   }
 
-  router.get('/gmisl/cross-odoo/billing', {
+  visit('/gmisl/cross-odoo/billing', {
     customer_id: localCustomerId.value || undefined,
     product_id: localProductIds.value.filter((id) => Number(id) > 0),
     start_date: startDateInput.value || undefined,
     end_date: endDateInput.value || undefined,
+    filters_applied: 1,
   }, {
     preserveState: true,
     preserveScroll: true,
@@ -276,9 +283,9 @@ function rowTone(row = {}) {
         </div>
         <div class="flex flex-col items-end gap-2">
           <div class="text-sm text-slate-400">
-            Total: <span class="font-semibold text-slate-200">{{ totalRows }}</span> data
+            Total: <span class="font-semibold text-slate-200">{{ isLoading ? 'Memuat...' : totalRows }}</span> data
           </div>
-          <a :href="exportUrl" data-inertia-ignore class="inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700">
+          <a :href="exportUrl" data-inertia-ignore :aria-disabled="isLoading || !filtersApplied" :class="['inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700', (isLoading || !filtersApplied) && 'pointer-events-none opacity-50']">
             Export
           </a>
         </div>
@@ -288,7 +295,7 @@ function rowTone(row = {}) {
         <div class="grid gap-3">
           <div class="flex items-center gap-3">
             <label class="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-600" for="billing_customer">Customer :</label>
-            <SearchableSelect id="billing_customer" v-model="localCustomerId" variant="light" class="min-w-0 w-full sm:w-72" style="width: calc(70% - 208px)" :options="customerOptions" option-value="customer_id" option-label="label" placeholder="Ketik untuk mencari customer..." empty-label="Pilih customer" input-class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500" button-class="border-l border-slate-300" @update:modelValue="onCustomerChange" />
+            <SearchableSelect id="billing_customer" v-model="localCustomerId" variant="light" class="min-w-0 w-full sm:w-72" style="width: calc(70% - 208px)" :options="customerOptions" option-value="customer_id" option-label="label" placeholder="Ketik untuk mencari customer..." empty-label="Pilih customer" input-class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500" button-class="border-l border-slate-300" :disabled="isLoading" @update:modelValue="onCustomerChange" />
           </div>
           <div class="flex items-center gap-3">
             <label class="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-600" for="billing_product">Product :</label>
@@ -301,6 +308,7 @@ function rowTone(row = {}) {
               option-value="product_id"
               option-label="label"
               placeholder="Ketik untuk mencari product..."
+              :disabled="isLoading"
             />
           </div>
           <p class="pl-28 text-xs text-slate-500">
@@ -308,10 +316,10 @@ function rowTone(row = {}) {
           </p>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label class="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-600" for="billing_start_date">Tanggal :</label>
-            <input id="billing_start_date" v-model="startDateInput" type="date" class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500" />
+            <input id="billing_start_date" v-model="startDateInput" type="date" :disabled="isLoading" class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500" />
             <span class="text-sm text-slate-500">s/d</span>
-            <input id="billing_end_date" v-model="endDateInput" :max="maximumEndDate" type="date" class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500" />
-            <button type="button" class="inline-flex w-full justify-center rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 sm:w-36" @click="applyFilters()">Apply filter</button>
+            <input id="billing_end_date" v-model="endDateInput" :max="maximumEndDate" type="date" :disabled="isLoading" class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500" />
+            <button type="button" class="inline-flex w-full justify-center rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-36" :disabled="isLoading" @click="applyFilters()">{{ isLoading ? 'Memuat...' : 'Apply filter' }}</button>
           </div>
         </div>
       </div>
@@ -334,8 +342,9 @@ function rowTone(row = {}) {
               <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Storage</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-if="!rows.length"><td colspan="14" class="border border-slate-300 px-2 py-6 text-center text-slate-400">Tidak ada data untuk filter yang dipilih.</td></tr>
+          <CrossOdooReportSkeleton v-if="isLoading" :columns="12" />
+          <tbody v-else>
+            <tr v-if="!rows.length"><td colspan="14" class="border border-slate-300 px-2 py-6 text-center text-slate-400">{{ filtersApplied ? 'Tidak ada data untuk filter yang dipilih.' : 'Pilih filter lalu klik Apply filter untuk memuat data.' }}</td></tr>
             <template v-for="group in groupedRows" :key="group.date">
               <tr
                 class="cursor-pointer bg-emerald-50 text-slate-900 hover:bg-emerald-100"
@@ -395,7 +404,7 @@ function rowTone(row = {}) {
               </template>
             </template>
           </tbody>
-          <tfoot v-if="subtotal" class="bg-slate-200 font-bold text-slate-900">
+          <tfoot v-if="subtotal && !isLoading" class="bg-slate-200 font-bold text-slate-900">
             <tr>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5">SUB TOTAL</td>
               <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(subtotal.startQty) }}</td>
