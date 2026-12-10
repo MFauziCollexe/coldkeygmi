@@ -72,6 +72,7 @@ class ItAssetInventoryTest extends TestCase
 
         $this->get('/gmiit/inventaris')
             ->assertOk()
+            ->assertSee('initial-page-loading')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('GMIIT/Inventaris/Index')
                 ->has('assets', 1)

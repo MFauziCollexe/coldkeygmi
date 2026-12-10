@@ -198,6 +198,7 @@ createInertiaApp({
         createApp({ render: () => h(App, props) })
             .use(plugin)
             .mount(el);
+        document.getElementById("initial-page-loading")?.remove();
     },
     progress: {
         color: "#4F46E5",
