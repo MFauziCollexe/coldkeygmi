@@ -614,19 +614,6 @@ const mutationsByAssetCode = computed(() => {
   return grouped;
 });
 
-watch([debouncedAssetSearch, categoryFilter, locationFilter, statusFilter], () => {
-  assetPage.value = 1;
-});
-watch([debouncedMutationSearch, mutationTypeFilter], () => {
-  mutationPage.value = 1;
-});
-watch(assetPageCount, (pageCount) => {
-  if (assetPage.value > pageCount) assetPage.value = pageCount;
-});
-watch(mutationPageCount, (pageCount) => {
-  if (mutationPage.value > pageCount) mutationPage.value = pageCount;
-});
-
 const isLoading = useGmiitLoading();
 const assets = computed(() => props.assets);
 const mutations = computed(() => props.mutations);
@@ -740,6 +727,19 @@ const filteredMutations = computed(() => {
     ].some((value) => String(value || '').toLowerCase().includes(search));
     return matchesSearch && (!mutationTypeFilter.value || mutation.type === mutationTypeFilter.value);
   });
+});
+
+watch([debouncedAssetSearch, categoryFilter, locationFilter, statusFilter], () => {
+  assetPage.value = 1;
+});
+watch([debouncedMutationSearch, mutationTypeFilter], () => {
+  mutationPage.value = 1;
+});
+watch(assetPageCount, (pageCount) => {
+  if (assetPage.value > pageCount) assetPage.value = pageCount;
+});
+watch(mutationPageCount, (pageCount) => {
+  if (mutationPage.value > pageCount) mutationPage.value = pageCount;
 });
 
 const metrics = computed(() => [
