@@ -1,6 +1,8 @@
 <template>
   <div ref="rootRef" class="relative">
+    <slot name="prefix" />
     <input
+      :id="id || undefined"
       v-model="query"
       type="text"
       :placeholder="placeholder"
@@ -17,21 +19,30 @@
       @focus="open = true"
       @input="onInput"
     />
-    <button
-      type="button"
-      :disabled="disabled"
-      :class="[
-        'absolute right-0 top-0 h-full w-10 border-l border-r border-y text-sm leading-none flex items-center justify-center',
-        variant === 'light' ? 'bg-white text-slate-500 border-slate-300' : 'bg-slate-800 text-slate-100 border-slate-700',
-        open
-          ? (keepRounded ? 'rounded-r' : (openUp ? 'rounded-br-none rounded-tr' : 'rounded-tr-none rounded-br'))
-          : 'rounded-r',
-        buttonClass,
-      ]"
-      @click="toggleOpen"
+    <slot
+      name="actions"
+      :open="open"
+      :toggle-open="toggleOpen"
+      :open-all="openAll"
+      :clear-selection="clearSelection"
+      :clear-and-open="clearAndOpen"
     >
-      &#9662;
-    </button>
+      <button
+        type="button"
+        :disabled="disabled"
+        :class="[
+          'absolute right-0 top-0 h-full w-10 border-l border-r border-y text-sm leading-none flex items-center justify-center',
+          variant === 'light' ? 'bg-white text-slate-500 border-slate-300' : 'bg-slate-800 text-slate-100 border-slate-700',
+          open
+            ? (keepRounded ? 'rounded-r' : (openUp ? 'rounded-br-none rounded-tr' : 'rounded-tr-none rounded-br'))
+            : 'rounded-r',
+          buttonClass,
+        ]"
+        @click="toggleOpen"
+      >
+        &#9662;
+      </button>
+    </slot>
 
     <div
       ref="menuRef"
@@ -48,6 +59,7 @@
       ]"
     >
       <button
+        v-if="showEmptyOption"
         type="button"
         :class="[
           'w-full text-left px-3 py-2 text-sm border-b',
@@ -64,16 +76,20 @@
         v-for="option in filteredOptions"
         :key="String(getOptionValue(option))"
         type="button"
+        :aria-selected="isSelected(option)"
         :class="[
           'w-full text-left px-3 py-2 text-sm border-b last:border-b-0',
           variant === 'light'
             ? 'hover:bg-indigo-50 border-slate-200 text-slate-900'
             : 'hover:bg-slate-700 border-slate-800 text-slate-100',
           optionClass,
+          isSelected(option) && selectedOptionClass,
         ]"
         @click="selectOption(option)"
       >
-        {{ getOptionLabel(option) }}
+        <slot name="option" :option="option" :selected="isSelected(option)">
+          {{ getOptionLabel(option) }}
+        </slot>
       </button>
       <div v-if="!filteredOptions.length" class="px-3 py-2 text-xs text-slate-400">
         Tidak ada data yang cocok.
@@ -99,6 +115,10 @@ const props = defineProps({
     type: [String, Number, null],
     default: '',
   },
+  id: {
+    type: String,
+    default: '',
+  },
   options: {
     type: Array,
     default: () => [],
@@ -110,6 +130,10 @@ const props = defineProps({
   optionLabel: {
     type: String,
     default: 'name',
+  },
+  optionSearchFields: {
+    type: Array,
+    default: () => [],
   },
   placeholder: {
     type: String,
@@ -151,6 +175,14 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  selectedOptionClass: {
+    type: String,
+    default: '',
+  },
+  showEmptyOption: {
+    type: Boolean,
+    default: true,
+  },
   // Prevent rendering huge lists in the DOM (can make click handlers slow).
   maxOptions: {
     type: Number,
@@ -175,7 +207,7 @@ const searchResults = computed(() => {
   let matchCount = 0;
 
   for (const option of list) {
-    if (q && !String(getOptionLabel(option) || '').toLowerCase().includes(q)) continue;
+    if (q && !getOptionSearchText(option).toLowerCase().includes(q)) continue;
     matchCount += 1;
     if (filteredOptions.length < limit) filteredOptions.push(option);
   }
@@ -197,6 +229,17 @@ function getOptionLabel(option) {
     return option?.[props.optionLabel] ?? '';
   }
   return option ?? '';
+}
+
+function getOptionSearchText(option) {
+  const extraValues = props.optionSearchFields
+    .map((field) => option !== null && typeof option === 'object' ? option?.[field] : '')
+    .filter((value) => value !== null && value !== undefined);
+  return [getOptionLabel(option), ...extraValues].join(' ');
+}
+
+function isSelected(option) {
+  return String(getOptionValue(option)) === String(props.modelValue);
 }
 
 function syncQueryFromModel() {
@@ -231,6 +274,17 @@ function clearSelection() {
 function toggleOpen() {
   if (props.disabled) return;
   open.value = !open.value;
+}
+
+function openAll() {
+  if (props.disabled) return;
+  query.value = '';
+  open.value = true;
+}
+
+function clearAndOpen() {
+  clearSelection();
+  openAll();
 }
 
 function updateDropdownDirection() {
