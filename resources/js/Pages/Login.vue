@@ -87,7 +87,7 @@
             <header class="border-b border-slate-200 pb-5">
               <h2 class="text-[28px] font-bold tracking-tight text-slate-950">Login</h2>
               <p class="mt-1.5 text-[15px] leading-relaxed text-slate-500">
-                Masuk menggunakan akun karyawan Golden Multi Indotama Anda.
+                Masuk menggunakan akun karyawan atau pelanggan Golden Multi Indotama Anda.
               </p>
             </header>
 
