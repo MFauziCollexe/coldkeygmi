@@ -917,6 +917,24 @@ class OvertimeWorkflowTest extends TestCase
         }
     }
 
+    public function test_overtime_index_returns_all_accessible_rows_for_local_search(): void
+    {
+        $user = $this->createUser([], 'gmihr.attendance.overtime');
+        $employee = $this->createEmployee($user);
+
+        for ($i = 0; $i < 12; $i++) {
+            $this->createOvertime($user, $employee);
+        }
+
+        $this->actingAs($user)
+            ->get(route('overtime.index', ['search' => 'no matching row']))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('filters.search', 'no matching row')
+                ->where('overtimes.total', 12)
+                ->where('overtimes.data', fn ($rows) => count($rows) === 12));
+    }
+
     private function createOvertime(\App\Models\User $user, \App\Models\Employee $employee): Overtime
     {
         return Overtime::create([

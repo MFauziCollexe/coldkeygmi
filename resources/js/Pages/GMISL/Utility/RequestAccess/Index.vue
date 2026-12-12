@@ -1,44 +1,50 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
-      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <h2 class="text-2xl font-bold">Request Access</h2>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:items-center">
-          <input v-model="filters.search" @input="onSearchInput" placeholder="Search requests..." class="w-full px-3 py-2 rounded bg-slate-800 text-sm lg:w-auto" />
-          <select v-model="filters.status" @change="fetch" class="w-full px-3 py-2 rounded bg-slate-800 text-sm lg:w-auto">
+    <div class="gmisl-utility-page space-y-4 p-4 text-slate-800 md:p-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Request Access</h1>
+          <p class="mt-1 text-sm text-slate-500">Cari dan tinjau permintaan akses modul.</p>
+        </div>
+        <Link href="/request-access/create" class="inline-flex h-10 items-center justify-center rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600">
+          New Request
+        </Link>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm md:grid-cols-4 sm:p-4">
+          <input v-model="filters.search" @input="onSearchInput" type="search" placeholder="Search requests..." class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-100" />
+          <select v-model="filters.status" @change="resetLocalPage" class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-800 outline-none transition focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-100">
             <option value="">All Statuses</option>
             <option value="pending">Pending</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
             <option value="processed">Processed</option>
           </select>
-          <select v-model="filters.type" @change="fetch" class="w-full px-3 py-2 rounded bg-slate-800 text-sm lg:w-auto">
+          <select v-model="filters.type" @change="resetLocalPage" class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-800 outline-none transition focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-100">
             <option value="">All Types</option>
             <option value="existing_user">Existing User</option>
             <option value="new_user">New User</option>
           </select>
-          <Link href="/request-access/create" class="inline-flex items-center justify-center bg-indigo-600 px-4 py-2 rounded text-white">New Request</Link>
-        </div>
       </div>
 
-      <div class="bg-slate-800 rounded p-4">
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="hidden overflow-x-auto lg:block">
-        <table class="w-full table-auto">
-          <thead>
-            <tr class="text-left text-slate-400">
-              <th class="py-2">#</th>
-              <th>Type</th>
-              <th>User / Target</th>
-              <th>Modules</th>
-              <th>Status</th>
-              <th>Created By</th>
-              <th>Created</th>
-              <th></th>
+        <table class="cross-odoo-report-table w-full min-w-[980px] border-collapse text-sm">
+          <thead class="bg-[#203c4a] text-left text-xs font-bold uppercase tracking-wider text-white">
+            <tr>
+              <th class="px-4 py-3">#</th>
+              <th class="px-4 py-3">Type</th>
+              <th class="px-4 py-3">User / Target</th>
+              <th class="px-4 py-3">Modules</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3">Created By</th>
+              <th class="px-4 py-3">Created</th>
+              <th class="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="req in requests.data" :key="req.id" class="border-t border-slate-700">
-              <td class="py-3">{{ req.request_number }}</td>
+          <tbody class="divide-y divide-slate-100 [&_td]:px-4 [&_td]:py-3">
+            <tr v-for="req in requests.data" :key="req.id" class="text-slate-700 transition hover:bg-orange-50/40">
+              <td class="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-500">{{ req.request_number }}</td>
               <td>
                 <span :class="getTypeClass(req.type)">
                   {{ req.type === 'existing_user' ? 'Existing User' : 'New User' }}
@@ -55,7 +61,7 @@
               </td>
               <td>
                 <div class="flex flex-wrap gap-1">
-                  <span v-for="mod in formatModules(req.module_keys)" :key="mod" class="bg-slate-700 px-2 py-1 rounded text-xs">
+                  <span v-for="mod in formatModules(req.module_keys)" :key="mod" class="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">
                     {{ mod }}
                   </span>
                 </div>
@@ -67,8 +73,8 @@
               </td>
               <td>{{ req.creator ? req.creator.name : '-' }}</td>
               <td>{{ new Date(req.created_at).toLocaleString() }}</td>
-              <td class="text-right">
-                <Link :href="`/request-access/${req.id}`" class="text-indigo-400">View</Link>
+              <td class="px-4 py-3 text-right">
+                <Link :href="`/request-access/${req.id}`" class="font-semibold text-orange-600 transition hover:text-orange-700">View</Link>
               </td>
             </tr>
           </tbody>
@@ -79,12 +85,12 @@
           <div
             v-for="req in requests.data"
             :key="req.id"
-            class="rounded-lg border border-slate-700 bg-slate-900/60 p-4"
+            class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <div class="text-xs text-slate-400">{{ req.request_number }}</div>
-                <div class="truncate font-semibold">
+                <div class="text-xs font-mono text-slate-500">{{ req.request_number }}</div>
+                <div class="truncate font-semibold text-slate-900">
                   <template v-if="req.type === 'existing_user' && req.user">
                     {{ req.user.name }}
                   </template>
@@ -126,12 +132,12 @@
             </div>
 
             <div class="mt-3 flex justify-end">
-              <Link :href="`/request-access/${req.id}`" class="text-indigo-400">View</Link>
+              <Link :href="`/request-access/${req.id}`" class="font-semibold text-orange-600">View</Link>
             </div>
           </div>
         </div>
 
-        <div v-if="!requests.data || requests.data.length === 0" class="text-center py-8 text-slate-400">
+        <div v-if="!requests.data || requests.data.length === 0" class="px-4 py-10 text-center text-sm text-slate-500">
           No requests found.
         </div>
 
@@ -147,12 +153,13 @@
 import { ref, reactive, computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { router } from '@inertiajs/vue3';
 import Pagination from '@/Components/Pagination.vue';
+import { paginateLocally } from '@/Utils/paginateLocally';
 
-const props = defineProps({ requests: Object, filters: Object });
-
-const requests = computed(() => props.requests);
+const props = defineProps({
+  requests: { type: Array, default: () => [] },
+  filters: { type: Object, default: () => ({}) },
+});
 
 const filters = reactive({
   search: props.filters.search || '',
@@ -160,52 +167,54 @@ const filters = reactive({
   type: props.filters.type || '',
 });
 
-let searchTimer = null;
+const currentPage = ref(1);
+const filteredRequests = computed(() => {
+  const search = filters.search.trim().toLocaleLowerCase();
+
+  return props.requests.filter((request) => {
+    const searchable = [
+      request.request_number,
+      request.target_user_name,
+      request.target_user_email,
+      request.user?.name,
+      request.user?.email,
+    ].filter(Boolean).join(' ').toLocaleLowerCase();
+
+    return (!search || searchable.includes(search))
+      && (!filters.status || request.status === filters.status)
+      && (!filters.type || request.type === filters.type);
+  });
+});
+const requests = computed(() => paginateLocally(filteredRequests.value, currentPage.value));
+
 function onSearchInput() {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => fetch(), 350);
+  resetLocalPage();
 }
 
-function fetch() {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.type) params.type = filters.type;
-  router.get('/request-access', params, { preserveState: true, preserveScroll: true });
+function resetLocalPage() {
+  currentPage.value = 1;
 }
 
 function goToPage(pageNum) {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.type) params.type = filters.type;
-  router.get('/request-access', { ...params, page: pageNum }, { preserveState: true, preserveScroll: true });
-}
-
-function next() {
-  if (requests.value.next_page_url) goToPage(requests.value.current_page + 1);
-}
-
-function prev() {
-  if (requests.value.prev_page_url) goToPage(requests.value.current_page - 1);
+  currentPage.value = pageNum;
 }
 
 function getTypeClass(type) {
   const colors = {
-    'existing_user': 'bg-blue-600 text-white px-2 py-1 rounded text-xs',
-    'new_user': 'bg-purple-600 text-white px-2 py-1 rounded text-xs',
+    'existing_user': 'rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700',
+    'new_user': 'rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700',
   };
-  return colors[type] || 'bg-slate-600 text-white px-2 py-1 rounded text-xs';
+  return colors[type] || 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600';
 }
 
 function getStatusClass(status) {
   const colors = {
-    'pending': 'bg-yellow-600 text-white px-2 py-1 rounded text-xs',
-    'approved': 'bg-blue-600 text-white px-2 py-1 rounded text-xs',
-    'rejected': 'bg-red-600 text-white px-2 py-1 rounded text-xs',
-    'processed': 'bg-green-600 text-white px-2 py-1 rounded text-xs',
+    'pending': 'rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold capitalize text-amber-700',
+    'approved': 'rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold capitalize text-sky-700',
+    'rejected': 'rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold capitalize text-rose-700',
+    'processed': 'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold capitalize text-emerald-700',
   };
-  return colors[status] || 'bg-slate-600 text-white px-2 py-1 rounded text-xs';
+  return colors[status] || 'rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize text-slate-600';
 }
 
 function formatModules(moduleKeys) {

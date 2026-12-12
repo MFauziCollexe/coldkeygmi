@@ -13,20 +13,14 @@ class ProductsController extends Controller
 {
     public function index(Request $request)
     {
-        $query = TProduct::query();
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('internal_reference', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%")
-                    ->orWhere('customer', 'like', "%{$search}%")
-                    ->orWhere('product_category', 'like', "%{$search}%");
-            });
-        }
-
-        $products = $query->orderBy('name')->paginate(10)->withQueryString();
+        $products = TProduct::query()
+            ->select([
+                'id', 'customer', 'barcode', 'internal_reference', 'name', 'product_category',
+                'unit_of_measure', 'standard_qty_pallet', 'pack_size_cf', 'length', 'width',
+                'height', 'weight', 'layer_stack', 'volume', 'tags_name',
+            ])
+            ->orderBy('name')
+            ->get();
 
         return Inertia::render('MasterData/Products/Index', [
             'products' => $products,

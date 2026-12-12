@@ -21,7 +21,11 @@ class PositionController extends Controller
     {
         $this->rememberIndexUrl($request, 'positions');
 
-        $positions = Position::with('department')->orderBy('name', 'asc')->paginate(10);
+        $positions = Position::query()
+            ->select(['id', 'name', 'code', 'department_id', 'description', 'is_active', 'created_at'])
+            ->with('department:id,name')
+            ->orderBy('name', 'asc')
+            ->paginate(10);
 
         return Inertia::render('MasterData/Position/Index', [
             'positions' => $positions,

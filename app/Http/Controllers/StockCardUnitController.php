@@ -15,19 +15,11 @@ class StockCardUnitController extends Controller
     {
         $this->rememberIndexUrl($request, 'stock-card-units');
 
-        $query = StockCardUnit::query();
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where('name', 'like', "%{$search}%");
-        }
-
-        if ($request->filled('is_active')) {
-            $query->where('is_active', $request->input('is_active') === '1');
-        }
-
         return Inertia::render('MasterData/StockCardUnit/Index', [
-            'units' => $query->orderBy('name')->paginate(10)->withQueryString(),
+            'units' => StockCardUnit::query()
+                ->select(['id', 'name', 'is_active'])
+                ->orderBy('name')
+                ->get(),
             'filters' => $request->only(['search', 'is_active', 'page']),
         ]);
     }

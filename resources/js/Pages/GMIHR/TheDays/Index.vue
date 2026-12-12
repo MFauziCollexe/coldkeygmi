@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="space-y-6 p-4 md:p-6">
+    <div class="gmihr-page space-y-6 p-4 md:p-6">
       <div>
         <h2 class="text-2xl font-bold">The Days</h2>
         <p class="text-slate-400 text-sm">Kelola daftar hari libur nasional untuk Attendance Log.</p>
@@ -125,7 +125,7 @@
                 <td class="py-2 pr-3">{{ scopeLabel(row.scope_type) }}</td>
                 <td class="py-2 pr-3">{{ row.notes || '-' }}</td>
                 <td class="py-2">
-                  <button class="px-2 py-1 rounded bg-rose-600 hover:bg-rose-500 text-xs font-semibold" @click="removeHoliday(row.id)">
+                  <button class="px-2 py-1 rounded bg-red-600 text-white hover:bg-red-500 text-xs font-semibold" @click="removeHoliday(row.id)">
                     Hapus
                   </button>
                 </td>
@@ -162,7 +162,7 @@
             </div>
 
             <div class="mt-4">
-              <button class="w-full rounded bg-rose-600 px-3 py-2 text-sm font-semibold hover:bg-rose-500" @click="removeHoliday(row.id)">
+              <button class="w-full rounded bg-red-600 px-3 py-2 text-sm font-semibold text-white hover:bg-red-500" @click="removeHoliday(row.id)">
                 Hapus
               </button>
             </div>

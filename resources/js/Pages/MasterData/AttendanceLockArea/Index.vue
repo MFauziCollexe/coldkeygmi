@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-2xl font-bold">Area Absensi</h2>
         <Link href="/master-data/attendance-lock-area/create" class="rounded bg-indigo-600 px-4 py-2 text-white">Add Area</Link>
@@ -10,10 +10,9 @@
         <div class="mb-4">
           <input
             v-model="search"
-            type="text"
+            type="search"
             placeholder="Cari area..."
             class="w-full rounded bg-slate-700 px-3 py-2 text-white sm:max-w-sm"
-            @keyup.enter="applyFilters"
           />
         </div>
 
@@ -31,10 +30,10 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-if="!areas.data?.length" class="border-t border-slate-700">
+              <tr v-if="!localPaginator.data.length" class="border-t border-slate-700">
                 <td colspan="7" class="py-8 text-center text-slate-400">Belum ada area absensi.</td>
               </tr>
-              <tr v-for="area in areas.data" :key="area.id" class="border-t border-slate-700">
+              <tr v-for="area in localPaginator.data" :key="area.id" class="border-t border-slate-700">
                 <td class="py-3">{{ area.name }}</td>
                 <td>{{ area.latitude }}</td>
                 <td>{{ area.longitude }}</td>
@@ -55,10 +54,10 @@
         </div>
 
         <div class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
-          <div v-if="!areas.data?.length" class="bg-slate-900/30 px-4 py-8 text-center text-slate-400">
+          <div v-if="!localPaginator.data.length" class="bg-slate-900/30 px-4 py-8 text-center text-slate-400">
             Belum ada area absensi.
           </div>
-          <div v-for="area in areas.data" :key="`mobile-${area.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
+          <div v-for="area in localPaginator.data" :key="`mobile-${area.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="truncate font-semibold text-white">{{ area.name }}</div>
@@ -90,7 +89,7 @@
         </div>
 
         <div class="mt-4">
-          <Pagination :paginator="areas" :onPageChange="goToPage" />
+          <Pagination :paginator="localPaginator" :onPageChange="goToPage" variant="light" />
         </div>
       </div>
     </div>
@@ -98,26 +97,39 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, toRef, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { paginateLocally } from '@/Utils/paginateLocally.js';
+import { matchesSearch } from '@/Utils/matchesSearch.js';
 
 const props = defineProps({
-  areas: Object,
+  areas: { type: Array, default: () => [] },
   filters: Object,
 });
 
 const areas = computed(() => props.areas);
 const search = ref(props.filters?.search || '');
+const debouncedSearch = useDebouncedValue(search);
+const currentPage = ref(1);
+const PAGE_SIZE = 20;
+const filteredAreas = computed(() => areas.value.filter((area) =>
+  matchesSearch(
+    [area.name, area.description, area.latitude, area.longitude, area.radius_meters],
+    debouncedSearch.value
+  )
+));
+const localPaginator = computed(() => paginateLocally(filteredAreas.value, currentPage.value, PAGE_SIZE));
 
-function applyFilters(page = 1) {
-  router.get('/master-data/attendance-lock-area', { search: search.value || undefined, page }, { preserveState: true, preserveScroll: true });
-}
+watch([debouncedSearch, areas], () => {
+  currentPage.value = 1;
+});
 
-function goToPage(page) {
-  applyFilters(page);
+function goToPage(pageNumber) {
+  currentPage.value = pageNumber;
 }
 
 async function deleteArea(id) {

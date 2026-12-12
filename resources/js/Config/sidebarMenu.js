@@ -482,7 +482,7 @@ export const sidebarMenuConfig = [
                 label: "Database Backup",
                 icon: "Database",
                 route: "/control-panel/database-backup",
-                module_key: "control.database_backup",
+                module_keys: ["control.database_backup.view", "control.database_backup.manage"],
             },
             {
                 id: "tools",

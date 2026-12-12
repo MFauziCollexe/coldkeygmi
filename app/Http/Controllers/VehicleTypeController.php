@@ -15,21 +15,10 @@ class VehicleTypeController extends Controller
     {
         $this->rememberIndexUrl($request, 'vehicle-types');
 
-        $query = VehicleType::query();
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where('name', 'like', "%{$search}%");
-        }
-
-        if ($request->filled('is_active')) {
-            $query->where('is_active', $request->input('is_active') === '1');
-        }
-
-        $vehicleTypes = $query
+        $vehicleTypes = VehicleType::query()
+            ->select(['id', 'name', 'is_active'])
             ->orderBy('name')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
         return Inertia::render('MasterData/VehicleType/Index', [
             'vehicleTypes' => $vehicleTypes,

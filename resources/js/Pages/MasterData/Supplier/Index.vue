@@ -1,10 +1,10 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 class="text-2xl font-bold">Supplier</h2>
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <input v-model="filters.search" @input="onSearchInput" placeholder="Search supplier..." class="rounded bg-slate-800 px-3 py-2 text-sm" />
+          <input v-model="filters.search" type="search" placeholder="Search supplier..." class="rounded bg-slate-800 px-3 py-2 text-sm" />
           <Link href="/master-data/supplier/create" class="rounded bg-indigo-600 px-4 py-2 text-white">New Supplier</Link>
         </div>
       </div>
@@ -24,10 +24,10 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-if="!suppliers.data || suppliers.data.length === 0" class="border-t border-slate-700">
+              <tr v-if="localPaginator.data.length === 0" class="border-t border-slate-700">
                 <td colspan="7" class="py-8 text-center text-slate-400">No suppliers found.</td>
               </tr>
-              <tr v-for="item in suppliers.data" :key="item.id" class="border-t border-slate-700 text-sm">
+              <tr v-for="item in localPaginator.data" :key="item.id" class="border-t border-slate-700 text-sm">
                 <td class="py-3">{{ item.name }}</td>
                 <td>{{ item.code || '-' }}</td>
                 <td>{{ item.contact_person || '-' }}</td>
@@ -48,8 +48,8 @@
         </div>
 
         <div class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
-          <div v-if="!suppliers.data || suppliers.data.length === 0" class="py-8 text-center text-slate-400">No suppliers found.</div>
-          <div v-for="item in suppliers.data" :key="`mobile-${item.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
+          <div v-if="localPaginator.data.length === 0" class="py-8 text-center text-slate-400">No suppliers found.</div>
+          <div v-for="item in localPaginator.data" :key="`mobile-${item.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="truncate font-semibold text-white">{{ item.name }}</div>
@@ -81,7 +81,7 @@
         </div>
 
         <div class="mt-4">
-          <Pagination :paginator="suppliers" :onPageChange="fetch" />
+          <Pagination :paginator="localPaginator" :onPageChange="goToPage" variant="light" />
         </div>
       </div>
     </div>
@@ -89,14 +89,17 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref, toRef, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { paginateLocally } from '@/Utils/paginateLocally.js';
+import { matchesSearch } from '@/Utils/matchesSearch.js';
 
 const props = defineProps({
-  suppliers: Object,
+  suppliers: { type: Array, default: () => [] },
   filters: Object,
 });
 
@@ -105,18 +108,20 @@ const filters = reactive({
   search: props.filters?.search || '',
 });
 
-let searchTimer = null;
+const debouncedSearch = useDebouncedValue(toRef(filters, 'search'));
+const currentPage = ref(1);
+const PAGE_SIZE = 10;
+const filteredSuppliers = computed(() => suppliers.value.filter((supplier) =>
+  matchesSearch([supplier.name, supplier.code, supplier.contact_person, supplier.phone, supplier.email], debouncedSearch.value)
+));
+const localPaginator = computed(() => paginateLocally(filteredSuppliers.value, currentPage.value, PAGE_SIZE));
 
-function onSearchInput() {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => fetch(), 300);
-}
+watch([debouncedSearch, suppliers], () => {
+  currentPage.value = 1;
+});
 
-function fetch(page = 1) {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (page > 1) params.page = page;
-  router.get('/master-data/supplier', params, { preserveState: true, preserveScroll: true });
+function goToPage(pageNumber) {
+  currentPage.value = pageNumber;
 }
 
 async function destroy(id) {

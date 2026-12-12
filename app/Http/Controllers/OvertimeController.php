@@ -573,7 +573,7 @@ class OvertimeController extends Controller
             'end_date.after_or_equal' => 'Tanggal Sampai harus sama dengan atau setelah Tanggal Dari.',
         ]);
 
-        if ($search) {
+        if ($search && $request->boolean('export')) {
             $query->where(function ($q) use ($search) {
                 if (Schema::hasColumn('overtimes', 'employee_id')) {
                     $q->whereHas('employee', function ($empQuery) use ($search) {
@@ -631,16 +631,22 @@ class OvertimeController extends Controller
             return $this->exportOvertimesToExcel($rows);
         }
 
-        $overtimes = (clone $orderedQuery)
-            ->paginate(10)
-            ->withQueryString();
+        $overtimeRows = (clone $orderedQuery)->get();
 
-        $overtimes->getCollection()->transform(function (Overtime $overtime) use ($userId) {
+        $overtimeRows->transform(function (Overtime $overtime) use ($userId) {
             $overtime->can_approve = $this->canApproveStage($overtime, (int) $userId);
             $overtime->approval_stage_label = $this->approvalStageLabel($overtime);
 
             return $overtime;
         });
+        $totalOvertimes = $overtimeRows->count();
+        $overtimes = [
+            'data' => $overtimeRows,
+            'total' => $totalOvertimes,
+            'per_page' => 10,
+            'current_page' => 1,
+            'last_page' => max(1, (int) ceil($totalOvertimes / 10)),
+        ];
 
         // Get departments for filter (only visible ones)
         $departments = Department::whereIn('id', $visibleDeptIds)

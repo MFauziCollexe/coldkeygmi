@@ -1,57 +1,45 @@
 <template>
   <AppLayout>
-    <div class="max-w-2xl p-4 md:p-6">
+    <div class="gmihr-page max-w-2xl p-4 md:p-6">
       <h2 class="text-2xl font-bold mb-4">Ajukan Permintaan Cuti/Izin</h2>
 
         <form @submit.prevent="submit" class="space-y-4 rounded bg-slate-800 p-4">
-          <div v-if="canSelectEmployee" class="relative group">
+          <div v-if="canSelectEmployee">
             <SearchableSelect
-            v-model="form.employee_id"
-            :options="employees"
-            option-value="id"
-            option-label="label"
-            placeholder=" "
-            empty-label="Pilih Karyawan"
-            input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-            button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
-          />
-          <label
-            :class="[
-              'pointer-events-none absolute left-3 z-10 transition-all',
-              (form.employee_id
-                ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-              'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-            ]"
-          >
-            Karyawan
-          </label>
-          <div v-if="form.errors.employee_id" class="text-red-400 text-sm mt-1">{{ form.errors.employee_id }}</div>
-        </div>
+              v-model="form.employee_id"
+              :options="employees"
+              option-value="id"
+              option-label="label"
+              variant="light"
+              placeholder="Karyawan"
+              empty-label="Pilih Karyawan"
+              input-class="h-[52px] w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 text-slate-800 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+              :keep-rounded="true"
+            />
+            <div v-if="form.errors.employee_id" class="mt-1 text-sm text-red-600">{{ form.errors.employee_id }}</div>
+          </div>
 
-        <div class="relative group">
+        <div>
           <SearchableSelect
             v-model="form.type"
             :options="requestTypeOptions"
             option-value="value"
             option-label="label"
-            placeholder=" "
+            variant="light"
+            placeholder="Jenis Permintaan"
             empty-label="Jenis Permintaan"
-            input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-            button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+            input-class="h-[52px] w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 text-slate-800 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+            button-class="border-slate-300"
+            menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+            option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+            selected-option-class="bg-orange-50/60"
+            :keep-rounded="true"
           />
-          <label
-            :class="[
-              'pointer-events-none absolute left-3 z-10 transition-all',
-              (form.type
-                ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-              'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-            ]"
-          >
-            Jenis Permintaan
-          </label>
-          <div v-if="form.errors.type" class="text-red-400 text-sm mt-1">{{ form.errors.type }}</div>
+          <div v-if="form.errors.type" class="mt-1 text-sm text-red-600">{{ form.errors.type }}</div>
         </div>
 
         <div class="relative group">

@@ -14,7 +14,6 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -43,11 +42,16 @@ class ChecklistEntryController extends Controller
             $selectedDate = now()->format('Y-m-d');
         }
 
+        $checklistTemplatePermissions = $this->getChecklistTemplatePermissions($user);
+        $checklistAbilities = $this->resolveChecklistAbilities($request);
+        $settings = $this->resolveChecklistSettings();
+        $entries = $this->getChecklistEntries($user, 15, $selectedTemplate, $selectedDate, $checklistTemplatePermissions);
+
         return Inertia::render('GMIIC/Checklist/Index', [
-            'checklistAbilities' => $this->resolveChecklistAbilities($request),
-            'checklistSettings' => $this->resolveChecklistSettings(),
-            'entries' => $this->getChecklistEntries($user, 15, $selectedTemplate, $selectedDate),
-            'checklistTemplatePermissions' => $this->getChecklistTemplatePermissions($user),
+            'checklistAbilities' => $checklistAbilities,
+            'checklistSettings' => $settings,
+            'entries' => $entries,
+            'checklistTemplatePermissions' => $checklistTemplatePermissions,
             'selectedChecklist' => $selectedTemplate,
             'selectedDate' => $selectedDate,
         ]);
@@ -62,52 +66,62 @@ class ChecklistEntryController extends Controller
             abort(403, 'Template checklist ini berada di luar akses Anda.');
         }
 
-        $employees = Employee::query()
-            ->with([
-                'position:id,name,department_id',
-                'position.department:id,name',
-                'department:id,name',
-                'user:id,position_id',
-                'user.position:id,name,department_id',
-                'user.position.department:id,name',
-            ])
-            ->when(Schema::hasColumn('employees', 'employment_status'), function ($query) {
-                $query->where('employment_status', 'active');
-            })
-            ->orderBy('name')
-            ->get();
-
-        $employeeNikById = $employees
-            ->filter(fn (Employee $employee) => !empty($employee->nik))
-            ->mapWithKeys(fn (Employee $employee) => [$employee->id => $employee->nik]);
-
-        $employeeNikByUserId = $employees
-            ->filter(fn (Employee $employee) => !empty($employee->nik) && !empty($employee->user_id))
-            ->mapWithKeys(fn (Employee $employee) => [$employee->user_id => $employee->nik]);
-
-        $leaveDatesByNik = LeavePermission::query()
-            ->where('status', 'approved')
-            ->where('type', 'cuti')
-            ->get(['employee_id', 'user_id', 'start_date', 'end_date'])
-            ->reduce(function ($carry, LeavePermission $leave) use ($employeeNikById, $employeeNikByUserId) {
-                $nik = $employeeNikById->get($leave->employee_id) ?: $employeeNikByUserId->get($leave->user_id);
-                if (!$nik || !$leave->start_date || !$leave->end_date) {
-                    return $carry;
-                }
-
-                $cursor = Carbon::parse($leave->start_date)->startOfDay();
-                $end = Carbon::parse($leave->end_date)->startOfDay();
-
-                while ($cursor->lte($end)) {
-                    $carry[$nik] = $carry[$nik] ?? [];
-                    $carry[$nik][] = $cursor->format('Y-m-d');
-                    $cursor->addDay();
-                }
-
-                return $carry;
-            }, []);
-
         $entryId = $request->string('entry_id')->toString();
+        $employees = collect();
+        $leaveDatesByNik = [];
+        $holidayDates = collect();
+
+        if ($selectedTemplate === 'personal_hygiene_karyawan') {
+            $employees = Employee::query()
+                ->select(['id', 'user_id', 'position_id', 'nik', 'name', 'gender'])
+                ->with([
+                    'position:id,name',
+                    'user:id,position_id',
+                    'user.position:id,name',
+                ])
+                ->when(Schema::hasColumn('employees', 'employment_status'), function ($query) {
+                    $query->where('employment_status', 'active');
+                })
+                ->orderBy('name')
+                ->get();
+
+            $employeeNikById = $employees
+                ->filter(fn (Employee $employee) => !empty($employee->nik))
+                ->mapWithKeys(fn (Employee $employee) => [$employee->id => $employee->nik]);
+
+            $employeeNikByUserId = $employees
+                ->filter(fn (Employee $employee) => !empty($employee->nik) && !empty($employee->user_id))
+                ->mapWithKeys(fn (Employee $employee) => [$employee->user_id => $employee->nik]);
+
+            $leaveDatesByNik = LeavePermission::query()
+                ->where('status', 'approved')
+                ->where('type', 'cuti')
+                ->get(['employee_id', 'user_id', 'start_date', 'end_date'])
+                ->reduce(function ($carry, LeavePermission $leave) use ($employeeNikById, $employeeNikByUserId) {
+                    $nik = $employeeNikById->get($leave->employee_id) ?: $employeeNikByUserId->get($leave->user_id);
+                    if (!$nik || !$leave->start_date || !$leave->end_date) {
+                        return $carry;
+                    }
+
+                    $cursor = Carbon::parse($leave->start_date)->startOfDay();
+                    $end = Carbon::parse($leave->end_date)->startOfDay();
+
+                    while ($cursor->lte($end)) {
+                        $carry[$nik] = $carry[$nik] ?? [];
+                        $carry[$nik][] = $cursor->format('Y-m-d');
+                        $cursor->addDay();
+                    }
+
+                    return $carry;
+                }, []);
+
+            $holidayDates = AttendanceHoliday::query()
+                ->orderBy('holiday_date')
+                ->pluck('holiday_date')
+                ->map(fn ($date) => Carbon::parse($date)->format('Y-m-d'))
+                ->values();
+        }
+
         $previousKotakP3KMonthReference = null;
         $previousFireSafetyMonthReference = null;
         if ($entryId === '' && $selectedTemplate === 'kotak_p3k') {
@@ -145,15 +159,13 @@ class ChecklistEntryController extends Controller
             'savedEntry' => $entryId !== '' ? $this->findChecklistEntry($entryId, $user, true) : null,
             'previousKotakP3KMonthReference' => $previousKotakP3KMonthReference,
             'previousFireSafetyMonthReference' => $previousFireSafetyMonthReference,
-            'existingEntries' => $this->getChecklistEntries($user),
+            'existingEntries' => $selectedTemplate !== ''
+                ? $this->getChecklistEntries($user, null, $selectedTemplate, '', $checklistTemplatePermissions)
+                : [],
             'checklistTemplatePermissions' => $checklistTemplatePermissions,
             'checklistAbilities' => $this->resolveChecklistAbilities($request),
             'checklistSettings' => $this->resolveChecklistSettings(),
-            'holidayDates' => AttendanceHoliday::query()
-                ->orderBy('holiday_date')
-                ->pluck('holiday_date')
-                ->map(fn ($date) => Carbon::parse($date)->format('Y-m-d'))
-                ->values(),
+            'holidayDates' => $holidayDates,
             'leaveDatesByNik' => collect($leaveDatesByNik)
                 ->map(fn ($dates) => array_values(array_unique($dates)))
                 ->all(),
@@ -1773,104 +1785,178 @@ class ChecklistEntryController extends Controller
         ];
     }
 
-    private function getChecklistEntries($user = null, ?int $perPage = null, string $templateId = '', string $selectedDate = '')
+    private function getChecklistEntries($user = null, ?int $perPage = null, string $templateId = '', string $selectedDate = '', ?array $templatePermissions = null)
     {
         if ($selectedDate === '') {
             $selectedDate = now()->format('Y-m-d');
         }
 
-        $allowedTemplateIds = $this->getAllowedChecklistTemplateIds($user, 'view');
+        $allowedTemplateIds = $this->getAllowedChecklistTemplateIds($user, 'view', $templatePermissions);
         $monthlyTemplates = ['kotak_p3k', 'apar_smoke_detector_fire_alarm'];
         $monthlyDateValueTemplates = ['inspeksi_loker'];
+        $weeklyTemplates = ['genset_running', 'site_visit_maintenance'];
 
-        $query = ChecklistHeader::query()
-            ->whereHas('template', fn ($query) => $query->where('module', self::CHECKLIST_MODULE))
-            ->when(!empty($allowedTemplateIds), fn ($query) => $query->whereHas('template', fn ($templateQuery) => $templateQuery->whereIn('code', $allowedTemplateIds)), fn ($query) => $query->whereRaw('1 = 0'))
-            ->when($templateId !== '', fn ($query) => $query->whereHas('template', fn ($templateQuery) => $templateQuery->where('code', $templateId)));
+        $templateIdsByCode = ChecklistTemplate::query()
+            ->where('module', self::CHECKLIST_MODULE)
+            ->pluck('id', 'code')
+            ->all();
+        $allowedTemplateRecordIds = array_values(array_intersect_key(
+            $templateIdsByCode,
+            array_flip($allowedTemplateIds)
+        ));
 
-        if ($selectedDate !== '') {
-            $this->applyChecklistDateSqlFilter($query, $selectedDate, $templateId, $monthlyTemplates, $monthlyDateValueTemplates);
+        $query = ChecklistHeader::query()->whereIn('template_id', $allowedTemplateRecordIds);
+        if ($templateId !== '') {
+            $query->where('template_id', $templateIdsByCode[$templateId] ?? 0);
         }
 
-        $headerIds = $query->pluck('id')->all();
-
-        $headers = ChecklistHeader::query()
-            ->with('template:id,code,module')
-            ->whereIn('id', $headerIds)
-            ->get();
-
-        $allEntries = $headers
-            ->sortByDesc(fn (ChecklistHeader $header) => $header->updated_at?->timestamp ?? 0)
-            ->values()
-            ->map(fn (ChecklistHeader $header) => $this->extractEntryFromHeader($header))
-            ->filter(fn ($entry) => is_array($entry) && !empty($entry))
-            ->when($selectedDate !== '', fn ($entries) => $entries->filter(fn ($entry) => $this->matchesSelectedDateFilter($entry, $selectedDate)))
-            ->values();
+        if ($selectedDate !== '') {
+            $this->applyChecklistDateSqlFilter($query, $selectedDate, $templateId, $monthlyTemplates, $monthlyDateValueTemplates, $weeklyTemplates, $templateIdsByCode, $allowedTemplateRecordIds);
+        }
 
         if ($perPage !== null) {
             $page = max(1, (int) request()->input('page', 1));
-            $paginatedItems = $allEntries->forPage($page, $perPage)->values();
+            $headers = $query
+                ->with([
+                    'template:id,code,module,name',
+                    'creator:id,name,account',
+                    'media',
+                ])
+                ->orderByDesc('updated_at')
+                ->paginate($perPage, ['*'], 'page', $page);
 
-            return new LengthAwarePaginator(
-                $paginatedItems,
-                $allEntries->count(),
-                $perPage,
-                $page,
-                [
-                    'path' => request()->url(),
-                    'query' => request()->query(),
-                    'pageName' => 'page',
-                ]
+            $headers->setCollection(
+                $headers->getCollection()
+                    ->map(fn (ChecklistHeader $header) => $this->extractEntryFromHeader($header))
+                    ->filter(fn ($entry) => is_array($entry) && !empty($entry))
+                    ->values()
             );
+
+            return $headers;
         }
 
-        return $allEntries->all();
+        return $query
+            ->with('template:id,code,module,name')
+            ->orderByDesc('updated_at')
+            ->get()
+            ->map(fn (ChecklistHeader $header) => $this->extractEntryFromHeader($header))
+            ->filter(fn ($entry) => is_array($entry) && !empty($entry))
+            ->when($selectedDate !== '', fn ($entries) => $entries->filter(fn ($entry) => $this->matchesSelectedDateFilter($entry, $selectedDate)))
+            ->values()
+            ->all();
     }
 
-    private function applyChecklistDateSqlFilter($query, string $selectedDate, string $templateId, array $monthlyTemplates, array $monthlyDateValueTemplates): void
+    private function applyChecklistDateSqlFilter($query, string $selectedDate, string $templateId, array $monthlyTemplates, array $monthlyDateValueTemplates, array $weeklyTemplates, array $templateIdsByCode, array $allowedTemplateRecordIds): void
     {
         $year = date('Y', strtotime($selectedDate));
         $formattedDisplayDate = $this->formatChecklistDisplayDateForQuery($selectedDate);
         $monthKey = $this->resolveChecklistMonthKey($selectedDate);
-        $monthName = $this->resolveChecklistDisplayMonthName($selectedDate);
         $periodMatchTemplates = ['pengangkutan_sampah_pt_sier'];
+        $monthPrefix = substr($selectedDate, 0, 7);
+        $dateValues = array_values(array_filter([$selectedDate, $formattedDisplayDate], fn ($value) => is_string($value) && $value !== ''));
+        $headers = fn () => ChecklistHeader::query()
+            ->whereIn('template_id', $allowedTemplateRecordIds)
+            ->when($templateId !== '', fn ($query) => $query->where('template_id', $templateIdsByCode[$templateId] ?? 0));
+        $matchingHeaderIds = $headers()
+            ->where('period_type', 'date')
+            ->whereIn('period_value', $dateValues)
+            ->pluck('id')
+            ->all();
 
-        $query->where(function ($dateQuery) use ($selectedDate, $formattedDisplayDate, $templateId, $monthlyTemplates, $monthlyDateValueTemplates, $year, $monthKey, $monthName, $periodMatchTemplates) {
-            $dateQuery->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.date_value')) = ?", [$selectedDate]);
+        $periodDateIds = $headers()
+            ->where('period_type', 'period')
+            ->where(function ($periodValueQuery) use ($monthPrefix, $dateValues) {
+                $periodValueQuery
+                    ->where('period_value', 'like', $monthPrefix . '%')
+                    ->orWhereIn('period_value', $dateValues);
+            })
+            ->where(function ($jsonDateQuery) use ($selectedDate, $formattedDisplayDate) {
+                $jsonDateQuery->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.date_value')) = ?", [$selectedDate]);
 
-            if ($formattedDisplayDate !== null) {
-                $dateQuery->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.date')) = ?", [$formattedDisplayDate]);
-            }
+                if ($formattedDisplayDate !== null) {
+                    $jsonDateQuery->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.date')) = ?", [$formattedDisplayDate]);
+                }
+            })
+            ->pluck('id')
+            ->all();
+        $matchingHeaderIds = array_merge($matchingHeaderIds, $periodDateIds);
 
-            if ($templateId === '' || in_array($templateId, $monthlyTemplates, true)) {
-                $dateQuery->orWhere(function ($monthlyQuery) use ($year, $formattedDisplayDate, $monthKey, $monthName) {
-                    $monthlyQuery->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.year')) = ?", [$year]);
+        $weeklyTemplateIds = array_values(array_intersect(
+            array_filter(array_map(fn ($code) => $templateIdsByCode[$code] ?? null, $weeklyTemplates)),
+            $allowedTemplateRecordIds
+        ));
 
-                    if ($formattedDisplayDate !== null && $monthKey !== null) {
-                        $monthlyQuery->where(function ($nestedQuery) use ($formattedDisplayDate, $monthKey) {
-                            $nestedQuery
-                                ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.monthly_check_dates.{$monthKey}')) = ?", [$formattedDisplayDate])
-                                ->orWhereRaw("JSON_SEARCH(JSON_EXTRACT(payload_summary_json, '$.form.location_entries'), 'one', ?, NULL, '$.*.monthly_check_dates.{$monthKey}') IS NOT NULL", [$formattedDisplayDate])
-                                ->orWhereRaw("JSON_SEARCH(JSON_EXTRACT(payload_summary_json, '$.form.location_records'), 'one', ?, NULL, '$.*.monthly_check_dates.{$monthKey}') IS NOT NULL", [$formattedDisplayDate]);
-                        });
+        if ($weeklyTemplateIds && ($templateId === '' || in_array($templateId, $weeklyTemplates, true))) {
+            $weeklyDateIds = $headers()
+                ->whereIn('template_id', $weeklyTemplateIds)
+                ->where('period_type', 'week')
+                ->where(function ($jsonDateQuery) use ($selectedDate, $formattedDisplayDate) {
+                    $jsonDateQuery->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.date_value')) = ?", [$selectedDate]);
+
+                    if ($formattedDisplayDate !== null) {
+                        $jsonDateQuery->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.date')) = ?", [$formattedDisplayDate]);
                     }
-                });
-            }
+                })
+                ->pluck('id')
+                ->all();
+            $matchingHeaderIds = array_merge($matchingHeaderIds, $weeklyDateIds);
+        }
 
-            if ($templateId === '' || in_array($templateId, $monthlyDateValueTemplates, true)) {
-                $dateQuery->orWhere(function ($templateQuery) use ($monthlyDateValueTemplates, $selectedDate) {
-                    $templateQuery->whereHas('template', fn ($templateQuery) => $templateQuery->whereIn('code', $monthlyDateValueTemplates))
-                        ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.date_value')) = ?", [substr($selectedDate, 0, 7)]);
-                });
-            }
+        if ($templateId === '' || in_array($templateId, $monthlyTemplates, true)) {
+            $monthlyTemplateRecordIds = array_values(array_filter(array_map(
+                fn ($code) => $templateIdsByCode[$code] ?? null,
+                $monthlyTemplates
+            )));
 
-            if ($templateId === '' || in_array($templateId, $periodMatchTemplates, true)) {
-                $dateQuery->orWhere(function ($periodQuery) use ($periodMatchTemplates, $selectedDate) {
-                    $periodQuery->whereHas('template', fn ($templateQuery) => $templateQuery->whereIn('code', $periodMatchTemplates))
-                        ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.period')) = ?", [substr($selectedDate, 0, 7)]);
-                });
+            if ($monthlyTemplateRecordIds && $formattedDisplayDate !== null && $monthKey !== null) {
+                $monthlyDateIds = $headers()
+                    ->whereIn('template_id', $monthlyTemplateRecordIds)
+                    ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.year')) = ?", [$year])
+                    ->where(function ($nestedQuery) use ($formattedDisplayDate, $monthKey) {
+                        $nestedQuery
+                            ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(payload_summary_json, '$.form.monthly_check_dates.{$monthKey}')) = ?", [$formattedDisplayDate])
+                            ->orWhereRaw("JSON_SEARCH(JSON_EXTRACT(payload_summary_json, '$.form.location_entries'), 'one', ?, NULL, '$.*.monthly_check_dates.{$monthKey}') IS NOT NULL", [$formattedDisplayDate])
+                            ->orWhereRaw("JSON_SEARCH(JSON_EXTRACT(payload_summary_json, '$.form.location_records'), 'one', ?, NULL, '$.*.monthly_check_dates.{$monthKey}') IS NOT NULL", [$formattedDisplayDate]);
+                    })
+                    ->pluck('id')
+                    ->all();
+                $matchingHeaderIds = array_merge($matchingHeaderIds, $monthlyDateIds);
             }
-        });
+        }
+
+        if ($templateId === '' || in_array($templateId, $monthlyDateValueTemplates, true)) {
+            $monthlyValueTemplateRecordIds = array_values(array_filter(array_map(
+                fn ($code) => $templateIdsByCode[$code] ?? null,
+                $monthlyDateValueTemplates
+            )));
+
+            if ($monthlyValueTemplateRecordIds) {
+                $monthlyValueIds = $headers()
+                    ->whereIn('template_id', $monthlyValueTemplateRecordIds)
+                    ->where('period_value', 'like', $monthPrefix . '%')
+                    ->pluck('id')
+                    ->all();
+                $matchingHeaderIds = array_merge($matchingHeaderIds, $monthlyValueIds);
+            }
+        }
+
+        if ($templateId === '' || in_array($templateId, $periodMatchTemplates, true)) {
+            $periodMatchTemplateRecordIds = array_values(array_filter(array_map(
+                fn ($code) => $templateIdsByCode[$code] ?? null,
+                $periodMatchTemplates
+            )));
+
+            if ($periodMatchTemplateRecordIds) {
+                $periodMatchIds = $headers()
+                    ->whereIn('template_id', $periodMatchTemplateRecordIds)
+                    ->where('period_value', $monthPrefix)
+                    ->pluck('id')
+                    ->all();
+                $matchingHeaderIds = array_merge($matchingHeaderIds, $periodMatchIds);
+            }
+        }
+
+        $query->whereIn('checklist_headers.id', array_values(array_unique($matchingHeaderIds)));
     }
 
     private function resolveChecklistDisplayMonthName(string $date): ?string
@@ -2037,12 +2123,13 @@ class ChecklistEntryController extends Controller
     private function getChecklistTemplatePermissions($user): array
     {
         $permissions = [];
+        $accessRules = $this->accessRules();
 
         foreach ($this->getChecklistTemplatePermissionConfig() as $templateId => $actions) {
             $permissions[$templateId] = [];
 
             foreach ((array) $actions as $action => $rules) {
-                $permissions[$templateId][$action] = $this->accessRules()->allowsRules(
+                $permissions[$templateId][$action] = $accessRules->allowsRules(
                     $user,
                     (array) $rules
                 );
@@ -2052,10 +2139,10 @@ class ChecklistEntryController extends Controller
         return $permissions;
     }
 
-    private function getAllowedChecklistTemplateIds($user, string $action = 'view'): array
+    private function getAllowedChecklistTemplateIds($user, string $action = 'view', ?array $permissions = null): array
     {
         return array_values(array_keys(array_filter(
-            $this->getChecklistTemplatePermissions($user),
+            $permissions ?? $this->getChecklistTemplatePermissions($user),
             fn ($permissions) => !empty($permissions[$action])
         )));
     }

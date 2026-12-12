@@ -50,7 +50,7 @@ class ImplementedModuleCatalog
             'control.module' => ['label' => 'Module Control', 'uri' => '/control-panel/module-control'],
             'control.logs' => ['label' => 'Logs', 'uri' => '/control-panel/logs'],
             'control.access_rules' => ['label' => 'Access Rules', 'uri' => '/control-panel/access-rules'],
-            'control.database_backup' => ['label' => 'Database Backup', 'uri' => '/control-panel/database-backup'],
+            'control.database_backup.view' => ['label' => 'Database Backup', 'uri' => '/control-panel/database-backup'],
         ];
     }
 }

@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <h2 class="text-2xl font-bold">Products</h2>
@@ -16,7 +16,7 @@
           />
           <button
             type="button"
-            class="inline-flex items-center justify-center rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+            class="inline-flex items-center justify-center rounded bg-orange-500 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
             @click="triggerFileInput"
             :disabled="isUploadLoading"
           >
@@ -25,28 +25,27 @@
           </button>
           <input
             v-model="filters.search"
-            type="text"
+            type="search"
             placeholder="Search products..."
             class="rounded bg-slate-800 px-3 py-2 text-sm"
-            @input="onSearchInput"
           />
         </div>
       </div>
 
       <div
         v-if="uploadMessage"
-        :class="uploadMessage.type === 'success' ? 'mb-4 rounded border border-emerald-500 bg-emerald-900/40 p-3 text-sm text-emerald-300' : 'mb-4 rounded border border-rose-500 bg-rose-900/40 p-3 text-sm text-rose-300'"
+        :class="uploadMessage.type === 'success' ? 'mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800' : 'mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800'"
       >
         {{ uploadMessage.text }}
       </div>
 
       <div v-if="isUploadLoading" class="fixed inset-0 z-50 flex items-center justify-center bg-black/30">
         <div class="w-[320px] rounded-xl bg-white p-6 text-center shadow-xl">
-          <div class="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-blue-600"></div>
+          <div class="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-orange-500"></div>
           <p class="mb-3 text-lg font-semibold text-slate-900">{{ activeLoadingMessage }}</p>
           <div class="h-2 w-full overflow-hidden rounded-full bg-slate-200">
             <div
-              class="h-full bg-blue-600 transition-all duration-300 ease-out"
+              class="h-full bg-orange-500 transition-all duration-300 ease-out"
               :style="{ width: `${loadingProgress}%` }"
             ></div>
           </div>
@@ -78,11 +77,11 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-if="!products.data || products.data.length === 0" class="border-t border-slate-700">
+              <tr v-if="!localPaginator.data.length" class="border-t border-slate-700">
                 <td colspan="16" class="py-8 text-center text-slate-400">No products found.</td>
               </tr>
-              <tr v-for="(item, idx) in products.data" :key="item.id" class="border-t border-slate-700 text-sm">
-                <td class="py-2 pl-2 pr-3 text-slate-400">{{ (products.current_page - 1) * products.per_page + idx + 1 }}</td>
+              <tr v-for="(item, idx) in localPaginator.data" :key="item.id" class="border-t border-slate-700 text-sm">
+                <td class="py-2 pl-2 pr-3 text-slate-400">{{ (localPaginator.current_page - 1) * localPaginator.per_page + idx + 1 }}</td>
                 <td class="px-3 py-2">{{ item.customer || '-' }}</td>
                 <td class="px-3 py-2">{{ item.barcode || '-' }}</td>
                 <td class="px-3 py-2">{{ item.internal_reference || '-' }}</td>
@@ -104,7 +103,7 @@
         </div>
 
         <div class="mt-4">
-          <Pagination :paginator="products" :onPageChange="fetch" />
+          <Pagination :paginator="localPaginator" :onPageChange="goToPage" variant="light" />
         </div>
       </div>
     </div>
@@ -112,13 +111,16 @@
 </template>
 
 <script setup>
-import { reactive, computed, ref } from 'vue';
+import { reactive, computed, ref, toRef, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { paginateLocally } from '@/Utils/paginateLocally.js';
+import { matchesSearch } from '@/Utils/matchesSearch.js';
 
 const props = defineProps({
-  products: Object,
+  products: { type: Array, default: () => [] },
   filters: Object,
 });
 
@@ -126,6 +128,25 @@ const products = computed(() => props.products);
 const filters = reactive({
   search: props.filters?.search || '',
 });
+const debouncedSearch = useDebouncedValue(toRef(filters, 'search'));
+const currentPage = ref(1);
+const PAGE_SIZE = 10;
+
+const filteredProducts = computed(() => products.value.filter((product) =>
+  matchesSearch(
+    [product.name, product.internal_reference, product.barcode, product.customer, product.product_category],
+    debouncedSearch.value
+  )
+));
+const localPaginator = computed(() => paginateLocally(filteredProducts.value, currentPage.value, PAGE_SIZE));
+
+watch([debouncedSearch, products], () => {
+  currentPage.value = 1;
+});
+
+function goToPage(pageNumber) {
+  currentPage.value = pageNumber;
+}
 
 const fileInput = ref(null);
 const isUploadLoading = ref(false);
@@ -133,19 +154,6 @@ const uploadMessage = ref(null);
 const loadingMessage = ref('Memproses file...');
 const loadingProgress = ref(0);
 const activeLoadingMessage = computed(() => loadingMessage.value);
-
-let searchTimer = null;
-function onSearchInput() {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => fetch(), 300);
-}
-
-function fetch(page = 1) {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (page > 1) params.page = page;
-  router.get('/master-data/products', params, { preserveState: true, preserveScroll: true });
-}
 
 function formatNumber(v) {
   if (v === null || v === undefined || v === '') return '-';

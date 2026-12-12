@@ -16,19 +16,11 @@ class ProcurementCategoryController extends Controller
     {
         $this->rememberIndexUrl($request, 'procurement-categories');
 
-        $query = ProcurementCategory::query();
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where('name', 'like', "%{$search}%");
-        }
-
-        if ($request->filled('is_active')) {
-            $query->where('is_active', $request->input('is_active') === '1');
-        }
-
         return Inertia::render('MasterData/ProcurementCategory/Index', [
-            'categories' => $query->orderBy('name')->paginate(10)->withQueryString(),
+            'categories' => ProcurementCategory::query()
+                ->select(['id', 'name', 'is_active'])
+                ->orderBy('name')
+                ->get(),
             'filters' => $request->only(['search', 'is_active', 'page']),
         ]);
     }

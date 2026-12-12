@@ -124,7 +124,14 @@ export default [
             { key: "control.module", label: "Modul Control" },
             { key: "control.logs", label: "Logs" },
             { key: "control.access_rules", label: "Access Rules" },
-            { key: "control.database_backup", label: "Database Backup" },
+            {
+                key: "control.database_backup",
+                label: "Database Backup",
+                children: [
+                    { key: "control.database_backup.view", label: "View & Download" },
+                    { key: "control.database_backup.manage", label: "Manage Backups" },
+                ],
+            },
             { key: "control.tools", label: "Tools" },
         ],
     },

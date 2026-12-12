@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-2xl font-bold">Departments</h2>
         <Link href="/master-data/department/create" class="bg-indigo-600 px-4 py-2 rounded text-white">Add Department</Link>

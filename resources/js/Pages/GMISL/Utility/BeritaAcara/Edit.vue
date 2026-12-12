@@ -1,15 +1,15 @@
 <template>
   <AppLayout>
-    <div class="max-w-5xl space-y-4 p-4 md:p-6">
+    <div class="gmisl-utility-page gmisl-utility-form max-w-5xl space-y-4 p-4 text-slate-800 md:p-6">
       <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 class="text-2xl font-bold">Edit Berita Acara</h2>
-          <p class="text-slate-400 text-sm">Ubah data Berita Acara.</p>
+          <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Edit Berita Acara</h2>
+          <p class="mt-1 text-sm text-slate-500">Ubah data Berita Acara.</p>
         </div>
-        <Link :href="`/gmisl/utility/berita-acara/${item.id}`" class="text-indigo-400 hover:underline text-sm">← Back to Detail</Link>
+        <Link :href="`/gmisl/utility/berita-acara/${item.id}`" class="text-sm font-semibold text-orange-600 hover:text-orange-700">← Back to Detail</Link>
       </div>
 
-      <div class="rounded-lg border border-slate-700 bg-slate-800 p-4">
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
         <form @submit.prevent="submit" class="space-y-4">
           <div class="w-full md:max-w-[640px]">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -117,10 +117,10 @@
                   :options="customers"
                   option-value="id"
                   option-label="name"
+                  variant="light"
                   placeholder=" "
                   empty-label="Pilih customer"
-                  input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-                  button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+                  input-class="w-full pl-3 pr-10 pt-5 pb-2 rounded-lg"
                 />
                 <label
                   :class="[
@@ -142,10 +142,10 @@
                   :options="departments"
                   option-value="id"
                   option-label="name"
+                  variant="light"
                   placeholder=" "
                   empty-label="Pilih divisi"
-                  input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-                  button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+                  input-class="w-full pl-3 pr-10 pt-5 pb-2 rounded-lg"
                 />
                 <label
                   :class="[

@@ -1,99 +1,233 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
-      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <h2 class="text-2xl font-bold">Tickets</h2>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:items-center">
-          <input v-model="filters.search" @input="onSearchInput" placeholder="Search tickets..." class="w-full px-3 py-2 rounded bg-slate-800 text-sm lg:w-auto" />
-          <select v-model="filters.status" @change="fetch" class="w-full px-3 py-2 rounded bg-slate-800 text-sm lg:w-auto">
-            <option value="">All Statuses</option>
-            <option value="Open">Open</option>
-            <option value="In Progress">In Progress</option>
-            <option value="On Hold">On Hold</option>
-            <option value="Resolved">Resolved</option>
-            <option value="Closed">Closed</option>
-          </select>
-          <div class="w-full lg:w-48">
+    <div class="ticket-list-page space-y-4 p-4 md:p-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-3">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-500 text-white shadow-sm">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 7.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18V9a1.5 1.5 0 0 1 1.5-1.5Z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7.5V6a4 4 0 0 1 8 0v1.5M3 12h18m-12 0v1.5m6-1.5v1.5" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Tickets</h1>
+            <p class="mt-0.5 text-xs text-slate-500 sm:text-sm">
+              Kelola laporan kendala dan pantau deadline penyelesaian tiket.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="inline-flex h-[38px] items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
+          @click="showCreateModal = true"
+        >
+          <span aria-hidden="true" class="text-lg leading-none">+</span>
+          New Ticket
+        </button>
+      </div>
+
+      <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <div class="grid grid-cols-1 items-end gap-3 md:grid-cols-12">
+          <div class="relative min-w-0 md:col-span-4">
+            <label for="ticket-search" class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Search
+            </label>
+            <svg class="pointer-events-none absolute left-3 top-[34px] h-4 w-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path stroke-linecap="round" d="m16 16 4 4" />
+            </svg>
+            <input
+              id="ticket-search"
+              v-model="filters.search"
+              type="text"
+              placeholder="Cari ID tiket, judul, atau requester..."
+              class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 pl-9 pr-9 text-xs font-medium text-slate-800 placeholder:text-slate-400 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+            />
+            <button
+              v-if="filters.search"
+              type="button"
+              class="absolute right-2 top-[32px] rounded p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Hapus pencarian"
+              @click="clearSearch"
+            >
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <div class="min-w-0 md:col-span-3">
+            <label for="ticket-status" class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Status
+            </label>
             <SearchableSelect
+              id="ticket-status"
+              v-model="filters.status"
+              :options="statusOptions"
+              option-value="value"
+              option-label="label"
+              placeholder="All Statuses"
+              variant="light"
+              keep-rounded
+              :show-empty-option="false"
+              input-class="!h-[38px] rounded-lg border-slate-300 bg-slate-50/70 text-xs font-medium text-slate-800 hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="!border-slate-300 !bg-slate-50/70 hover:!bg-white"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+            >
+              <template #actions="{ open, openAll, toggleOpen }">
+                <button
+                  type="button"
+                  class="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-slate-700"
+                  :aria-expanded="open"
+                  aria-label="Tampilkan daftar status"
+                  @click.stop="open ? toggleOpen() : openAll()"
+                >
+                  <svg class="h-3.5 w-3.5 transition-transform" :class="open && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </template>
+            </SearchableSelect>
+          </div>
+          <div class="min-w-0 md:col-span-3">
+            <label for="ticket-department-filter" class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              Department
+            </label>
+            <SearchableSelect
+              id="ticket-department-filter"
               v-model="filters.department_id"
               :options="departments"
               option-value="id"
               option-label="name"
+              :option-search-fields="['code']"
               placeholder="All Departments"
               empty-label="All Departments"
-              input-class="bg-slate-800 text-sm"
-              @update:modelValue="fetch"
-            />
+              variant="light"
+              keep-rounded
+              :show-empty-option="false"
+              input-class="!h-[38px] rounded-lg border-slate-300 bg-slate-50/70 text-xs font-medium text-slate-800 hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="!border-slate-300 !bg-slate-50/70 hover:!bg-white"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+            >
+              <template #actions="{ open, openAll, toggleOpen, clearAndOpen }">
+                <div class="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5">
+                  <button
+                    v-if="filters.department_id !== null && filters.department_id !== undefined && filters.department_id !== ''"
+                    type="button"
+                    class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                    aria-label="Hapus pilihan departemen"
+                    @click.stop="clearAndOpen"
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                    :aria-expanded="open"
+                    aria-label="Tampilkan daftar departemen"
+                    @click.stop="open ? toggleOpen() : openAll()"
+                  >
+                    <svg class="h-3.5 w-3.5 transition-transform" :class="open && 'rotate-180'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </div>
+              </template>
+            </SearchableSelect>
           </div>
-          <Link href="/tickets/create" class="inline-flex items-center justify-center bg-indigo-600 px-4 py-2 rounded text-white">New Ticket</Link>
+          <button
+            type="button"
+            class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 md:col-span-2"
+            @click="resetFilters"
+          >
+            Reset Filter
+          </button>
         </div>
       </div>
 
-      <div class="bg-slate-800 rounded p-4">
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="hidden overflow-x-auto lg:block">
-        <table class="w-full table-auto">
-          <thead>
-            <tr class="text-left text-slate-400">
-              <th class="py-2">#</th>
-              <th>Image</th>
-              <th>Title</th>
-              <th>Requested By</th>
-              <th>Created At</th>
-              <th>Status</th>
-              <th>Deadline</th>
-              <th>Resolve Deadline</th>
-              <th>Department</th>
-              <th>Assigned To</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="ticket in tickets.data" :key="ticket.id" class="border-t border-slate-700">
-              <td class="py-3">{{ ticket.ticket_number }}</td>
-              <td>
-                <div v-if="ticket.attachments && ticket.attachments.length > 0" class="cursor-pointer">
-                  <img 
-                    :src="ticket.attachments[0].url" 
-                    class="w-12 h-12 object-cover rounded"
-                    @click="viewImage(ticket.attachments[0].url)"
-                  />
-                </div>
-                <div v-else class="w-12 h-12 bg-slate-700 rounded flex items-center justify-center text-xs">-</div>
-              </td>
-              <td>{{ ticket.title }}</td>
-              <td>{{ ticket.creator?.name || '-' }}</td>
-              <td>{{ formatDateTime(ticket.created_at) }}</td>
-              <td>
-                <span :class="getStatusClass(ticket.status)">
-                  {{ ticket.status.replace(/_/g, ' ').toUpperCase() }}
-                </span>
-              </td>
-              <td :class="getDeadlineColorClass(ticket.deadline)">
-                {{ ticket.deadline ? new Date(ticket.deadline).toLocaleDateString() : '-' }}
-              </td>
-              <td :class="getResolveDeadlineColorClass(ticket.resolve_deadline)">
-                {{ ticket.resolve_deadline ? new Date(ticket.resolve_deadline).toLocaleDateString() : '-' }}
-              </td>
-              <td>{{ ticket.department?.name || '-' }}</td>
-              <td>{{ ticket.assignee?.name || '-' }}</td>
-              <td class="text-right">
-                <Link :href="`/tickets/${ticket.id}`" class="text-indigo-400">View</Link>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+          <table class="min-w-full border-collapse text-left text-xs whitespace-nowrap">
+            <thead>
+              <tr class="bg-[#233D4C] text-[10px] font-bold uppercase tracking-wider text-white">
+                <th class="border-r border-white/15 px-3.5 py-3"># Ticket ID</th>
+                <th class="w-16 border-r border-white/15 px-3 py-3 text-center">Image</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Title</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Requested By</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Created At</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Status</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Deadline</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Resolve Deadline</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Department</th>
+                <th class="border-r border-white/15 px-3.5 py-3">Assigned To</th>
+                <th class="px-3.5 py-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              <tr
+                v-for="ticket in visibleTickets"
+                :key="ticket.id"
+                class="text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <td class="border-r border-slate-200 px-3.5 py-2.5 font-mono font-semibold text-[#233D4C]">
+                  {{ ticket.ticket_number }}
+                </td>
+                <td class="border-r border-slate-200 px-3 py-2 text-center">
+                  <div v-if="ticket.attachments && ticket.attachments.length > 0 && ticket.attachments[0].url" class="mx-auto h-8 w-10 cursor-pointer overflow-hidden rounded-md border border-slate-300 bg-slate-100 transition hover:ring-2 hover:ring-orange-400" @click="viewImage(ticket.attachments[0].url)">
+                    <img
+                      :src="ticket.attachments[0].thumbnail_url || ticket.attachments[0].url"
+                      alt="Ticket attachment"
+                      class="h-full w-full object-cover"
+                      width="40"
+                      height="32"
+                      decoding="async"
+                      :loading="(ticket.attachments[0].thumbnail_url || ticket.attachments[0].url) === firstImageUrl ? 'eager' : 'lazy'"
+                      :fetchpriority="(ticket.attachments[0].thumbnail_url || ticket.attachments[0].url) === firstImageUrl ? 'high' : 'auto'"
+                    />
+                  </div>
+                  <div v-else class="mx-auto flex h-8 w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-slate-400">-</div>
+                </td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5 font-semibold text-slate-900">{{ ticket.title }}</td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5">{{ ticket.creator?.name || '-' }}</td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5 font-mono text-slate-500">{{ formatDateTime(ticket.created_at) }}</td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5">
+                  <span :class="getStatusClass(ticket.status)">
+                    {{ ticket.status.replace(/_/g, ' ').toUpperCase() }}
+                  </span>
+                </td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5 font-mono" :class="getDeadlineColorClass(ticket.deadline)">
+                  {{ ticket.deadline ? new Date(ticket.deadline).toLocaleDateString() : '-' }}
+                </td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5 font-mono" :class="getResolveDeadlineColorClass(ticket.resolve_deadline)">
+                  {{ ticket.resolve_deadline ? new Date(ticket.resolve_deadline).toLocaleDateString() : '-' }}
+                </td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5">
+                  <span class="rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {{ ticket.department?.name || '-' }}
+                  </span>
+                </td>
+                <td class="border-r border-slate-200 px-3.5 py-2.5">{{ ticket.assignee?.name || '-' }}</td>
+                <td class="px-3.5 py-2.5 text-center">
+                  <Link :href="`/tickets/${ticket.id}`" class="font-semibold text-orange-600 hover:text-orange-700">View</Link>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
 
         <div class="space-y-3 lg:hidden">
           <div
-            v-for="ticket in tickets.data"
+            v-for="ticket in visibleTickets"
             :key="ticket.id"
-            class="rounded-lg border border-slate-700 bg-slate-900/60 p-4"
+            class="rounded-lg border border-slate-200 bg-white p-4 text-slate-800 shadow-sm"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <div class="text-xs text-slate-400">{{ ticket.ticket_number }}</div>
-                <div class="truncate font-semibold">{{ ticket.title }}</div>
+                <div class="text-xs font-mono text-slate-500">{{ ticket.ticket_number }}</div>
+                <div class="truncate font-semibold text-slate-900">{{ ticket.title }}</div>
               </div>
               <span :class="getStatusClass(ticket.status)">
                 {{ ticket.status.replace(/_/g, ' ').toUpperCase() }}
@@ -102,139 +236,184 @@
 
             <div class="mt-3 grid grid-cols-[48px_1fr] gap-3">
               <div>
-                <div v-if="ticket.attachments && ticket.attachments.length > 0" class="cursor-pointer">
+                <div v-if="ticket.attachments && ticket.attachments.length > 0 && ticket.attachments[0].url" class="cursor-pointer">
                   <img
-                    :src="ticket.attachments[0].url"
-                    class="h-12 w-12 rounded object-cover"
+                    :src="ticket.attachments[0].thumbnail_url || ticket.attachments[0].url"
+                    alt="Ticket attachment"
+                    class="h-12 w-12 rounded border border-slate-200 object-cover"
+                    width="48"
+                    height="48"
+                    decoding="async"
+                    :loading="(ticket.attachments[0].thumbnail_url || ticket.attachments[0].url) === firstImageUrl ? 'eager' : 'lazy'"
+                    :fetchpriority="(ticket.attachments[0].thumbnail_url || ticket.attachments[0].url) === firstImageUrl ? 'high' : 'auto'"
                     @click="viewImage(ticket.attachments[0].url)"
                   />
                 </div>
-                <div v-else class="flex h-12 w-12 items-center justify-center rounded bg-slate-700 text-xs">-</div>
+                <div v-else class="flex h-12 w-12 items-center justify-center rounded border border-slate-200 bg-slate-100 text-xs text-slate-400">-</div>
               </div>
 
               <div class="space-y-1 text-sm">
-                <div><span class="text-slate-400">Requested By:</span> {{ ticket.creator?.name || '-' }}</div>
-                <div><span class="text-slate-400">Created At:</span> {{ formatDateTime(ticket.created_at) }}</div>
-                <div><span class="text-slate-400">Department:</span> {{ ticket.department?.name || '-' }}</div>
-                <div><span class="text-slate-400">Assigned To:</span> {{ ticket.assignee?.name || '-' }}</div>
+                <div><span class="text-slate-500">Requested By:</span> {{ ticket.creator?.name || '-' }}</div>
+                <div><span class="text-slate-500">Created At:</span> {{ formatDateTime(ticket.created_at) }}</div>
+                <div><span class="text-slate-500">Department:</span> {{ ticket.department?.name || '-' }}</div>
+                <div><span class="text-slate-500">Assigned To:</span> {{ ticket.assignee?.name || '-' }}</div>
                 <div :class="getDeadlineColorClass(ticket.deadline)">
-                  <span class="text-slate-400">Deadline:</span>
+                  <span class="text-slate-500">Deadline:</span>
                   {{ ticket.deadline ? new Date(ticket.deadline).toLocaleDateString() : '-' }}
                 </div>
                 <div :class="getResolveDeadlineColorClass(ticket.resolve_deadline)">
-                  <span class="text-slate-400">Resolve Deadline:</span>
+                  <span class="text-slate-500">Resolve Deadline:</span>
                   {{ ticket.resolve_deadline ? new Date(ticket.resolve_deadline).toLocaleDateString() : '-' }}
                 </div>
               </div>
             </div>
 
             <div class="mt-3 flex justify-end">
-              <Link :href="`/tickets/${ticket.id}`" class="text-indigo-400">View</Link>
+              <Link :href="`/tickets/${ticket.id}`" class="font-semibold text-orange-600 hover:text-orange-700">View ticket</Link>
             </div>
           </div>
         </div>
 
-        <div v-if="!tickets.data || tickets.data.length === 0" class="text-center py-8 text-slate-400">
+        <div v-if="filteredTickets.length === 0" class="px-4 py-10 text-center text-sm text-slate-500">
           No tickets found.
         </div>
 
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div class="text-sm text-slate-400">
-            Showing {{ tickets.from || 0 }} to {{ tickets.to || 0 }} of {{ tickets.total || 0 }} tickets
+        <div class="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            Showing {{ displayFrom }} to {{ displayTo }} of {{ filteredTickets.length }} tickets
           </div>
-          <Pagination :paginator="tickets" :onPageChange="goToPage" />
+          <Pagination variant="light" :paginator="localPaginator" :onPageChange="goToPage" />
         </div>
       </div>
 
       <!-- Image Preview Modal -->
-      <div v-if="showImageModal" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50" @click="showImageModal = false">
+      <div v-if="showImageModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/80" @click="showImageModal = false">
         <div class="max-w-3xl" @click.stop>
           <img :src="previewImage" class="max-h-screen w-auto" />
         </div>
       </div>
+
+      <CreateTicketModal
+        :show="showCreateModal"
+        :departments="createDepartments"
+        @close="showCreateModal = false"
+      />
     </div>
   </AppLayout>
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, toRef, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
-import { router } from '@inertiajs/vue3';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import Pagination from '@/Components/Pagination.vue';
+import CreateTicketModal from '@/Components/Tickets/CreateTicketModal.vue';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
 
-const props = defineProps({ 
-  tickets: Object, 
+const props = defineProps({
+  tickets: Array,
   departments: Array,
+  createDepartments: Array,
   filters: Object 
 });
 
-const tickets = computed(() => props.tickets || {});
+const statusOptions = [
+  { value: '', label: 'All Statuses' },
+  { value: 'Open', label: 'Open' },
+  { value: 'In Progress', label: 'In Progress' },
+  { value: 'On Hold', label: 'On Hold' },
+  { value: 'Resolved', label: 'Resolved' },
+  { value: 'Closed', label: 'Closed' },
+];
+
+const tickets = computed(() => props.tickets || []);
+const currentPage = ref(Number(props.filters?.page) || 1);
+const PAGE_SIZE = 10;
+const firstImageUrl = computed(() => {
+  for (const ticket of visibleTickets.value) {
+    const attachment = ticket.attachments?.[0];
+    const url = attachment?.thumbnail_url || attachment?.url;
+    if (url) return url;
+  }
+
+  return null;
+});
 
 const filters = reactive({
   search: props.filters.search || '',
   status: props.filters.status || '',
   department_id: props.filters.department_id || '',
 });
+const debouncedSearch = useDebouncedValue(toRef(filters, 'search'));
+const filteredTickets = computed(() => {
+  const search = debouncedSearch.value.trim().toLowerCase();
+  const status = filters.status.trim().toLowerCase().replace(/_/g, ' ');
+  const departmentId = String(filters.department_id || '');
+
+  return tickets.value.filter((ticket) => {
+    const matchesSearch = !search || [
+      ticket.ticket_number,
+      ticket.title,
+      ticket.description,
+      ticket.creator?.name,
+    ].some((value) => String(value || '').toLowerCase().includes(search));
+    const matchesStatus = !status || String(ticket.status || '').toLowerCase().replace(/_/g, ' ') === status;
+    const matchesDepartment = !departmentId || String(ticket.department_id || '') === departmentId;
+
+    return matchesSearch && matchesStatus && matchesDepartment;
+  });
+});
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredTickets.value.length / PAGE_SIZE)));
+const visibleTickets = computed(() => filteredTickets.value.slice(
+  (currentPage.value - 1) * PAGE_SIZE,
+  currentPage.value * PAGE_SIZE,
+));
+const localPaginator = computed(() => ({
+  current_page: currentPage.value,
+  last_page: pageCount.value,
+}));
+const displayFrom = computed(() => filteredTickets.value.length ? (currentPage.value - 1) * PAGE_SIZE + 1 : 0);
+const displayTo = computed(() => Math.min(currentPage.value * PAGE_SIZE, filteredTickets.value.length));
+
+watch([debouncedSearch, () => filters.status, () => filters.department_id], () => {
+  currentPage.value = 1;
+});
+watch(pageCount, (lastPage) => {
+  if (currentPage.value > lastPage) currentPage.value = lastPage;
+}, { immediate: true });
 
 const showImageModal = ref(false);
+const showCreateModal = ref(false);
 const previewImage = ref('');
 
-let searchTimer = null;
-function onSearchInput() {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => fetch(), 350);
+function resetFilters() {
+  filters.search = '';
+  filters.status = '';
+  filters.department_id = '';
+  currentPage.value = 1;
 }
 
-function fetch() {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.department_id) params.department_id = filters.department_id;
-  router.get('/tickets', params, { preserveState: true, preserveScroll: true });
+function clearSearch() {
+  filters.search = '';
+  currentPage.value = 1;
 }
 
 function goToPage(pageNum) {
-  const currentPage = tickets.value.current_page || 1;
-  const lastPage = tickets.value.last_page || 1;
-  if (pageNum < 1 || pageNum > lastPage || pageNum === currentPage) return;
-
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.department_id) params.department_id = filters.department_id;
-  router.get('/tickets', { ...params, page: pageNum }, { preserveState: true, preserveScroll: true });
+  if (pageNum < 1 || pageNum > pageCount.value || pageNum === currentPage.value) return;
+  currentPage.value = pageNum;
 }
-
-function next() {
-  if (tickets.value.next_page_url) goToPage((tickets.value.current_page || 1) + 1);
-}
-
-function prev() {
-  if (tickets.value.prev_page_url) goToPage((tickets.value.current_page || 1) - 1);
-}
-
-const pageNumbers = computed(() => {
-  const current = tickets.value.current_page || 1;
-  const last = tickets.value.last_page || 1;
-  const spread = 2;
-  const start = Math.max(1, current - spread);
-  const end = Math.min(last, current + spread);
-  const pages = [];
-  for (let i = start; i <= end; i++) pages.push(i);
-  return pages;
-});
 
 function getStatusClass(status) {
   const colors = {
-    'Open': 'bg-blue-600 text-white px-2 py-1 rounded text-xs',
-    'In Progress': 'bg-yellow-600 text-white px-2 py-1 rounded text-xs',
-    'On Hold': 'bg-orange-600 text-white px-2 py-1 rounded text-xs',
-    'Resolved': 'bg-purple-600 text-white px-2 py-1 rounded text-xs',
-    'Closed': 'bg-green-600 text-white px-2 py-1 rounded text-xs',
+    open: 'bg-sky-50 text-sky-700 border-sky-200',
+    'in progress': 'bg-amber-50 text-amber-700 border-amber-200',
+    'on hold': 'bg-orange-50 text-orange-700 border-orange-200',
+    resolved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    closed: 'bg-slate-100 text-slate-700 border-slate-200',
   };
-  return colors[status] || 'bg-slate-600 text-white px-2 py-1 rounded text-xs';
+  const normalizedStatus = String(status || '').replace(/_/g, ' ').toLowerCase();
+  return `inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold tracking-wide ${colors[normalizedStatus] || 'border-slate-200 bg-slate-100 text-slate-700'}`;
 }
 
 function getDeadlineColorClass(deadline) {
@@ -243,9 +422,9 @@ function getDeadlineColorClass(deadline) {
   const deadlineDate = new Date(deadline);
   const daysLeft = Math.ceil((deadlineDate - today) / (1000 * 60 * 60 * 24));
   
-  if (daysLeft < 0) return 'text-red-400 font-bold'; // Overdue
-  if (daysLeft <= 2) return 'text-yellow-400 font-bold'; // Within 2 days
-  return 'text-green-400'; // Safe
+  if (daysLeft < 0) return 'font-semibold text-rose-700';
+  if (daysLeft <= 2) return 'font-semibold text-amber-700';
+  return 'text-emerald-700';
 }
 
 function getResolveDeadlineColorClass(deadline) {

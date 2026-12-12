@@ -8,8 +8,8 @@ use App\Models\TicketAttachment;
 use App\Models\Department;
 use App\Models\User;
 use App\Models\Position;
+use App\Services\TicketImageService;
 use App\Support\AccessRuleService;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
@@ -77,29 +77,14 @@ class TicketController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index(Request $request)
+    public function index(Request $request, TicketImageService $imageService)
     {
         $this->rememberIndexUrl($request, 'tickets');
 
         $query = Ticket::query()->with(['creator', 'assignee', 'department', 'attachments']);
 
         // Filters
-        $search = request('search');
-        $status = request('status');
         $deadline = request('deadline');
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                  ->orWhere('ticket_number', 'like', "%{$search}%")
-                  ->orWhere('description', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter status - only apply if status is not empty
-        if (!empty($status)) {
-            $query->where('status', $status);
-        }
 
         if ($deadline) {
             $query->where('deadline', $deadline);
@@ -109,18 +94,14 @@ class TicketController extends Controller
             $query->where('assigned_to', $assignedTo);
         }
 
-        if ($departmentId = request('department_id')) {
-            $query->where('department_id', $departmentId);
-        }
-
         $currentUserId = Auth::id();
         $currentUser = Auth::user();
         $canViewAllManagedDepartments = $this->accessRules()->canViewAllDepartments($currentUser, self::ACCESS_MODULE, 'manage_department');
+        $viewOnlyDeptIds = $currentUser ? $this->getViewOnlyDepartmentIds($currentUser) : [];
 
         // Restrict visibility: creator OR assignee OR department manager (except for admins)
         if ($currentUserId && !$canViewAllManagedDepartments) {
             $managedDeptIds = $this->getManagedDepartmentIds($currentUserId);
-            $viewOnlyDeptIds = $this->getViewOnlyDepartmentIds($currentUser);
             $visibleDepartmentIds = array_values(array_unique(array_merge($managedDeptIds, $viewOnlyDeptIds)));
 
             $query->where(function ($q) use ($currentUserId, $visibleDepartmentIds) {
@@ -139,8 +120,13 @@ class TicketController extends Controller
         $tickets = $query
             ->orderByRaw('CASE WHEN deadline_request IS NOT NULL AND deadline_approved IS NULL THEN 0 ELSE 1 END')
             ->orderBy('created_at', 'desc')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
+
+        foreach ($tickets as $ticket) {
+            foreach ($ticket->attachments as $attachment) {
+                $imageService->ensureDisplayVariants($attachment->path);
+            }
+        }
 
         // include departments for filter
         $departments = Department::active()->select('id', 'name', 'code')->get();
@@ -152,6 +138,10 @@ class TicketController extends Controller
             'tickets' => $tickets,
             'filters' => request()->only(['search', 'status', 'deadline', 'assigned_to', 'department_id', 'page']),
             'departments' => $departments,
+            'createDepartments' => Department::active()
+                ->when($viewOnlyDeptIds !== [], fn ($query) => $query->whereNotIn('id', $viewOnlyDeptIds))
+                ->select('id', 'name', 'code')
+                ->get(),
             'users' => $users,
         ]);
     }
@@ -174,7 +164,7 @@ class TicketController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, TicketImageService $imageService)
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
@@ -183,7 +173,7 @@ class TicketController extends Controller
             'department_id' => 'required|exists:departments,id',
             'assigned_to' => 'nullable|exists:users,id',
             'attachments' => 'nullable|array',
-            'attachments.*' => 'file|image|max:5120',
+            'attachments.*' => 'file|image|mimes:jpg,jpeg,png,bmp,gif,webp,avif|max:5120',
         ]);
 
         abort_if(in_array((int) $data['department_id'], $this->getViewOnlyDepartmentIds(Auth::user()), true), 403);
@@ -197,13 +187,10 @@ class TicketController extends Controller
         // Handle attachments
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('tickets/' . $ticket->id, 'public');
-                $ticket->attachments()->create([
+                $image = $imageService->store($file, (int) $ticket->id);
+                $ticket->attachments()->create(array_merge([
                     'filename' => $file->getClientOriginalName(),
-                    'path' => $path,
-                    'mime_type' => $file->getClientMimeType(),
-                    'size' => $file->getSize(),
-                ]);
+                ], $image));
             }
         }
 
@@ -214,7 +201,7 @@ class TicketController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Ticket $ticket)
+    public function show(Ticket $ticket, TicketImageService $imageService)
     {
         $this->authorizeTicketReadVisibility($ticket);
         $ticket->load(['creator', 'assignee']);
@@ -236,17 +223,22 @@ class TicketController extends Controller
         // Check if current user is the creator
         $isCreator = $ticket->isCreator(Auth::id());
         $hasRegularVisibility = $this->canViewTicket($ticket, Auth::user());
+        $ticket->load([
+            'creator',
+            'assignee',
+            'department',
+            'resolvedBy',
+            'closedBy',
+            'attachments',
+            'comments.user',
+        ]);
+
+        foreach ($ticket->attachments as $attachment) {
+            $imageService->ensureDisplayVariants($attachment->path);
+        }
 
         return Inertia::render('GMISL/Utility/Tickets/Show', [
-            'ticket' => $ticket->load([
-                'creator',
-                'assignee',
-                'department',
-                'resolvedBy',
-                'closedBy',
-                'attachments',
-                'comments.user',
-            ]),
+            'ticket' => $ticket,
             'authUser' => [
                 'id' => Auth::id(),
                 'name' => Auth::user()->name,
@@ -309,7 +301,7 @@ class TicketController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, Ticket $ticket)
+    public function update(Request $request, Ticket $ticket, TicketImageService $imageService)
     {
         $this->authorizeTicketVisibility($ticket);
 
@@ -326,6 +318,8 @@ class TicketController extends Controller
             'status' => 'nullable|in:Open,In Progress,On Hold,Resolved,Closed',
             'department_id' => 'nullable|exists:departments,id',
             'assigned_to' => 'nullable|exists:users,id',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|image|mimes:jpg,jpeg,png,bmp,gif,webp,avif|max:5120',
         ]);
 
         // If changing status from Resolved to In Progress (rejecting resolution), clear resolution notes
@@ -340,13 +334,10 @@ class TicketController extends Controller
         // Handle additional attachments uploaded during edit
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $path = $file->store('tickets/' . $ticket->id, 'public');
-                $ticket->attachments()->create([
+                $image = $imageService->store($file, (int) $ticket->id);
+                $ticket->attachments()->create(array_merge([
                     'filename' => $file->getClientOriginalName(),
-                    'path' => $path,
-                    'mime_type' => $file->getClientMimeType(),
-                    'size' => $file->getSize(),
-                ]);
+                ], $image));
             }
         }
 
@@ -388,12 +379,16 @@ class TicketController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Request $request, Ticket $ticket)
+    public function destroy(Request $request, Ticket $ticket, TicketImageService $imageService)
     {
         $this->authorizeTicketVisibility($ticket);
 
         if (!Auth::user()?->is_admin) {
             return redirect()->back()->withErrors(['error' => 'Only admin can delete tickets.']);
+        }
+
+        foreach ($ticket->attachments as $attachment) {
+            $imageService->deleteStoredFiles($attachment->path);
         }
 
         $ticket->delete();
@@ -404,7 +399,7 @@ class TicketController extends Controller
     /**
      * Delete an attachment from a ticket.
      */
-    public function destroyAttachment(Ticket $ticket, TicketAttachment $attachment)
+    public function destroyAttachment(Ticket $ticket, TicketAttachment $attachment, TicketImageService $imageService)
     {
         $this->authorizeTicketVisibility($ticket);
 
@@ -417,8 +412,7 @@ class TicketController extends Controller
             abort(404);
         }
 
-        // delete file from storage
-        Storage::disk('public')->delete($attachment->path);
+        $imageService->deleteStoredFiles($attachment->path);
         $attachment->delete();
 
         return redirect()->back()->with('success', 'Attachment deleted');
@@ -427,7 +421,7 @@ class TicketController extends Controller
     /**
      * Replace an existing attachment with a new uploaded file.
      */
-    public function replaceAttachment(Request $request, Ticket $ticket, TicketAttachment $attachment)
+    public function replaceAttachment(Request $request, Ticket $ticket, TicketAttachment $attachment, TicketImageService $imageService)
     {
         $this->authorizeTicketVisibility($ticket);
 
@@ -436,21 +430,17 @@ class TicketController extends Controller
         }
 
         $data = $request->validate([
-            'file' => 'required|image|max:5120',
+            'file' => 'required|image|mimes:jpg,jpeg,png,bmp,gif,webp,avif|max:5120',
         ]);
-
-        // remove old file
-        Storage::disk('public')->delete($attachment->path);
 
         $file = $request->file('file');
-        $path = $file->store('tickets/' . $ticket->id, 'public');
+        $image = $imageService->store($file, (int) $ticket->id, 'file');
+        $oldPath = $attachment->path;
 
-        $attachment->update([
+        $attachment->update(array_merge([
             'filename' => $file->getClientOriginalName(),
-            'path' => $path,
-            'mime_type' => $file->getClientMimeType(),
-            'size' => $file->getSize(),
-        ]);
+        ], $image));
+        $imageService->deleteStoredFiles($oldPath);
 
         return redirect()->back()->with('success', 'Attachment replaced');
     }
@@ -527,7 +517,7 @@ class TicketController extends Controller
      * Auto-set resolve_deadline to today when resolved.
      * Optional attachment can be uploaded as proof of completion.
      */
-    public function resolve(Request $request, Ticket $ticket)
+    public function resolve(Request $request, Ticket $ticket, TicketImageService $imageService)
     {
         $this->authorizeTicketVisibility($ticket);
 
@@ -548,7 +538,7 @@ class TicketController extends Controller
 
         $data = $request->validate([
             'resolution_notes' => 'required|string|min:10',
-            'attachment' => 'nullable|file|image|max:5120',
+            'attachment' => 'nullable|file|image|mimes:jpg,jpeg,png,bmp,gif,webp,avif|max:5120',
         ]);
 
         $ticket->update([
@@ -562,13 +552,10 @@ class TicketController extends Controller
         // Handle optional attachment upload
         if ($request->hasFile('attachment')) {
             $file = $request->file('attachment');
-            $path = $file->store('tickets/' . $ticket->id, 'public');
-            $ticket->attachments()->create([
+            $image = $imageService->store($file, (int) $ticket->id, 'attachment');
+            $ticket->attachments()->create(array_merge([
                 'filename' => $file->getClientOriginalName(),
-                'path' => $path,
-                'mime_type' => $file->getClientMimeType(),
-                'size' => $file->getSize(),
-            ]);
+            ], $image));
         }
 
         return redirect()->back()->with('success', 'Ticket resolved successfully.');

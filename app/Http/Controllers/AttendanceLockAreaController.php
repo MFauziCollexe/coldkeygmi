@@ -18,16 +18,10 @@ class AttendanceLockAreaController extends Controller
         $search = trim((string) $request->input('search', ''));
 
         $areas = AttendanceLockArea::query()
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($subQuery) use ($search) {
-                    $subQuery->where('name', 'like', "%{$search}%")
-                        ->orWhere('description', 'like', "%{$search}%");
-                });
-            })
+            ->select(['id', 'name', 'latitude', 'longitude', 'radius_meters', 'is_active', 'description'])
             ->orderByDesc('is_active')
             ->orderBy('name')
-            ->paginate(20)
-            ->withQueryString();
+            ->get();
 
         return Inertia::render('MasterData/AttendanceLockArea/Index', [
             'areas' => $areas,

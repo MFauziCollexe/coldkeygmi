@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h2 class="text-2xl font-bold">Overtime</h2>
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -18,110 +18,79 @@
         </div>
       </div>
 
-      <!-- Filters -->
-      <div class="mb-4 rounded-lg border border-slate-700 bg-slate-800 p-3">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div class="md:col-span-3 relative">
-            <input
-              v-model="filters.search"
-              @keyup.enter="fetchData"
-              placeholder=" "
-              class="peer w-full h-[52px] px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-transparent"
-            />
-            <label class="pointer-events-none absolute left-3 z-10 px-1 transition-all text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-slate-200 peer-focus:bg-slate-800 peer-focus:px-1">
-              Cari Karyawan
-            </label>
-          </div>
+      <div class="mb-4 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-[minmax(240px,1.5fr)_minmax(150px,.8fr)_minmax(180px,1fr)_minmax(155px,.8fr)_minmax(155px,.8fr)_auto]">
+        <label class="relative block">
+          <span class="sr-only">Cari karyawan</span>
+          <Search class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <input
+            v-model="filters.search"
+            type="search"
+            placeholder="Cari karyawan..."
+            class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+          />
+        </label>
 
-          <div class="md:col-span-2 relative group">
-            <SearchableSelect
-              v-model="filters.status"
-              :options="statusOptions"
-              option-value="value"
-              option-label="label"
-              placeholder=" "
-              empty-label="Status"
-              input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-              button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
-              @update:modelValue="fetchData"
-            />
-            <label
-              :class="[
-                'pointer-events-none absolute left-3 z-10 transition-all',
-                (filters.status
-                  ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                  : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-                'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-              ]"
-            >
-              Status
-            </label>
-          </div>
+        <div>
+          <label class="sr-only" for="overtime-status-filter">Status</label>
+          <select
+            id="overtime-status-filter"
+            v-model="filters.status"
+            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+            @change="fetchData({ showProgress: false })"
+          >
+            <option value="">Semua Status</option>
+            <option v-for="option in statusOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+        </div>
 
-          <div v-if="canViewAllOvertime" class="md:col-span-3 relative group">
-            <SearchableSelect
-              v-model="filters.department_id"
-              :options="departments"
-              option-value="id"
-              option-label="name"
-              placeholder=" "
-              empty-label="Semua Department"
-              input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-              button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
-              @update:modelValue="fetchData"
-            />
-            <label
-              :class="[
-                'pointer-events-none absolute left-3 z-10 transition-all',
-                (filters.department_id
-                  ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                  : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-                'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-              ]"
-            >
-              Department
-            </label>
-          </div>
+        <div v-if="canViewAllOvertime">
+          <label class="sr-only" for="overtime-department-filter">Department</label>
+          <select
+            id="overtime-department-filter"
+            v-model="filters.department_id"
+            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+            @change="fetchData({ showProgress: false })"
+          >
+            <option value="">Semua Department</option>
+            <option v-for="department in departments" :key="department.id" :value="department.id">{{ department.name }}</option>
+          </select>
+        </div>
 
-          <div class="md:col-span-2 relative">
-            <input
-              v-model="filters.start_date"
-              type="date"
-              placeholder=" "
-              class="peer w-full h-[52px] px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-100"
-            />
-            <label class="pointer-events-none absolute left-3 z-10 px-1 transition-all text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-slate-200 peer-focus:bg-slate-800 peer-focus:px-1">
-              Tanggal Dari
-            </label>
-          </div>
+        <label class="block">
+          <span class="sr-only">Tanggal Dari</span>
+          <input
+            v-model="filters.start_date"
+            type="date"
+            aria-label="Tanggal Dari"
+            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+          />
+        </label>
 
-          <div class="md:col-span-2 relative">
-            <input
-              v-model="filters.end_date"
-              type="date"
-              placeholder=" "
-              class="peer w-full h-[52px] px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-100"
-            />
-            <label class="pointer-events-none absolute left-3 z-10 px-1 transition-all text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-slate-200 peer-focus:bg-slate-800 peer-focus:px-1">
-              Tanggal Sampai
-            </label>
-          </div>
-          <div class="md:col-span-2">
-            <button
-              type="button"
-              @click="fetchData"
-              class="w-full h-[52px] rounded bg-indigo-600 px-4 text-white hover:bg-indigo-500"
-            >
-              Filter
-            </button>
-          </div>
+        <label class="block">
+          <span class="sr-only">Tanggal Sampai</span>
+          <input
+            v-model="filters.end_date"
+            type="date"
+            aria-label="Tanggal Sampai"
+            class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+          />
+        </label>
+
+        <div class="flex items-center">
+          <button
+            type="button"
+            @click="fetchData({ showProgress: false })"
+            class="w-full rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600"
+          >
+            Filter
+          </button>
         </div>
       </div>
 
       <!-- Bulk Delete Bar -->
       <div v-if="canDeleteOvertime && overtimes.data && overtimes.data.length" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="text-sm text-slate-400">
-          {{ selectedIds.length ? `${selectedIds.length} data dipilih.` : 'Centang data yang ingin dihapus.' }}
+        {{ selectedIds.length ? `${selectedIds.length} data dipilih.` : 'Centang data yang ingin dihapus.' }}
         </div>
         <button
           type="button"
@@ -138,6 +107,9 @@
       <div class="rounded-lg border border-slate-700 bg-slate-800 p-4">
         <div v-if="!overtimes.data || overtimes.data.length === 0" class="text-slate-400 text-sm">
           Tidak ada data
+        </div>
+        <div v-else-if="!filteredOvertimes.length" class="text-slate-400 text-sm">
+          Tidak ada data yang cocok dengan pencarian.
         </div>
         <div v-else class="hidden overflow-auto lg:block">
           <table class="w-full min-w-[1220px] text-sm table-fixed">
@@ -165,7 +137,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(item, index) in overtimes.data" :key="item.id" class="border-b border-slate-700/60">
+              <tr v-for="(item, index) in localPaginator.data" :key="item.id" class="border-b border-slate-700/60">
                 <td v-if="canDeleteOvertime" class="py-2 align-top">
                   <input
                     type="checkbox"
@@ -174,9 +146,9 @@
                     class="cursor-pointer"
                   />
                 </td>
-                <td class="py-2 pr-3 align-top whitespace-nowrap">{{ index + 1 }}</td>
+                <td class="py-2 pr-3 align-top whitespace-nowrap">{{ (localPaginator.current_page - 1) * localPaginator.per_page + index + 1 }}</td>
                 <td class="py-2 pr-3 align-top whitespace-nowrap">{{ formatDate(item.created_at) }}</td>
-                <td class="py-2 pr-3 align-top break-words" :title="item.employee?.alias_name || item.employee?.name || item.user?.name || '-'">
+                <td class="py-2 pr-3 align-top truncate whitespace-nowrap" :title="item.employee?.alias_name || item.employee?.name || item.user?.name || '-'">
                   {{ item.employee?.alias_name || item.employee?.name || item.user?.name || '-' }}
                 </td>
                 <td class="py-2 pr-3 align-top truncate" :title="item.employee?.department?.name || item.user?.department?.name || '-'">
@@ -219,9 +191,9 @@
           </table>
         </div>
 
-        <div v-if="overtimes.data && overtimes.data.length > 0" class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
+        <div v-if="localPaginator.data.length > 0" class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
           <div
-            v-for="item in overtimes.data"
+            v-for="item in localPaginator.data"
             :key="`mobile-${item.id}`"
             class="border-b border-slate-700/60 bg-slate-900/30 p-4 last:border-b-0"
           >
@@ -269,9 +241,9 @@
         <!-- Pagination -->
         <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div class="text-sm text-slate-400">
-            Menampilkan {{ overtimes.data?.length || 0 }} dari {{ overtimes.total || 0 }} data
+            Menampilkan {{ localPaginator.data.length }} dari {{ filteredOvertimes.length }} hasil
           </div>
-          <Pagination :paginator="overtimes" :onPageChange="goToPage" />
+          <Pagination :paginator="localPaginator" :onPageChange="goToPage" variant="light" />
         </div>
       </div>
 
@@ -417,16 +389,18 @@
 </template>
 
 <script setup>
-import { computed, ref, reactive, nextTick, onMounted, onBeforeUnmount, onUpdated } from 'vue';
+import { computed, ref, reactive, nextTick, onMounted, onBeforeUnmount, onUpdated, toRef, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import axios from 'axios';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import OvertimeForm from '@/Components/OvertimeForm.vue';
-import SearchableSelect from '@/Components/SearchableSelect.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
 import Swal from 'sweetalert2';
+import { Search } from 'lucide-vue-next';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { paginateLocally } from '@/Utils/paginateLocally.js';
 
 const props = defineProps({
   overtimes: Object,
@@ -450,6 +424,28 @@ const filters = reactive({
   department_id: props.filters?.department_id || '',
   start_date: props.filters?.start_date || '',
   end_date: props.filters?.end_date || '',
+});
+const debouncedSearch = useDebouncedValue(toRef(filters, 'search'));
+const currentPage = ref(1);
+const PAGE_SIZE = 10;
+
+const filteredOvertimes = computed(() => {
+  const search = debouncedSearch.value.trim().toLowerCase();
+  const rows = props.overtimes?.data || [];
+  if (!search) return rows;
+
+  return rows.filter((item) => [
+    item.employee?.alias_name,
+    item.employee?.name,
+    item.employee?.nik,
+    item.user?.name,
+    item.user?.email,
+  ].some((value) => String(value || '').toLowerCase().includes(search)));
+});
+const localPaginator = computed(() => paginateLocally(filteredOvertimes.value, currentPage.value, PAGE_SIZE));
+
+watch([debouncedSearch, () => props.overtimes?.data], () => {
+  currentPage.value = 1;
 });
 
 const showCreateModal = ref(false);
@@ -477,7 +473,7 @@ const canExport = computed(() => Boolean(filters.start_date && filters.end_date)
 const selectedIds = ref([]);
 const hasSelected = computed(() => selectedIds.value.length > 0);
 const areAllSelected = computed(() => {
-  const data = props.overtimes?.data || [];
+  const data = localPaginator.value.data;
   if (!data.length) return false;
   return data.every((item) => selectedIds.value.includes(item.id));
 });
@@ -491,7 +487,7 @@ function toggleSelection(id, checked) {
 }
 
 function toggleSelectAll(checked) {
-  const data = props.overtimes?.data || [];
+  const data = localPaginator.value.data;
   const visibleIds = data.map((item) => item.id);
   if (checked) {
     selectedIds.value = Array.from(new Set([...selectedIds.value, ...visibleIds]));
@@ -523,9 +519,8 @@ async function removeSelected() {
   }
 }
 
-function fetchData() {
+function fetchData({ showProgress = true } = {}) {
   const params = {};
-  if (filters.search) params.search = filters.search;
   if (filters.status) params.status = filters.status;
   if (filters.department_id) params.department_id = filters.department_id;
   if (filters.start_date) params.start_date = filters.start_date;
@@ -533,7 +528,8 @@ function fetchData() {
   
   router.get('/overtime', params, { 
     preserveState: true, 
-    preserveScroll: true 
+    preserveScroll: true,
+    showProgress,
   });
 }
 
@@ -556,29 +552,7 @@ function exportExcel() {
 }
 
 function goToPage(pageNum) {
-  const params = { page: pageNum };
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.department_id) params.department_id = filters.department_id;
-  if (filters.start_date) params.start_date = filters.start_date;
-  if (filters.end_date) params.end_date = filters.end_date;
-  
-  router.get('/overtime', params, { 
-    preserveState: true, 
-    preserveScroll: true 
-  });
-}
-
-function prevPage() {
-  if (props.overtimes.prev_page_url) {
-    goToPage(props.overtimes.current_page - 1);
-  }
-}
-
-function nextPage() {
-  if (props.overtimes.next_page_url) {
-    goToPage(props.overtimes.current_page + 1);
-  }
+  currentPage.value = Math.min(Math.max(1, Number(pageNum) || 1), localPaginator.value.last_page);
 }
 
 function formatDate(date) {
@@ -594,13 +568,13 @@ function formatHoursAfterBreak(hours, breakHours) {
 
 function getStatusClass(status) {
   const classes = {
-    'pending': 'bg-amber-600/30 text-amber-200',
-    'pending_spv': 'bg-amber-600/30 text-amber-200',
-    'pending_manager': 'bg-orange-600/30 text-orange-200',
-    'approved': 'bg-emerald-600/30 text-emerald-200',
-    'rejected': 'bg-rose-600/30 text-rose-200',
+    'pending': 'border border-amber-200 bg-amber-100 text-amber-800',
+    'pending_spv': 'border border-amber-200 bg-amber-100 text-amber-800',
+    'pending_manager': 'border border-orange-200 bg-orange-100 text-orange-800',
+    'approved': 'border border-emerald-200 bg-emerald-100 text-emerald-800',
+    'rejected': 'border border-rose-200 bg-rose-100 text-rose-800',
   };
-  return classes[status] || 'bg-slate-600/30 text-slate-200';
+  return classes[status] || 'border border-slate-200 bg-slate-100 text-slate-700';
 }
 
 function formatStatus(status) {
@@ -785,14 +759,12 @@ onUpdated(() => {
 }
 
 .overtime-reason {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.25rem;
-  min-height: calc(1.25rem * 2);
+  min-height: 1.25rem;
   padding-right: 4.25rem;
-  word-break: break-word;
 }
 
 .overtime-readmore {

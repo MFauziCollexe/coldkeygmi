@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="space-y-6 p-4 md:p-6">
+    <div class="gmihr-page space-y-6 p-4 md:p-6">
       <div>
         <h2 class="text-2xl font-bold">Roster List</h2>
         <p class="text-slate-400 text-sm">
@@ -33,9 +33,9 @@
             <thead class="text-slate-400 border-b border-slate-700">
               <tr>
                 <th class="text-left py-2 pr-3 w-[96px]">Periode</th>
-                <th class="text-left py-2 pr-3 w-[96px]">Versi</th>
+                <th class="text-left py-2 pr-3 w-[112px]">Versi</th>
                 <th class="text-left py-2 pr-3 w-[280px]">File</th>
-                <th class="text-left py-2 pr-3 w-[124px]">Status</th>
+                <th class="text-left py-2 pr-3 w-[176px]">Status</th>
                 <th class="text-left py-2 pr-3 w-[92px]">Rows</th>
                 <th class="text-left py-2 pr-3 w-[156px]">Dept. Roster</th>
                 <th class="text-left py-2 pr-3 w-[132px]">Uploader</th>
@@ -50,8 +50,13 @@
               <tr v-for="batch in batches.data" :key="batch.id" class="border-b border-slate-700/60">
                 <td class="py-2 pr-3 align-top whitespace-nowrap">{{ batch.month }}/{{ batch.year }}</td>
                 <td class="py-2 pr-3 align-top whitespace-nowrap">
-                  <span class="font-semibold">v{{ batch.version || 1 }}</span>
-                  <span v-if="batch.is_current" class="ml-2 text-xs px-2 py-0.5 rounded bg-emerald-700/40 text-emerald-200">Current</span>
+                  <span class="font-semibold text-slate-800">v{{ batch.version || 1 }}</span>
+                  <span
+                    v-if="batch.is_current"
+                    class="ml-2 inline-flex rounded-full border border-emerald-200 bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800"
+                  >
+                    Current
+                  </span>
                 </td>
                 <td class="py-2 pr-3 align-top">
                   <a
@@ -68,7 +73,7 @@
                   </span>
                   <div
                     v-if="isLatestPending(batch)"
-                    class="mt-1 text-[11px] font-medium text-emerald-300"
+                    class="mt-1 text-[11px] font-medium text-emerald-700"
                   >
                     Pending terbaru
                   </div>
@@ -140,10 +145,10 @@
               <div>
                 <div class="font-semibold text-white">{{ batch.month }}/{{ batch.year }}</div>
                 <div class="mt-1 text-sm text-slate-400">
-                  <span class="font-semibold">v{{ batch.version || 1 }}</span>
+                  <span class="font-semibold text-slate-800">v{{ batch.version || 1 }}</span>
                   <span
                     v-if="batch.is_current"
-                    class="ml-2 rounded bg-emerald-700/40 px-2 py-0.5 text-xs text-emerald-200"
+                    class="ml-2 inline-flex rounded-full border border-emerald-200 bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800"
                   >
                     Current
                   </span>
@@ -155,7 +160,7 @@
             </div>
             <div
               v-if="isLatestPending(batch)"
-              class="-mt-1 mb-2 text-xs font-medium text-emerald-300"
+              class="-mt-1 mb-2 text-xs font-medium text-emerald-700"
             >
               Pending terbaru
             </div>
@@ -485,13 +490,13 @@ function canShowApprovalActions(batch) {
 function statusClass(batch) {
   if (batch?.status === 'approved') {
     return batch?.is_current
-      ? 'bg-emerald-600/30 text-emerald-200'
-      : 'bg-slate-600/30 text-slate-300';
+      ? 'border border-emerald-200 bg-emerald-100 text-emerald-800'
+      : 'border border-slate-200 bg-slate-100 text-slate-700';
   }
-  if (isLatestPending(batch)) return 'bg-emerald-600/30 text-emerald-200';
-  if (batch?.status === 'pending') return 'bg-amber-600/30 text-amber-200';
-  if (batch?.status === 'rejected') return 'bg-rose-600/30 text-rose-200';
-  return 'bg-slate-600/30 text-slate-200';
+  if (isLatestPending(batch)) return 'border border-emerald-200 bg-emerald-100 text-emerald-800';
+  if (batch?.status === 'pending') return 'border border-amber-200 bg-amber-100 text-amber-800';
+  if (batch?.status === 'rejected') return 'border border-rose-200 bg-rose-100 text-rose-800';
+  return 'border border-slate-200 bg-slate-100 text-slate-700';
 }
 
 function statusLabel(batch) {

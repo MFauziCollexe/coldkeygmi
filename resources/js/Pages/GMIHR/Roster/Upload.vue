@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="space-y-6 p-4 md:p-6">
+    <div class="gmihr-page space-y-6 p-4 md:p-6">
       <div>
         <h2 class="text-2xl font-bold">Roster Upload</h2>
         <p class="text-slate-400 text-sm">Preview roster lalu upload. Data akan masuk ke antrean approval manager departemen.</p>
@@ -14,10 +14,15 @@
               :options="months"
               option-value="value"
               option-label="label"
+              variant="light"
               placeholder=" "
               empty-label="Pilih Bulan"
-              input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-              button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+              input-class="w-full pl-3 pr-10 pt-5 pb-2 rounded-lg border border-slate-300 bg-white text-slate-800 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+              :keep-rounded="true"
             />
             <label
               :class="[
@@ -37,10 +42,15 @@
               :options="yearOptions"
               option-value="value"
               option-label="label"
+              variant="light"
               placeholder=" "
               empty-label="Pilih Tahun"
-              input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-              button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+              input-class="w-full pl-3 pr-10 pt-5 pb-2 rounded-lg border border-slate-300 bg-white text-slate-800 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+              :keep-rounded="true"
             />
             <label
               :class="[

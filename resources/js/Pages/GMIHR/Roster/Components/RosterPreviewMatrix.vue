@@ -8,7 +8,7 @@
       <div class="text-rose-300">Invalid: {{ summary.invalid_rows }}</div>
     </div>
     <div class="max-h-[70vh] overflow-auto border border-slate-700">
-      <table class="w-max min-w-full text-xs">
+      <table class="roster-preview-table w-max min-w-full text-xs">
         <thead class="sticky top-0 z-10">
           <tr class="bg-yellow-300 text-slate-900">
             <th class="border border-slate-700 bg-yellow-200 px-2 py-1 min-w-[120px] md:sticky md:left-0 md:z-30">NRP</th>

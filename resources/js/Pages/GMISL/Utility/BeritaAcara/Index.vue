@@ -1,91 +1,91 @@
 <template>
   <AppLayout>
-    <div class="space-y-4 p-4 md:p-6">
-      <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+    <div class="gmisl-utility-page space-y-4 p-4 text-slate-800 md:p-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 class="text-2xl font-bold">Berita Acara</h2>
-          <p class="text-slate-400 text-sm">Buat, simpan, dan download PDF Berita Acara.</p>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Berita Acara</h1>
+          <p class="mt-1 text-sm text-slate-500">Buat, simpan, dan download PDF Berita Acara.</p>
         </div>
         <Link
           href="/gmisl/utility/berita-acara/create"
-          class="inline-flex items-center justify-center px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold"
+          class="inline-flex h-10 items-center justify-center rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
         >
           Buat BA
         </Link>
       </div>
 
-      <div class="rounded-lg border border-slate-700 bg-slate-800 p-4">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div class="md:col-span-6">
-            <label class="text-xs text-slate-300">Cari (No Dokumen / No BA / Tempat)</label>
+      <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <div class="grid grid-cols-1 items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Cari (No Dokumen / No BA / Tempat)</label>
             <input
               v-model="form.search"
-              type="text"
-              class="mt-1 w-full rounded bg-slate-900 border border-slate-600 px-3 py-2 text-sm"
+              type="search"
+              class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-100"
               placeholder="contoh: DOC-2026-03-0001 / BA-2026-03-0001 / Gudang"
               @keyup.enter="applyFilters"
             />
           </div>
-          <div class="flex gap-2 md:col-span-3">
-            <button class="w-full px-3 py-2 rounded bg-sky-600 hover:bg-sky-500 text-sm font-semibold" @click="applyFilters">
+          <div class="flex gap-2">
+            <button class="h-[38px] rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white transition hover:bg-orange-600" @click="applyFilters">
               Tampilkan
             </button>
-            <button class="w-full px-3 py-2 rounded bg-slate-700 hover:bg-slate-600 text-sm font-semibold" @click="resetFilters">
+            <button class="h-[38px] rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50" @click="resetFilters">
               Reset
             </button>
           </div>
         </div>
       </div>
 
-      <div class="rounded-lg border border-slate-700 bg-slate-800 p-4">
-        <div v-if="!items.data?.length" class="text-sm text-slate-400">
+      <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div v-if="!items.data.length" class="px-4 py-10 text-center text-sm text-slate-500">
           Belum ada Berita Acara.
         </div>
 
         <div v-else class="hidden overflow-auto lg:block">
-          <table class="w-full text-sm">
-            <thead class="border-b border-slate-700 text-slate-400">
+          <table class="cross-odoo-report-table w-full min-w-[1050px] border-collapse text-sm">
+            <thead class="bg-[#203c4a] text-xs font-bold uppercase tracking-wider text-white">
               <tr>
-                <th class="text-left py-2 pr-3">No. Dokumen</th>
-                <th class="text-left py-2 pr-3">No BA</th>
-                <th class="text-left py-2 pr-3">Tanggal Dibuat</th>
-                <th class="text-left py-2 pr-3">Tanggal Kejadian</th>
-                <th class="text-left py-2 pr-3">Tempat</th>
-                <th class="text-left py-2 pr-3">Customer</th>
-                <th class="text-left py-2 pr-3">Divisi</th>
-                <th class="text-right py-2">Aksi</th>
+                <th class="whitespace-nowrap px-4 py-3 text-left">No. Dokumen</th>
+                <th class="whitespace-nowrap px-4 py-3 text-left">No BA</th>
+                <th class="whitespace-nowrap px-4 py-3 text-left">Tanggal Dibuat</th>
+                <th class="whitespace-nowrap px-4 py-3 text-left">Tanggal Kejadian</th>
+                <th class="px-4 py-3 text-left">Tempat</th>
+                <th class="px-4 py-3 text-left">Customer</th>
+                <th class="px-4 py-3 text-left">Divisi</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody>
-              <tr v-for="row in items.data" :key="row.id" class="border-b border-slate-700/50">
-                <td class="py-2 pr-3 font-mono text-[12px] text-slate-200">{{ row.document_number || '-' }}</td>
-                <td class="py-2 pr-3 font-mono text-[12px] text-slate-200">{{ row.number || '-' }}</td>
-                <td class="py-2 pr-3">{{ formatDate(row.letter_date) }}</td>
-                <td class="py-2 pr-3">{{ formatDate(row.event_date) }}</td>
-                <td class="py-2 pr-3 text-slate-200">{{ row.event_location || '-' }}</td>
-                <td class="py-2 pr-3 text-slate-200">{{ row.customer?.name || '-' }}</td>
-                <td class="py-2 pr-3 text-slate-200">{{ row.department?.name || '-' }}</td>
-                <td class="py-2 text-right">
-                  <Link :href="`/gmisl/utility/berita-acara/${row.id}`" class="text-indigo-300 hover:text-indigo-200">Detail</Link>
+            <tbody class="divide-y divide-slate-100 text-slate-700">
+              <tr v-for="row in items.data" :key="row.id" class="transition hover:bg-orange-50/40">
+                <td class="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600">{{ row.document_number || '-' }}</td>
+                <td class="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold text-slate-700">{{ row.number || '-' }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ formatDate(row.letter_date) }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ formatDate(row.event_date) }}</td>
+                <td class="px-4 py-3">{{ row.event_location || '-' }}</td>
+                <td class="px-4 py-3">{{ row.customer?.name || '-' }}</td>
+                <td class="px-4 py-3">{{ row.department?.name || '-' }}</td>
+                <td class="px-4 py-3 text-right">
+                  <Link :href="`/gmisl/utility/berita-acara/${row.id}`" class="font-semibold text-orange-600 transition hover:text-orange-700">Detail</Link>
                 </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div v-if="items.data?.length" class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
+        <div v-if="items.data.length" class="overflow-hidden rounded-xl border border-slate-200 lg:hidden">
           <div
             v-for="row in items.data"
             :key="row.id"
-            class="border-b border-slate-700/60 bg-slate-900/30 p-4 last:border-b-0"
+            class="border-b border-slate-100 bg-white p-4 last:border-b-0"
           >
             <div class="mb-3 flex items-start justify-between gap-3">
               <div class="min-w-0">
-                <div class="font-mono text-xs text-slate-400">{{ row.document_number || '-' }}</div>
-                <div class="font-semibold text-white">{{ row.number || '-' }}</div>
+                <div class="font-mono text-xs text-slate-500">{{ row.document_number || '-' }}</div>
+                <div class="font-semibold text-slate-900">{{ row.number || '-' }}</div>
                 <div class="text-sm text-slate-400">{{ row.event_location || '-' }}</div>
               </div>
-              <Link :href="`/gmisl/utility/berita-acara/${row.id}`" class="shrink-0 text-sm text-indigo-300 hover:text-indigo-200">Detail</Link>
+              <Link :href="`/gmisl/utility/berita-acara/${row.id}`" class="shrink-0 text-sm font-semibold text-orange-600 hover:text-orange-700">Detail</Link>
             </div>
 
             <div class="space-y-2 text-sm">
@@ -109,7 +109,7 @@
           </div>
         </div>
 
-        <div v-if="items.last_page > 1" class="mt-4 flex items-center justify-end border-t border-slate-700 pt-4 text-sm">
+        <div v-if="items.last_page > 1" class="border-t border-slate-100 px-4 py-3 text-sm">
           <Pagination :paginator="items" :onPageChange="goToPage" />
         </div>
       </div>
@@ -118,33 +118,46 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { computed, reactive, ref } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
+import { paginateLocally } from '@/Utils/paginateLocally';
 
 const props = defineProps({
-  items: { type: Object, required: true },
+  items: { type: Array, default: () => [] },
   filters: { type: Object, default: () => ({ search: '' }) },
 });
-
-const items = computed(() => props.items);
 
 const form = reactive({
   search: String(props.filters?.search || ''),
 });
+const currentPage = ref(1);
+const filteredItems = computed(() => {
+  const search = form.search.trim().toLocaleLowerCase();
+  if (!search) return props.items;
+
+  return props.items.filter((item) => [
+    item.title,
+    item.number,
+    item.document_number,
+    item.event_name,
+    item.event_location,
+  ].filter(Boolean).join(' ').toLocaleLowerCase().includes(search));
+});
+const items = computed(() => paginateLocally(filteredItems.value, currentPage.value));
 
 function applyFilters() {
-  router.get('/gmisl/utility/berita-acara', { search: form.search || undefined }, { preserveState: true, preserveScroll: true });
+  currentPage.value = 1;
 }
 
 function resetFilters() {
   form.search = '';
-  router.get('/gmisl/utility/berita-acara', {}, { preserveState: true, preserveScroll: true });
+  currentPage.value = 1;
 }
 
 function goToPage(page) {
-  router.get('/gmisl/utility/berita-acara', { search: form.search || undefined, page }, { preserveState: true, preserveScroll: true });
+  currentPage.value = page;
 }
 
 function formatDate(value) {

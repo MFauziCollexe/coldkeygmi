@@ -35,33 +35,6 @@ class RequestAccessController extends Controller
 
         $query = RequestAccess::query()->with(['user', 'targetDepartment', 'creator', 'reviewer', 'processor']);
 
-        // Filters
-        $search = $request->input('search');
-        $status = $request->input('status');
-        $type = $request->input('type');
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('request_number', 'like', "%{$search}%")
-                  ->orWhere('target_user_name', 'like', "%{$search}%")
-                  ->orWhere('target_user_email', 'like', "%{$search}%")
-                  ->orWhereHas('user', function ($uq) use ($search) {
-                      $uq->where('name', 'like', "%{$search}%")
-                         ->orWhere('email', 'like', "%{$search}%");
-                  });
-            });
-        }
-
-        // Filter status - only apply if status is not empty
-        if (!empty($status)) {
-            $query->where('status', $status);
-        }
-
-        // Filter type - only apply if type is not empty
-        if (!empty($type)) {
-            $query->where('type', $type);
-        }
-
         $currentUserId = Auth::id();
         $currentUser = User::find($currentUserId);
 
@@ -90,12 +63,11 @@ class RequestAccessController extends Controller
         $requests = $query
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderBy('created_at', 'desc')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
         return Inertia::render('GMISL/Utility/RequestAccess/Index', [
             'requests' => $requests,
-            'filters' => $request->only(['search', 'status', 'type', 'page']),
+            'filters' => $request->only(['search', 'status', 'type']),
         ]);
     }
 

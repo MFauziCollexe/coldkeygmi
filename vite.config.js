@@ -11,7 +11,7 @@ const gitCommit = process.env.VITE_GIT_COMMIT
 
 export default defineConfig({
     define: {
-        __APP_VERSION__: JSON.stringify(`v${packageJson.version}`),
+        __APP_VERSION__: JSON.stringify(`V${packageJson.version}`),
         __GIT_COMMIT__: JSON.stringify(gitCommit),
     },
     // Strip console/debugger statements from output (and from pre-bundled deps)

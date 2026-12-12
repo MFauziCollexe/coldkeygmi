@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="max-w-3xl p-4 md:p-6">
+    <div class="gmihr-page master-data-page max-w-3xl p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-2xl font-bold">Edit Jenis Kendaraan</h2>
         <Link href="/master-data/vehicle-type" class="text-indigo-400">Back to list</Link>

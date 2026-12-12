@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="max-w-6xl p-4 md:p-6">
+    <div class="gmihr-page master-data-page max-w-6xl p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-2xl font-bold">Create Supplier</h2>
         <Link href="/master-data/supplier" class="text-indigo-400">Back to list</Link>

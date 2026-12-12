@@ -377,6 +377,14 @@ return [
                     'ids_from' => [
                         'managed_departments',
                     ],
+                    'append_ids_if' => [
+                        [
+                            'if' => [
+                                ['type' => 'user_email', 'value' => 'fauzi.mukhammad@gmail.com'],
+                            ],
+                            'department_codes' => ['IT'],
+                        ],
+                    ],
                 ],
             ],
         ],

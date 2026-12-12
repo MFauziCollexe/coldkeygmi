@@ -15,20 +15,10 @@ class SupplierController extends Controller
     {
         $this->rememberIndexUrl($request, 'suppliers');
 
-        $query = Supplier::query();
-
-        if ($request->filled('search')) {
-            $search = $request->string('search')->trim();
-            $query->where(function ($builder) use ($search) {
-                $builder->where('name', 'like', '%' . $search . '%')
-                    ->orWhere('code', 'like', '%' . $search . '%')
-                    ->orWhere('contact_person', 'like', '%' . $search . '%')
-                    ->orWhere('phone', 'like', '%' . $search . '%')
-                    ->orWhere('email', 'like', '%' . $search . '%');
-            });
-        }
-
-        $suppliers = $query->orderBy('name')->paginate(10)->withQueryString();
+        $suppliers = Supplier::query()
+            ->select(['id', 'name', 'code', 'contact_person', 'phone', 'email', 'is_active'])
+            ->orderBy('name')
+            ->get();
 
         return Inertia::render('MasterData/Supplier/Index', [
             'suppliers' => $suppliers,

@@ -22,7 +22,21 @@ class EnsureModulePermission
         // if no specific module key provided, allow
         if (!$moduleKey) return $next($request);
 
-        if ($user->isAdmin() || $user->hasModulePermission($moduleKey)) {
+        if ($user->isAdmin()) {
+            return $next($request);
+        }
+
+        $hasPermission = $user->hasModulePermission($moduleKey);
+        if (
+            !$hasPermission
+            && $moduleKey === 'control.database_backup.view'
+            && $user->hasModulePermission('control.database_backup.manage')
+        ) {
+            // Backup operators also need access to the listing and download page.
+            $hasPermission = true;
+        }
+
+        if ($hasPermission) {
             return $next($request);
         }
 

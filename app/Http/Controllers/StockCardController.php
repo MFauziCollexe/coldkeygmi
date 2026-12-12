@@ -31,7 +31,11 @@ class StockCardController extends Controller
         $search = trim((string) $request->string('q'));
         $canManageMaster = $this->accessRules()->allows($request->user(), self::ACCESS_MODULE, 'manage_master');
 
-        $items = $this->baseItemsQuery($search, false)
+        $items = $this->baseItemsQuery('', false)
+            ->select([
+                'id', 'item_code', 'name', 'item_type', 'unit', 'current_stock',
+                'minimum_stock', 'description', 'is_active',
+            ])
             ->orderBy('name')
             ->get();
 
@@ -63,7 +67,7 @@ class StockCardController extends Controller
         $canApproveRequest = $this->accessRules()->allows($request->user(), self::ACCESS_MODULE, 'approve_request');
         $canViewHistory = $this->accessRules()->allows($request->user(), self::ACCESS_MODULE, 'view_history');
 
-        $items = $this->baseItemsQuery($search)
+        $items = $this->baseItemsQuery()
             ->orderBy('name')
             ->get();
 
@@ -73,9 +77,7 @@ class StockCardController extends Controller
         return Inertia::render('GMISL/Utility/StockCard/Index', [
             'items' => $items->map(fn (StockCardItem $item) => $this->mapItemForList($item))->values(),
             'selectedItem' => $selectedItem ? $this->mapItemForList($selectedItem) : null,
-            'cardRows' => $canViewHistory
-                ? ($selectedItem ? $this->buildCardRows($selectedItem) : $this->buildAllCardRows($items))
-                : [],
+            'cardRows' => $canViewHistory ? $this->buildAllCardRows($items) : [],
             'filters' => [
                 'q' => $search,
                 'item_id' => $selectedItem ? (string) $selectedItem->id : 'all',
@@ -520,6 +522,7 @@ class StockCardController extends Controller
 
                 $carry->push([
                     'id' => $row['id'],
+                    'item_id' => $item->id,
                     'date' => $row['date'],
                     'item_name' => $item->name,
                     'sort_date' => $row['sort_date'],
@@ -559,6 +562,7 @@ class StockCardController extends Controller
                     ->map(function (array $row) use ($item) {
                         return [
                             'id' => $row['id'],
+                            'item_id' => $item->id,
                             'date' => $row['date'],
                             'item_name' => $row['item_name'] ?? $item->name,
                             'sort_date' => $this->sortDateValue($row['date']),

@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <h2 class="text-2xl font-bold mb-6">Add Employee</h2>
 
       <form @submit.prevent="submit">

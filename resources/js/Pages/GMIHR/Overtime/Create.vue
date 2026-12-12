@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="max-w-2xl p-4 md:p-6">
+    <div class="gmihr-page max-w-2xl p-4 md:p-6">
       <h2 class="text-2xl font-bold mb-4">Ajukan Permintaan Lembur</h2>
 
       <form @submit.prevent="submit" class="space-y-4 rounded bg-slate-800 p-4">

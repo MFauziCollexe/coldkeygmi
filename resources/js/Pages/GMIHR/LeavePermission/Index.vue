@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <h2 class="text-2xl font-bold">Leave & Permission</h2>
         <Link href="/leave-permission/create" class="rounded bg-indigo-600 px-4 py-2 text-center text-white">
@@ -9,100 +9,81 @@
       </div>
 
       <!-- Filters -->
-      <div class="mb-4 rounded-lg border border-slate-700 bg-slate-800 p-3">
-        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-          <div class="md:col-span-3 relative">
+      <div class="mb-4 rounded-xl border border-slate-300 bg-white p-3 shadow-sm">
+        <div class="grid grid-cols-1 items-center gap-3 md:grid-cols-12">
+          <label class="relative block md:col-span-4">
+            <span class="sr-only">Cari Karyawan</span>
+            <Search class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
-              v-model="filters.search"
-              @keyup.enter="fetchData"
-              placeholder=" "
-              class="peer w-full h-[52px] px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-transparent"
+              v-model="searchQuery"
+              type="search"
+              placeholder="Cari karyawan..."
+              class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
             />
-            <label class="pointer-events-none absolute left-3 z-10 px-1 transition-all text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-slate-200 peer-focus:bg-slate-800 peer-focus:px-1">
-              Cari Karyawan
-            </label>
-          </div>
+          </label>
 
-          <div class="md:col-span-2 relative group">
+          <div class="md:col-span-2">
             <SearchableSelect
               v-model="filters.status"
               :options="statusOptions"
               option-value="value"
               option-label="label"
-              placeholder=" "
+              variant="light"
+              placeholder="Status"
               empty-label="Status"
-              input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-              button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 pl-3 pr-10 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+              :keep-rounded="true"
               @update:modelValue="fetchData"
             />
-            <label
-              :class="[
-                'pointer-events-none absolute left-3 z-10 transition-all',
-                (filters.status
-                  ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                  : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-                'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-              ]"
-            >
-              Status
-            </label>
           </div>
 
-          <div class="md:col-span-2 relative group">
+          <div class="md:col-span-2">
             <SearchableSelect
               v-model="filters.type"
               :options="typeOptions"
               option-value="value"
               option-label="label"
-              placeholder=" "
+              variant="light"
+              placeholder="Jenis Pengajuan"
               empty-label="Semua Jenis"
-              input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-              button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 pl-3 pr-10 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+              :keep-rounded="true"
               @update:modelValue="fetchData"
             />
-            <label
-              :class="[
-                'pointer-events-none absolute left-3 z-10 transition-all',
-                (filters.type
-                  ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                  : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-                'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-              ]"
-            >
-              Jenis Pengajuan
-            </label>
           </div>
 
-          <div v-if="isAdmin" class="md:col-span-3 relative group">
+          <div v-if="isAdmin" class="md:col-span-4">
             <SearchableSelect
               v-model="filters.department_id"
               :options="departments"
               option-value="id"
               option-label="name"
-              placeholder=" "
+              variant="light"
+              placeholder="Department"
               empty-label="Semua Department"
-              input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-              button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 pl-3 pr-10 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+              :keep-rounded="true"
               @update:modelValue="fetchData"
             />
-            <label
-              :class="[
-                'pointer-events-none absolute left-3 z-10 transition-all',
-                (filters.department_id
-                  ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                  : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-                'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-              ]"
-            >
-              Department
-            </label>
           </div>
 
         </div>
       </div>
 
       <!-- Bulk Delete Bar -->
-      <div v-if="canDeleteLeavePermission && leavePermissions.data && leavePermissions.data.length" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div v-if="canDeleteLeavePermission && visibleLeavePermissions.length" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="text-sm text-slate-400">
           {{ selectedIds.length ? `${selectedIds.length} data dipilih.` : 'Centang data yang ingin dihapus.' }}
         </div>
@@ -119,8 +100,8 @@
 
       <!-- Table -->
       <div class="rounded-lg border border-slate-700 bg-slate-800 p-4">
-        <div v-if="!leavePermissions.data || leavePermissions.data.length === 0" class="text-slate-400 text-sm">
-          Tidak ada data
+        <div v-if="!filteredLeavePermissions.length" class="text-slate-400 text-sm">
+          {{ searchQuery ? 'Tidak ada karyawan yang cocok dengan pencarian.' : 'Tidak ada data' }}
         </div>
         <div v-else class="hidden overflow-auto lg:block">
           <table class="w-full min-w-[1220px] text-sm table-fixed">
@@ -149,7 +130,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(item, index) in leavePermissions.data" :key="item.id" class="border-b border-slate-700/60">
+              <tr v-for="(item, index) in visibleLeavePermissions" :key="item.id" class="border-b border-slate-700/60">
                 <td v-if="canDeleteLeavePermission" class="py-2 align-top">
                   <input
                     type="checkbox"
@@ -228,9 +209,9 @@
           </table>
         </div>
 
-        <div v-if="leavePermissions.data && leavePermissions.data.length > 0" class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
+        <div v-if="visibleLeavePermissions.length" class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
           <div
-            v-for="item in leavePermissions.data"
+            v-for="item in visibleLeavePermissions"
             :key="`mobile-${item.id}`"
             class="border-b border-slate-700/60 bg-slate-900/30 p-4 last:border-b-0"
           >
@@ -310,9 +291,10 @@
         <!-- Pagination -->
         <div class="mt-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div class="text-sm text-slate-400">
-            Menampilkan {{ leavePermissions.data?.length || 0 }} dari {{ leavePermissions.total || 0 }} data
+            Menampilkan {{ visibleLeavePermissions.length }} dari {{ filteredLeavePermissions.length }} hasil
+            <span v-if="leavePermissions.total">· {{ leavePermissions.total }} data tersimpan</span>
           </div>
-          <Pagination :paginator="leavePermissions" :onPageChange="goToPage" />
+          <Pagination :paginator="localPaginator" :onPageChange="goToPage" variant="light" />
         </div>
       </div>
 
@@ -418,7 +400,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, onUpdated } from 'vue';
+import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, onUpdated, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
@@ -426,6 +408,8 @@ import SearchableSelect from '@/Components/SearchableSelect.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
 import Pagination from '@/Components/Pagination.vue';
 import axios from 'axios';
+import { Search } from 'lucide-vue-next';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
 
 const props = defineProps({
   leavePermissions: Object,
@@ -438,10 +422,43 @@ const props = defineProps({
 });
 
 const filters = reactive({
-  search: props.filters?.search || '',
   status: props.filters?.status || '',
   type: props.filters?.type || '',
   department_id: props.filters?.department_id || '',
+});
+const searchQuery = ref(props.filters?.search || '');
+const debouncedSearchQuery = useDebouncedValue(searchQuery);
+const currentPage = ref(1);
+const PAGE_SIZE = 10;
+
+const filteredLeavePermissions = computed(() => {
+  const search = debouncedSearchQuery.value.trim().toLowerCase();
+  const rows = props.leavePermissions?.data || [];
+  if (!search) return rows;
+
+  return rows.filter((item) => [
+    item.employee?.name,
+    item.employee?.nik,
+    item.employee?.department?.name,
+    item.user?.name,
+    item.user?.email,
+  ].some((value) => String(value || '').toLowerCase().includes(search)));
+});
+const pageCount = computed(() => Math.max(1, Math.ceil(filteredLeavePermissions.value.length / PAGE_SIZE)));
+const visibleLeavePermissions = computed(() => filteredLeavePermissions.value.slice(
+  (currentPage.value - 1) * PAGE_SIZE,
+  currentPage.value * PAGE_SIZE,
+));
+const localPaginator = computed(() => ({
+  current_page: currentPage.value,
+  last_page: pageCount.value,
+}));
+
+watch(debouncedSearchQuery, () => {
+  currentPage.value = 1;
+});
+watch(pageCount, (lastPage) => {
+  if (currentPage.value > lastPage) currentPage.value = lastPage;
 });
 
 const showCreateModal = ref(false);
@@ -470,40 +487,19 @@ const typeOptions = [
 
 function fetchData() {
   const params = {};
-  if (filters.search) params.search = filters.search;
   if (filters.status) params.status = filters.status;
   if (filters.type) params.type = filters.type;
   if (filters.department_id) params.department_id = filters.department_id;
+  currentPage.value = 1;
   router.get('/leave-permission', params, { 
     preserveState: true, 
-    preserveScroll: true 
+    preserveScroll: true,
+    replace: true,
   });
 }
 
 function goToPage(pageNum) {
-  const params = { 
-    page: pageNum,
-  };
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.type) params.type = filters.type;
-  if (filters.department_id) params.department_id = filters.department_id;
-  router.get('/leave-permission', params, { 
-    preserveState: true, 
-    preserveScroll: true 
-  });
-}
-
-function prevPage() {
-  if (props.leavePermissions.prev_page_url) {
-    goToPage(props.leavePermissions.current_page - 1);
-  }
-}
-
-function nextPage() {
-  if (props.leavePermissions.next_page_url) {
-    goToPage(props.leavePermissions.current_page + 1);
-  }
+  currentPage.value = Math.min(Math.max(1, Number(pageNum) || 1), pageCount.value);
 }
 
 function formatDate(date) {
@@ -683,7 +679,7 @@ const selectedIds = ref([]);
 
 const hasSelected = computed(() => selectedIds.value.length > 0);
 const areAllSelected = computed(() => {
-  const data = props.leavePermissions?.data || [];
+  const data = visibleLeavePermissions.value;
   if (!data.length) return false;
   return data.every((item) => selectedIds.value.includes(item.id));
 });
@@ -697,7 +693,7 @@ function toggleSelection(id, checked) {
 }
 
 function toggleSelectAll(checked) {
-  const data = props.leavePermissions?.data || [];
+  const data = visibleLeavePermissions.value;
   const visibleIds = data.map((item) => item.id);
   if (checked) {
     selectedIds.value = Array.from(new Set([...selectedIds.value, ...visibleIds]));

@@ -28,38 +28,53 @@ class EmployeeController extends Controller
         $search = $request->search;
         $status = $request->input('status');
         
-        // Query from employees table with user relation
-        $employees = Employee::with(['user.department', 'user.position', 'department', 'position', 'supervisor'])
-            ->when($search, function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('nik', 'like', "%{$search}%")
-                      ->orWhere('alias_name', 'like', "%{$search}%")
-                      ->orWhere('name', 'like', "%{$search}%")
-                      ->orWhereHas('user', function ($userQuery) use ($search) {
-                          $userQuery->where('name', 'like', "%{$search}%");
-                      });
-                });
-            })
-            ->when($status, function ($query) use ($status) {
-                $normalized = trim((string) $status);
-                if (in_array($normalized, ['active', 'resigned'], true)) {
-                    $query->where('employment_status', $normalized);
-                }
-            })
+        $employees = Employee::query()
+            ->select([
+                'id', 'user_id', 'department_id', 'position_id', 'reports_to', 'nik',
+                'name', 'alias_name', 'employment_status', 'work_group', 'join_date',
+            ])
+            ->with([
+                'user:id,name,department_id,position_id',
+                'user.department:id,name',
+                'user.position:id,name',
+                'department:id,name',
+                'position:id,name',
+                'supervisor:id,name,alias_name',
+            ])
             ->orderBy('created_at', 'desc')
-            ->paginate(20)
-            ->withQueryString();
-
-        // Get departments and positions for filters/dropdowns
-        $departments = Department::orderBy('name')->get();
-        $positions = Position::with('department:id,name,code')
-            ->orderBy('name')
-            ->get(['id', 'name', 'code', 'department_id']);
+            ->get()
+            ->map(fn (Employee $employee) => [
+                'id' => $employee->id,
+                'user' => $employee->user ? [
+                    'name' => $employee->user->name,
+                    'department' => $employee->user->department ? [
+                        'name' => $employee->user->department->name,
+                    ] : null,
+                    'position' => $employee->user->position ? [
+                        'name' => $employee->user->position->name,
+                    ] : null,
+                ] : null,
+                'department' => $employee->department ? [
+                    'name' => $employee->department->name,
+                ] : null,
+                'position' => $employee->position ? [
+                    'name' => $employee->position->name,
+                ] : null,
+                'supervisor' => $employee->supervisor ? [
+                    'name' => $employee->supervisor->name,
+                    'alias_name' => $employee->supervisor->alias_name,
+                ] : null,
+                'nik' => $employee->nik,
+                'name' => $employee->name,
+                'alias_name' => $employee->alias_name,
+                'employment_status' => $employee->employment_status,
+                'work_group' => $employee->work_group,
+                'join_date' => $employee->join_date,
+            ])
+            ->values();
 
         return Inertia::render('MasterData/Employee/Index', [
             'employees' => $employees,
-            'departments' => $departments,
-            'positions' => $positions,
             'filters' => [
                 'search' => $search,
                 'status' => $status,

@@ -312,24 +312,11 @@ class LeavePermissionController extends Controller
             });
 
         // Filters
-        $search = request('search');
         $status = request('status');
         $type = request('type');
         $departmentId = (int) request('department_id');
         $startDate = request('start_date');
         $endDate = request('end_date');
-
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('employee', function ($qq) use ($search) {
-                    $qq->where('name', 'like', "%{$search}%")
-                        ->orWhere('nik', 'like', "%{$search}%");
-                })->orWhereHas('user', function ($qq) use ($search) {
-                    $qq->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
-            });
-        }
 
         // Filter status - only apply if status is not empty
         if (!empty($status)) {
@@ -359,19 +346,22 @@ class LeavePermissionController extends Controller
             $query->where('end_date', '<=', $endDate);
         }
 
-        $leavePermissions = $query
+        $leavePermissionRows = $query
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
             ->orderBy('created_at', 'desc')
-            ->paginate(10)
-            ->withQueryString();
+            ->get();
 
-        $leavePermissions->getCollection()->transform(function ($item) use ($userId) {
+        $leavePermissionRows->transform(function ($item) use ($userId) {
             $item->attachments = $this->buildAttachmentFiles($item);
             $item->attachments_count = count($item->attachments);
             $item->image_url = $item->attachments[0]['url'] ?? null;
             $item->can_review = $this->canReviewLeavePermission($userId, $item);
             return $item;
         });
+        $leavePermissions = [
+            'data' => $leavePermissionRows,
+            'total' => $leavePermissionRows->count(),
+        ];
 
         // Get departments for filter (only visible ones)
         $departments = Department::whereIn('id', $visibleDeptIds)

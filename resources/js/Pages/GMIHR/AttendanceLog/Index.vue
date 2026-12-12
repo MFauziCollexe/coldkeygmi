@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="space-y-6 p-4 md:p-6">
+    <div class="gmihr-page space-y-6 p-4 md:p-6">
       <div class="flex items-start justify-between gap-4">
         <div>
           <h2 class="text-2xl font-bold">Attendance Logs</h2>
@@ -106,10 +106,13 @@
           Tidak ada data untuk filter ini.
         </div>
 
-        <div v-else class="hidden overflow-auto lg:block">
-          <table class="w-full text-sm">
+        <div v-else class="attendance-log-table-container hidden max-h-[540px] overflow-auto rounded-xl border border-slate-300 bg-white shadow-md lg:block">
+          <table class="attendance-log-table w-full border-collapse text-xs text-slate-900">
             <thead class="border-b border-slate-700 text-slate-400">
               <tr>
+                <th class="w-10 text-center" aria-label="Rincian">
+                  <span aria-hidden="true">☷</span>
+                </th>
                 <th class="text-left py-2 pr-3">
                   <div class="inline-flex items-center gap-2">
                     <span>PIN</span>
@@ -157,7 +160,25 @@
             </thead>
             <tbody>
               <template v-for="(group, idx) in employeeGroups" :key="group.key">
-                <tr class="border-b border-slate-700/50 cursor-pointer hover:bg-slate-700/30" @click="toggleGroup(group.key)">
+                <tr class="cursor-pointer" @click="toggleGroup(group.key)">
+                  <td class="w-10 text-center">
+                    <button
+                      type="button"
+                      class="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-300 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+                      :aria-expanded="isGroupExpanded(group.key)"
+                      :aria-label="`${isGroupExpanded(group.key) ? 'Tutup' : 'Buka'} rincian ${group.name}`"
+                      @click.stop="toggleGroup(group.key)"
+                    >
+                      <svg
+                        viewBox="0 0 20 20"
+                        class="h-4 w-4 transition-transform"
+                        :class="isGroupExpanded(group.key) ? 'rotate-90' : ''"
+                        aria-hidden="true"
+                      >
+                        <path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" />
+                      </svg>
+                    </button>
+                  </td>
                   <td class="py-2 pr-3">{{ group.pin }}</td>
                   <td class="py-2 pr-3">{{ group.name }}</td>
                   <td class="py-2 pr-3">{{ group.departmentName || '-' }}</td>
@@ -186,10 +207,10 @@
                   </td>
                 </tr>
 
-                <tr v-if="isGroupExpanded(group.key)" class="border-b border-slate-700/50 bg-slate-900/30">
-                  <td :colspan="canViewCutiColumn ? 7 : 6" class="py-3">
+                <tr v-if="isGroupExpanded(group.key)" class="bg-slate-50">
+                  <td :colspan="canViewCutiColumn ? 8 : 7" class="p-3">
                     <div class="overflow-auto">
-                      <table class="w-full text-sm">
+                      <table class="attendance-log-table w-full border-collapse text-xs text-slate-900">
                         <thead class="border-b border-slate-700 text-slate-400">
                           <tr>
                             <th class="text-left py-2 pr-3">Tanggal</th>
@@ -507,7 +528,7 @@
           </div>
         </div>
 
-        <div v-if="attendanceLogs.last_page > 1" class="mt-4 flex justify-end border-t border-slate-700 pt-4 text-sm">
+        <div v-if="attendanceLogs.last_page > 1" class="attendance-log-footer mt-4 flex justify-end rounded-b-lg border-t border-slate-300 bg-slate-200 px-3 py-2 text-sm">
           <Pagination :paginator="attendanceLogs" :onPageChange="goToPage" />
         </div>
 
@@ -780,7 +801,7 @@
       <Teleport to="body">
         <div
           v-if="activeHeaderFilter"
-          class="absolute z-[100] w-72 rounded-lg border border-slate-600 bg-slate-900 p-3 shadow-2xl"
+          class="absolute z-[100] w-72 rounded-xl border border-slate-300 bg-white p-3 text-slate-800 shadow-xl"
           :style="{ left: `${headerFilterPosition.left}px`, top: `${headerFilterPosition.top}px` }"
           @click.stop
         >
@@ -788,27 +809,27 @@
             v-model="activeHeaderSearchModel"
             type="text"
             placeholder="Search"
-            class="w-full rounded border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-slate-200"
+            class="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/25"
           />
-          <div class="mt-3 max-h-56 overflow-y-auto rounded border border-slate-700 bg-slate-950/70 p-2">
-            <label class="flex cursor-pointer items-center gap-2 px-1 py-1 text-sm text-slate-200">
+          <div class="mt-3 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2">
+            <label class="flex cursor-pointer items-center gap-2 px-1 py-1 text-sm text-slate-700">
               <input type="checkbox" :checked="activeHeaderAllSelected" @change="toggleActiveHeaderAll" />
               <span>(Select All)</span>
             </label>
             <label
               v-for="option in activeHeaderOptions"
               :key="option"
-              class="flex cursor-pointer items-center gap-2 px-1 py-1 text-sm text-slate-200"
+              class="flex cursor-pointer items-center gap-2 px-1 py-1 text-sm text-slate-700"
             >
               <input type="checkbox" :checked="activeHeaderDraft.includes(option)" @change="toggleActiveHeaderOption(option)" />
               <span>{{ option }}</span>
             </label>
-            <div v-if="!activeHeaderOptions.length" class="px-1 py-2 text-sm text-slate-400">
+            <div v-if="!activeHeaderOptions.length" class="px-1 py-2 text-sm text-slate-500">
               {{ activeHeaderEmptyLabel }}
             </div>
           </div>
           <div class="mt-3 flex justify-end">
-            <button type="button" class="rounded bg-sky-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-sky-500" @click="applyActiveHeaderFilter">OK</button>
+            <button type="button" class="rounded-lg bg-orange-500 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-600" @click="applyActiveHeaderFilter">OK</button>
           </div>
         </div>
       </Teleport>
@@ -1596,8 +1617,8 @@ function headerFilterButtonClass(isActive) {
   return [
     'inline-flex h-6 w-6 items-center justify-center rounded border transition',
     isActive
-      ? 'border-sky-400/60 bg-sky-500/20 text-sky-200'
-      : 'border-slate-600 bg-slate-900 text-slate-400 hover:text-slate-200',
+      ? 'border-orange-300 bg-orange-50 text-orange-700'
+      : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-800',
   ];
 }
 

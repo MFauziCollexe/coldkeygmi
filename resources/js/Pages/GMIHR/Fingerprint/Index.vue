@@ -1,10 +1,10 @@
 <template>
     <AppLayout>
-        <div class="p-4 md:p-6">
-            <h1 class="text-2xl font-bold mb-6">Payroll - Fingerprint</h1>
+        <div class="gmihr-page space-y-6 p-4 md:p-6">
+            <h1 class="text-2xl font-bold">Payroll - Fingerprint</h1>
 
             <!-- Upload Section -->
-            <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-4 md:p-6 mb-6">
+            <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
                 <h2 class="text-lg font-semibold mb-4">Upload Data Fingerprint</h2>
                 
                 <form @submit.prevent="checkData" enctype="multipart/form-data">
@@ -17,23 +17,23 @@
                             ref="fileInput"
                             @change="handleFileSelect"
                             accept=".csv,.txt"
-                            class="block w-full text-sm text-gray-500
+                            class="block w-full text-sm text-slate-500
                                 file:mr-4 file:py-2 file:px-4
                                 file:rounded-full file:border-0
                                 file:text-sm file:font-semibold
-                                file:bg-blue-50 file:text-blue-700
-                                hover:file:bg-blue-100
+                                file:bg-orange-50 file:text-orange-700
+                                hover:file:bg-orange-100
                             "
                         />
                     </div>
 
                     <!-- Format Info -->
-                    <div class="bg-blue-50 dark:bg-blue-900 p-4 rounded-lg mb-4">
-                        <h3 class="font-semibold text-blue-800 dark:text-blue-200 mb-2">Format CSV:</h3>
-                        <p class="text-sm text-blue-700 dark:text-blue-300">
+                    <div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 p-4">
+                        <h3 class="mb-2 font-semibold text-sky-900">Format CSV:</h3>
+                        <p class="text-sm text-sky-800">
                             Tanggal scan,Tanggal,Jam,PIN,NIP,Nama,Jabatan,Departemen,Kantor,Verifikasi,I/O,Workcode,SN,Mesin
                         </p>
-                        <p class="text-sm text-blue-700 dark:text-blue-300 mt-2">
+                        <p class="mt-2 text-sm text-sky-800">
                             Contoh: 01-01-2026 06:42:19,01-01-2026,06:42:19,T2P251215002,,THOLUT K,,,,1,2,0,FIO66207023190107,Mesin 1
                         </p>
                     </div>
@@ -42,7 +42,7 @@
                         <button
                             type="submit"
                             :disabled="!selectedFile || loading"
-                            class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="rounded-xl bg-orange-500 px-4 py-2 text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {{ loading ? 'Memproses...' : 'Check Data' }}
                         </button>
@@ -60,46 +60,46 @@
 
                 <!-- Message -->
                 <div v-if="message" 
-                    :class="['mt-4 p-4 rounded-lg', message.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800']"
+                    :class="['mt-4 rounded-xl border p-4', message.type === 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800']"
                 >
                     <p class="font-semibold">{{ message.text }}</p>
                 </div>
             </div>
 
             <!-- Loading Overlay -->
-            <div v-if="saving || loading" class="fixed inset-0 bg-transparent flex items-center justify-center z-50">
-                <div class="bg-white dark:bg-white/90 rounded-lg p-8 text-center">
-                    <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                    <p class="text-lg font-semibold text-gray-700 dark:text-black mb-3">{{ activeLoadingMessage }}</p>
+            <div v-if="saving || loading" class="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
+                <div class="rounded-xl border border-slate-200 bg-white p-8 text-center shadow-xl">
+                    <div class="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-b-2 border-orange-500"></div>
+                    <p class="mb-3 text-lg font-semibold text-slate-700">{{ activeLoadingMessage }}</p>
                     <div class="w-72 h-2 bg-slate-200 rounded-full overflow-hidden">
                         <div
-                            class="h-full bg-blue-600 transition-all duration-300 ease-out"
+                            class="h-full bg-orange-500 transition-all duration-300 ease-out"
                             :style="{ width: `${activeLoadingProgress}%` }"
                         ></div>
                     </div>
-                    <p class="text-xs text-gray-500 mt-2">{{ activeLoadingProgress }}%</p>
+                    <p class="mt-2 text-xs text-slate-500">{{ activeLoadingProgress }}%</p>
                 </div>
             </div>
 
             <!-- Preview Data Section -->
-            <div v-if="previewData.data && previewData.data.length > 0" class="bg-white dark:bg-gray-800 rounded-lg shadow mb-6">
-                <div class="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
+            <div v-if="previewData.data && previewData.data.length > 0" class="mb-6 rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                         <h2 class="text-lg font-semibold">Preview Data</h2>
-                        <p class="text-sm text-gray-500">Total: {{ previewData.total }} records</p>
+                        <p class="text-sm text-slate-500">Total: {{ previewData.total }} records</p>
                     </div>
                     <div class="flex flex-col gap-2 sm:flex-row">
                         <button
                             @click="saveAllData"
                             :disabled="saving"
-                            class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="rounded-xl bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {{ saving ? 'Menyimpan...' : 'Simpan Semua (' + previewData.total + ')' }}
                         </button>
                         <button
                             @click="cancelPreview"
                             :disabled="saving"
-                            class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                            class="rounded-xl bg-slate-600 px-4 py-2 text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Cancel
                         </button>
@@ -108,7 +108,7 @@
 
                 <div class="hidden overflow-x-auto lg:block">
                     <table class="w-full text-sm">
-                        <thead class="bg-gray-50 dark:bg-gray-700">
+                        <thead>
                             <tr>
                                 <th class="px-4 py-3 text-left">No</th>
                                 <th class="px-4 py-3 text-left">Tanggal Scan</th>
@@ -124,9 +124,9 @@
                                 <th class="px-4 py-3 text-left">Status</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+                        <tbody>
                             <tr v-for="(fp, index) in previewData.data" :key="index" 
-                                :class="fp.duplicate ? 'bg-yellow-50 dark:bg-yellow-900' : 'hover:bg-gray-50 dark:hover:bg-gray-700'"
+                                :class="fp.duplicate ? 'bg-yellow-50' : 'hover:bg-slate-50'"
                             >
                                 <td class="px-4 py-3">{{ (previewData.current_page - 1) * previewData.per_page + index + 1 }}</td>
                                 <td class="px-4 py-3">{{ fp.scan_date }}</td>
@@ -153,12 +153,12 @@
                         v-for="(fp, index) in previewData.data"
                         :key="`preview-mobile-${index}`"
                         class="rounded-xl border p-4"
-                        :class="fp.duplicate ? 'border-yellow-300 bg-yellow-50 dark:border-yellow-700 dark:bg-yellow-900/30' : 'border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900/40'"
+                        :class="fp.duplicate ? 'border-yellow-300 bg-yellow-50' : 'border-slate-200 bg-white'"
                     >
                         <div class="mb-3 flex items-start justify-between gap-3">
                             <div>
-                                <div class="font-semibold text-gray-900 dark:text-gray-100">{{ fp.name || '-' }}</div>
-                                <div class="text-sm text-gray-500">{{ fp.scan_date }}</div>
+                                <div class="font-semibold text-slate-900">{{ fp.name || '-' }}</div>
+                                <div class="text-sm text-slate-500">{{ fp.scan_date }}</div>
                             </div>
                             <span :class="fp.duplicate ? 'text-yellow-600' : 'text-green-600'" class="text-xs font-semibold">
                                 {{ fp.duplicate ? 'Duplikat' : 'Baru' }}
@@ -166,35 +166,35 @@
                         </div>
                         <div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                             <div>
-                                <div class="text-gray-500">PIN</div>
+                                <div class="text-slate-500">PIN</div>
                                 <div>{{ fp.pin }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">NIP</div>
+                                <div class="text-slate-500">NIP</div>
                                 <div>{{ fp.nip }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">Jabatan</div>
+                                <div class="text-slate-500">Jabatan</div>
                                 <div>{{ fp.position }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">Departemen</div>
+                                <div class="text-slate-500">Departemen</div>
                                 <div>{{ fp.department }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">Kantor</div>
+                                <div class="text-slate-500">Kantor</div>
                                 <div>{{ fp.office }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">Mesin</div>
+                                <div class="text-slate-500">Mesin</div>
                                 <div>{{ fp.machine }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">Verifikasi</div>
+                                <div class="text-slate-500">Verifikasi</div>
                                 <div>{{ fp.verify }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">I/O</div>
+                                <div class="text-slate-500">I/O</div>
                                 <div>{{ fp.io }}</div>
                             </div>
                         </div>
@@ -202,11 +202,11 @@
                 </div>
 
                 <!-- Preview Pagination -->
-                <div v-if="previewData.last_page > 1" class="p-4 border-t border-gray-200 dark:border-gray-700">
-                    <Pagination :paginator="previewData" :onPageChange="changePreviewPage" />
+                <div v-if="previewData.last_page > 1" class="border-t border-slate-200 p-4">
+                    <Pagination :paginator="previewData" :onPageChange="changePreviewPage" variant="light" />
                 </div>
 
-                <div class="p-4 border-t border-gray-200 dark:border-gray-700">
+                <div class="border-t border-slate-200 p-4">
                     <div class="flex gap-4 text-sm">
                         <span class="text-green-600">Baru: {{ previewNewCount }}</span>
                         <span class="text-yellow-600">Duplikat: {{ previewDuplicateCount }}</span>
@@ -215,30 +215,34 @@
             </div>
 
             <!-- Existing Fingerprint Data -->
-            <div class="bg-white dark:bg-gray-800 rounded-lg shadow">
-                <div class="p-4 border-b border-gray-200 dark:border-gray-700">
+            <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-200 p-4">
                     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                         <div>
                             <h2 class="text-lg font-semibold">Data Fingerprint</h2>
-                            <p class="text-sm text-gray-500">Total: {{ fingerprints.total || 0 }} records</p>
+                            <p class="text-sm text-slate-500">Total: {{ fingerprints.total || 0 }} records</p>
                         </div>
-                        <input
-                            v-model="filters.q"
-                            @input="onSearchInput"
-                            type="text"
-                            placeholder="Cari PIN / Nama / Departemen / Mesin..."
-                            class="w-full md:w-96 px-3 py-2 rounded bg-slate-900 border border-slate-700 text-sm"
-                        />
+                        <label class="relative block w-full md:w-96">
+                            <span class="sr-only">Cari fingerprint</span>
+                            <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                            <input
+                                v-model="filters.q"
+                                @input="onSearchInput"
+                                type="search"
+                                placeholder="Cari PIN / Nama / Departemen / Mesin..."
+                                class="w-full rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                            />
+                        </label>
                     </div>
                 </div>
 
-                <div v-if="!fingerprints.data || fingerprints.data.length === 0" class="p-4 text-sm text-gray-500">
+                <div v-if="!fingerprints.data || fingerprints.data.length === 0" class="p-4 text-sm text-slate-500">
                     Belum ada data fingerprint tersimpan.
                 </div>
 
                 <div v-else class="hidden overflow-x-auto lg:block">
                     <table class="w-full text-sm">
-                        <thead class="bg-gray-50 dark:bg-gray-700">
+                        <thead>
                             <tr>
                                 <th class="px-4 py-3 text-left">Tanggal Scan</th>
                                 <th class="px-4 py-3 text-left">PIN</th>
@@ -248,8 +252,8 @@
                                 <th class="px-4 py-3 text-left">Mesin</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
-                            <tr v-for="fp in fingerprints.data" :key="fp.id" class="hover:bg-gray-50 dark:hover:bg-gray-700">
+                        <tbody>
+                            <tr v-for="fp in fingerprints.data" :key="fp.id" class="hover:bg-slate-50">
                                 <td class="px-4 py-3">{{ formatDateTime(fp.scan_date) }}</td>
                                 <td class="px-4 py-3">{{ fp.pin || '-' }}</td>
                                 <td class="px-4 py-3">{{ fp.name || '-' }}</td>
@@ -265,35 +269,35 @@
                     <div
                         v-for="fp in fingerprints.data"
                         :key="`fingerprint-mobile-${fp.id}`"
-                        class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900/40"
+                        class="rounded-xl border border-slate-200 bg-white p-4"
                     >
                         <div class="mb-3">
-                            <div class="font-semibold text-gray-900 dark:text-gray-100">{{ fp.name || '-' }}</div>
-                            <div class="text-sm text-gray-500">{{ formatDateTime(fp.scan_date) }}</div>
+                            <div class="font-semibold text-slate-900">{{ fp.name || '-' }}</div>
+                            <div class="text-sm text-slate-500">{{ formatDateTime(fp.scan_date) }}</div>
                         </div>
                         <div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                             <div>
-                                <div class="text-gray-500">PIN</div>
+                                <div class="text-slate-500">PIN</div>
                                 <div>{{ fp.pin || '-' }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">Departemen</div>
+                                <div class="text-slate-500">Departemen</div>
                                 <div>{{ fp.department || '-' }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">I/O</div>
+                                <div class="text-slate-500">I/O</div>
                                 <div>{{ fp.io ?? '-' }}</div>
                             </div>
                             <div>
-                                <div class="text-gray-500">Mesin</div>
+                                <div class="text-slate-500">Mesin</div>
                                 <div>{{ fp.machine || '-' }}</div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div v-if="fingerprints.last_page > 1" class="p-4 border-t border-gray-200 dark:border-gray-700">
-                    <Pagination :paginator="fingerprints" :onPageChange="goToPage" />
+                <div v-if="fingerprints.last_page > 1" class="border-t border-slate-200 p-4">
+                    <Pagination :paginator="fingerprints" :onPageChange="goToPage" variant="light" />
                 </div>
             </div>
         </div>
@@ -307,6 +311,7 @@ import { router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { Search } from 'lucide-vue-next';
 
 const props = defineProps({
     fingerprints: {

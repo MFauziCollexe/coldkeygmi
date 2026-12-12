@@ -32,30 +32,19 @@ class BeritaAcaraController extends Controller
     {
         $this->rememberIndexUrl($request, 'berita-acara');
 
-        $search = trim((string) $request->input('search', ''));
-
         $query = BeritaAcara::query()
             ->with([
                 'customer:id,name',
                 'department:id,name,code',
             ])
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($inner) use ($search) {
-                    $inner->where('title', 'like', '%' . $search . '%')
-                        ->orWhere('number', 'like', '%' . $search . '%')
-                        ->orWhere('document_number', 'like', '%' . $search . '%')
-                        ->orWhere('event_name', 'like', '%' . $search . '%')
-                        ->orWhere('event_location', 'like', '%' . $search . '%');
-                });
-            })
             ->orderByDesc('letter_date')
             ->orderByDesc('id');
 
-        $items = $query->paginate(10)->withQueryString();
+        $items = $query->get();
 
         return Inertia::render('GMISL/Utility/BeritaAcara/Index', [
             'items' => $items,
-            'filters' => $request->only(['search', 'page']),
+            'filters' => $request->only(['search']),
         ]);
     }
 

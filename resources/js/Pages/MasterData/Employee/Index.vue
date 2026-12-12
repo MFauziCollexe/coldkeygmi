@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 class="text-2xl font-bold">Employee</h2>
         <div class="flex flex-col gap-2 sm:flex-row">
@@ -11,10 +11,10 @@
 
       <!-- Search -->
       <div class="mb-4">
-        <form @submit.prevent="search" class="flex flex-col gap-3 lg:flex-row">
+        <form @submit.prevent class="flex flex-col gap-3 lg:flex-row">
           <input
             v-model="searchQuery"
-            type="text"
+            type="search"
             placeholder="Search by Name or NIK..."
             class="w-full rounded border px-4 py-2 bg-white dark:bg-gray-800 lg:max-w-sm"
           />
@@ -23,7 +23,6 @@
             <option value="active">Active</option>
             <option value="resigned">Resigned</option>
           </select>
-          <button type="submit" class="w-full rounded bg-indigo-600 px-4 py-2 text-white lg:w-auto">Search</button>
           <button type="button" @click="resetSearch" class="w-full rounded bg-gray-500 px-4 py-2 text-white lg:w-auto">Reset</button>
         </form>
       </div>
@@ -47,8 +46,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(emp, index) in employees.data" :key="emp.id" class="border-t border-slate-700">
-              <td class="py-3">{{ (employees.current_page - 1) * employees.per_page + index + 1 }}</td>
+            <tr v-for="(emp, index) in localPaginator.data" :key="emp.id" class="border-t border-slate-700">
+              <td class="py-3">{{ (localPaginator.current_page - 1) * localPaginator.per_page + index + 1 }}</td>
               <td>{{ emp.nik || '-' }}</td>
               <td>{{ emp.name || '-' }}</td>
               <td>{{ emp.alias_name || '-' }}</td>
@@ -93,7 +92,7 @@
                 </button>
               </td>
             </tr>
-            <tr v-if="employees.data.length === 0">
+            <tr v-if="localPaginator.data.length === 0">
               <td colspan="11" class="py-4 text-center text-slate-400">No employees found</td>
             </tr>
           </tbody>
@@ -101,7 +100,7 @@
         </div>
 
         <div class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
-          <div v-for="emp in employees.data" :key="`mobile-${emp.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
+          <div v-for="emp in localPaginator.data" :key="`mobile-${emp.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <div class="truncate font-semibold text-white">{{ emp.alias_name || emp.name || '-' }}</div>
@@ -161,11 +160,11 @@
               <button type="button" @click="deleteEmployee(emp.id)" class="rounded bg-red-600 px-3 py-2 text-sm text-white">Delete</button>
             </div>
           </div>
-          <div v-if="employees.data.length === 0" class="py-4 text-center text-slate-400">No employees found</div>
+          <div v-if="localPaginator.data.length === 0" class="py-4 text-center text-slate-400">No employees found</div>
         </div>
 
         <div class="mt-4">
-          <Pagination :paginator="employees" :onPageChange="goToPage" />
+          <Pagination :paginator="localPaginator" :onPageChange="goToPage" variant="light" />
         </div>
       </div>
     </div>
@@ -173,43 +172,48 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, toRef, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { router } from '@inertiajs/vue3';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { paginateLocally } from '@/Utils/paginateLocally.js';
+import { matchesSearch } from '@/Utils/matchesSearch.js';
 
 const props = defineProps({
-  employees: Object,
-  departments: Object,
-  positions: Object,
+  employees: { type: Array, default: () => [] },
   filters: Object
 });
 
-// Always read the latest paginator from Inertia props (don't copy into local reactive state).
 const employees = computed(() => props.employees);
 const searchQuery = ref(props.filters?.search || '');
 const statusFilter = ref(props.filters?.status || '');
+const debouncedSearch = useDebouncedValue(searchQuery);
+const currentPage = ref(1);
+const PAGE_SIZE = 20;
 
-function search() {
-  router.get('/master-data/employee', 
-    { search: searchQuery.value, status: statusFilter.value },
-    { preserveState: true, preserveScroll: true }
-  );
-}
+const filteredEmployees = computed(() => employees.value.filter((employee) =>
+  matchesSearch(
+    [employee.nik, employee.alias_name, employee.name, employee.user?.name],
+    debouncedSearch.value
+  )
+  && (!statusFilter.value || employee.employment_status === statusFilter.value)
+));
+const localPaginator = computed(() => paginateLocally(filteredEmployees.value, currentPage.value, PAGE_SIZE));
+
+watch([debouncedSearch, statusFilter, employees], () => {
+  currentPage.value = 1;
+});
 
 function resetSearch() {
   searchQuery.value = '';
   statusFilter.value = '';
-  router.get('/master-data/employee', {}, { preserveState: true, preserveScroll: true });
 }
 
-function goToPage(page) {
-  router.get('/master-data/employee', 
-    { page: page, search: searchQuery.value, status: statusFilter.value },
-    { preserveState: true, preserveScroll: true }
-  );
+function goToPage(pageNumber) {
+  currentPage.value = pageNumber;
 }
 
 async function deleteEmployee(id) {

@@ -1,12 +1,12 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-4xl p-4 md:p-6">
+    <div class="gmisl-utility-page gmisl-utility-form mx-auto max-w-4xl space-y-4 p-4 text-slate-800 md:p-6">
       <div class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <h2 class="text-2xl font-bold">Create Check Inline</h2>
-        <Link href="/check-inline" class="text-indigo-400">Back to list</Link>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Create Check Inline</h2>
+        <Link href="/check-inline" class="text-sm font-semibold text-orange-600 hover:text-orange-700">Back to list</Link>
       </div>
 
-      <form @submit.prevent="submit" class="space-y-4 rounded bg-slate-800 p-4 md:p-6">
+      <form @submit.prevent="submit" class="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="relative">
             <input

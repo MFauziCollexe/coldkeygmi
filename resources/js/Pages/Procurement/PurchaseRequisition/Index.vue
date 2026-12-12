@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="procurement-page p-4 md:p-6">
       <div class="mx-auto max-w-7xl space-y-4">
         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
@@ -8,10 +8,7 @@
             <p class="text-sm text-slate-400">Daftar PR dalam list view, detail dibuka lewat popup.</p>
           </div>
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div class="rounded bg-slate-800 px-4 py-2 text-sm text-slate-300">
-              {{ currentUser.department_name || '-' }}
-            </div>
-            <Link href="/master-data/master-item" class="rounded bg-slate-700 px-4 py-2 text-sm font-semibold text-white">
+            <Link href="/master-data/master-item" class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
               Master Item
             </Link>
             <Link href="/gmisl/procurement/purchase-requisition/create" class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">
@@ -32,23 +29,124 @@
           <div class="flex items-center justify-between">
             <div>
               <h3 class="text-lg font-semibold text-slate-100">PR List</h3>
-              <p class="text-sm text-slate-400">Nomor PR, tanggal, requester, department, dan item summary.</p>
             </div>
             <div class="flex items-center gap-4">
-              <form action="/gmisl/procurement/purchase-requisition" method="get" class="flex items-center gap-2">
-                <label class="text-sm text-slate-400 mr-2">Filter:</label>
-                <select name="department_id" class="rounded bg-slate-700 px-3 py-1 text-sm text-slate-200">
-                  <option value="">Semua Department</option>
-                  <option v-for="d in departments" :key="d.id" :value="d.id" :selected="String(filters.department_id || '') === String(d.id)">{{ d.name }}</option>
-                </select>
-                <select name="requester_id" class="rounded bg-slate-700 px-3 py-1 text-sm text-slate-200">
-                  <option value="">Semua Requestor</option>
-                  <option v-for="r in requesters" :key="r.id" :value="r.id" :selected="String(filters.requester_id || '') === String(r.id)">{{ r.name }}</option>
-                </select>
-                <button type="submit" class="rounded bg-amber-600 px-3 py-1 text-sm font-semibold text-white">Apply</button>
-                <a href="/gmisl/procurement/purchase-requisition" class="rounded bg-slate-700 px-3 py-1 text-sm text-slate-200">Clear</a>
+              <form action="/gmisl/procurement/purchase-requisition" method="get" class="flex flex-wrap items-center gap-1.5">
+                <label class="shrink-0 text-[11px] font-bold uppercase tracking-wider text-slate-500">Filter:</label>
+                <div class="procurement-filter-select w-[200px] shrink-0">
+                  <SearchableSelect
+                    id="pr-department-filter"
+                    v-model="selectedDepartmentId"
+                    variant="light"
+                    :options="departments"
+                    option-value="id"
+                    option-label="name"
+                    :option-search-fields="['id']"
+                    placeholder="Semua Department"
+                    empty-label="Semua Department"
+                    input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 pl-9 pr-12 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+                    button-class="border-slate-300"
+                    menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+                    option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+                    selected-option-class="bg-orange-50/60"
+                    :keep-rounded="true"
+                  >
+                    <template #prefix>
+                      <Building2 class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    </template>
+                    <template #actions="{ open, openAll, toggleOpen, clearAndOpen }">
+                      <div class="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5">
+                        <button
+                          v-if="selectedDepartmentId"
+                          type="button"
+                          class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                          aria-label="Hapus pilihan department"
+                          @click.stop="clearAndOpen"
+                        >
+                          <X class="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                          :aria-expanded="open"
+                          aria-label="Tampilkan daftar department"
+                          @click.stop="open ? toggleOpen() : openAll()"
+                        >
+                          <ChevronDown :class="['h-3.5 w-3.5 transition-transform', open && 'rotate-180']" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </template>
+                    <template #option="{ option, selected }">
+                      <div class="flex min-w-0 items-center justify-between gap-3">
+                        <span class="truncate font-semibold text-slate-800">{{ option.name }}</span>
+                        <Check v-if="selected" class="h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" />
+                      </div>
+                    </template>
+                  </SearchableSelect>
+                </div>
+                <input type="hidden" name="department_id" :value="selectedDepartmentId" />
+
+                <div class="procurement-filter-select w-[200px] shrink-0">
+                  <SearchableSelect
+                    id="pr-requester-filter"
+                    v-model="selectedRequesterId"
+                    variant="light"
+                    :options="requesters"
+                    option-value="id"
+                    option-label="name"
+                    :option-search-fields="['id']"
+                    placeholder="Semua Requestor"
+                    empty-label="Semua Requestor"
+                    input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 pl-9 pr-12 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+                    button-class="border-slate-300"
+                    menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+                    option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+                    selected-option-class="bg-orange-50/60"
+                    :keep-rounded="true"
+                  >
+                    <template #prefix>
+                      <User class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                    </template>
+                    <template #actions="{ open, openAll, toggleOpen, clearAndOpen }">
+                      <div class="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5">
+                        <button
+                          v-if="selectedRequesterId"
+                          type="button"
+                          class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                          aria-label="Hapus pilihan requestor"
+                          @click.stop="clearAndOpen"
+                        >
+                          <X class="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                          :aria-expanded="open"
+                          aria-label="Tampilkan daftar requestor"
+                          @click.stop="open ? toggleOpen() : openAll()"
+                        >
+                          <ChevronDown :class="['h-3.5 w-3.5 transition-transform', open && 'rotate-180']" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </template>
+                    <template #option="{ option, selected }">
+                      <div class="flex min-w-0 items-center justify-between gap-3">
+                        <span class="truncate font-semibold text-slate-800">{{ option.name }}</span>
+                        <Check v-if="selected" class="h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" />
+                      </div>
+                    </template>
+                  </SearchableSelect>
+                </div>
+                <input type="hidden" name="requester_id" :value="selectedRequesterId" />
+
+                <button type="submit" class="inline-flex h-[38px] min-w-[80px] shrink-0 items-center justify-center rounded-lg bg-orange-500 px-3 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600">
+                  Apply
+                </button>
+                <a href="/gmisl/procurement/purchase-requisition" class="inline-flex h-[38px] min-w-[80px] shrink-0 items-center justify-center rounded-lg bg-slate-100 px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-200">
+                  Clear
+                </a>
               </form>
-              <div class="text-sm text-slate-400">{{ purchaseRequisitions.length }} data</div>
+              <div class="whitespace-nowrap text-sm text-slate-400">{{ purchaseRequisitions.length }} data</div>
             </div>
           </div>
 
@@ -147,16 +245,22 @@
 </template>
 
 <script setup>
+import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import { Building2, Check, ChevronDown, User, X } from 'lucide-vue-next';
 import AppLayout from '@/Layouts/AppLayout.vue';
+import SearchableSelect from '@/Components/SearchableSelect.vue';
 
-defineProps({
+const props = defineProps({
   currentUser: { type: Object, default: () => ({}) },
   purchaseRequisitions: { type: Array, default: () => [] },
   departments: { type: Array, default: () => [] },
   requesters: { type: Array, default: () => [] },
   filters: { type: Object, default: () => ({}) },
 });
+
+const selectedDepartmentId = ref(String(props.filters?.department_id ?? ''));
+const selectedRequesterId = ref(String(props.filters?.requester_id ?? ''));
 
 function formatStatus(status) {
   const normalized = String(status || '').trim().toLowerCase();

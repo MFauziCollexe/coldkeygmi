@@ -20,7 +20,10 @@ class DepartmentController extends Controller
     {
         $this->rememberIndexUrl($request, 'departments');
 
-        $departments = Department::orderBy('name', 'asc')->paginate(10);
+        $departments = Department::query()
+            ->select(['id', 'name', 'code', 'description', 'is_active', 'created_at'])
+            ->orderBy('name', 'asc')
+            ->paginate(10);
 
         return Inertia::render('MasterData/Department/Index', [
             'departments' => $departments,

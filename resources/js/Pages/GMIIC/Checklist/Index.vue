@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-6">
+    <div class="checklist-page p-6">
       <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <h2 class="text-2xl font-bold">Checklist</h2>
 
@@ -13,8 +13,9 @@
               option-label="name"
               placeholder="Pilih Checklist..."
               empty-label="Pilih Checklist"
-              input-class="w-full bg-slate-800 text-sm border-slate-700 rounded"
-              button-class="border-0 border-l !border-slate-700 rounded-r !bg-slate-800 text-slate-100"
+              variant="light"
+              input-class="w-full text-sm"
+              button-class="border-0 border-l rounded-r"
             />
           </div>
 
@@ -36,6 +37,7 @@
 
           <button
             type="button"
+            :disabled="isCreatingChecklist"
             class="rounded px-4 py-2 text-sm font-semibold transition"
             :class="canOpenCreatePage
               ? 'bg-indigo-600 text-white hover:bg-indigo-500'
@@ -43,7 +45,11 @@
             "
             @click="handleCreateChecklist"
           >
-            New Checklist
+            <span v-if="isCreatingChecklist" class="inline-flex items-center gap-2">
+              <span class="h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true"></span>
+              Membuka...
+            </span>
+            <span v-else>New Checklist</span>
           </button>
         </div>
       </div>
@@ -62,7 +68,7 @@
         Template detail saat ini baru tersedia untuk checklist `Kotak P3K`, `Kebersihan dan Sanitasi (Non-Warehouse Area)`, `APAR / Smoke Detector / Fire Alarm`, `Pengangkutan Sampah PT SIER`, `Kebersihan dan Sanitasi (Warehouse Area)`, `Personal Hygiene Karyawan`, `Sarana dan Prasarana`, `Patroli Security`, `Site Visit HSE`, `Site Visit Maintenance`, `Pemanasan (Running) Genset`, `Running Genset`, `Kompresor`, `Charger Baterai`, `Checklist Baterai`, `Unit Cooler`, `Checklist IT`, dan `Jadwal Cleaning OB`.
       </div>
 
-      <div class="rounded bg-slate-800 p-4">
+      <div class="checklist-list-panel rounded bg-slate-800 p-4">
         <div
           v-if="canDeleteChecklistEntries && filteredChecklistEntries.length"
           class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
@@ -85,7 +91,7 @@
         </div>
 
         <div v-if="filteredChecklistEntries.length" class="overflow-x-auto">
-          <table class="w-full table-auto">
+          <table class="checklist-entries-table w-full table-auto">
             <thead>
               <tr class="text-left text-slate-400">
                 <th v-if="canDeleteChecklistEntries" class="w-12 py-2">
@@ -318,6 +324,7 @@
         </div>
       </div>
     </div>
+
   </AppLayout>
 </template>
 
@@ -334,6 +341,7 @@ import { checklistOptions, getChecklistEntryAreaLabel } from './checklistConfig'
 const page = usePage();
 const selectedChecklist = ref(page.props.selectedChecklist || '');
 const selectedDate = ref(page.props.selectedDate || toDateInputValue(new Date()));
+const isCreatingChecklist = ref(false);
 const checklistEntries = computed(() => page.props.entries?.data || []);
 const selectedEntryIds = ref([]);
 const showTemplateModal = ref(false);
@@ -622,6 +630,8 @@ async function downloadRangePdf() {
 }
 
 async function handleCreateChecklist() {
+  if (isCreatingChecklist.value) return;
+
   if (!selectedChecklist.value) {
     await swalConfirm({
       title: 'Pilih Checklist Dulu',
@@ -637,9 +647,13 @@ async function handleCreateChecklist() {
     return;
   }
 
-  router.get(createChecklistHref.value, {
+  isCreatingChecklist.value = true;
+  router.get(createChecklistHref.value, {}, {
     preserveState: false,
     preserveScroll: true,
+    onFinish: () => {
+      isCreatingChecklist.value = false;
+    },
   });
 }
 

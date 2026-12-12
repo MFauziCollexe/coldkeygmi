@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <div class="mx-auto max-w-4xl space-y-4">
         <div class="flex items-center justify-between gap-3">
           <div>

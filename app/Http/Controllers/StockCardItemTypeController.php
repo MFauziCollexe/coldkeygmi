@@ -15,22 +15,11 @@ class StockCardItemTypeController extends Controller
     {
         $this->rememberIndexUrl($request, 'stock-card-item-types');
 
-        $query = StockCardItemType::query();
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where(function ($subQuery) use ($search) {
-                $subQuery->where('code', 'like', "%{$search}%")
-                    ->orWhere('name', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('is_active')) {
-            $query->where('is_active', $request->input('is_active') === '1');
-        }
-
         return Inertia::render('MasterData/StockCardItemType/Index', [
-            'itemTypes' => $query->orderBy('name')->paginate(10)->withQueryString(),
+            'itemTypes' => StockCardItemType::query()
+                ->select(['id', 'code', 'name', 'is_active'])
+                ->orderBy('name')
+                ->get(),
             'filters' => $request->only(['search', 'is_active', 'page']),
         ]);
     }

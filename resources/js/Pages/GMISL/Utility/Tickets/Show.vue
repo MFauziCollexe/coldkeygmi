@@ -1,319 +1,396 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6 max-w-4xl">
-      <div class="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <h2 class="text-2xl font-bold">Ticket Details</h2>
-        <Link href="/tickets" class="text-indigo-400 hover:underline text-sm">← Back to List</Link>
+    <div class="ticket-detail-page mx-auto max-w-7xl space-y-4 p-3 sm:p-5 lg:p-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex min-w-0 items-center gap-3">
+          <Link
+            href="/tickets"
+            aria-label="Back to tickets"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 shadow-sm transition hover:border-orange-300 hover:text-orange-600"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m7 7-7-7 7-7" />
+            </svg>
+          </Link>
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Ticket Details</h1>
+              <span class="rounded-lg bg-orange-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-orange-600">
+                Helpdesk Workspace
+              </span>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-500 sm:text-sm">
+              Kelola diskusi, evaluasi SLA deadline, lampiran bukti, dan distribusi teknisi.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/tickets"
+          class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:border-orange-300 hover:text-orange-600 sm:text-sm"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+          Back to List
+        </Link>
       </div>
 
-      <div class="bg-slate-800 rounded p-4 md:p-6 space-y-4">
-        <!-- Header -->
-        <div class="flex flex-col gap-3 border-b border-slate-700 pb-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div class="text-sm text-slate-400">Ticket Number</div>
-            <div class="text-xl font-bold">{{ ticket.ticket_number }}</div>
+      <header class="flex flex-col gap-4 rounded-xl border border-[#1d3947] bg-gradient-to-br from-[#1f3947] to-[#315364] p-4 text-white shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div class="min-w-0">
+          <div class="mb-2 flex flex-wrap items-center gap-2">
+            <span class="rounded-md border border-white/20 bg-white/10 px-2 py-1 font-mono text-[11px] font-semibold text-orange-300">
+              {{ ticket.ticket_number }}
+            </span>
+            <span class="rounded-md border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-semibold">
+              Dept: {{ ticket.department?.code || ticket.department?.name || '-' }}
+            </span>
+            <span class="rounded-md border border-white/20 bg-white/10 px-2 py-1 text-[11px] font-semibold">
+              {{ ticket.priority || 'Normal' }} Priority
+            </span>
           </div>
-          <div class="md:text-right">
-            <button
-              v-if="isAdmin"
-              type="button"
-              @click="deleteTicket"
-              class="mb-2 rounded bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-500"
-            >
-              Delete Ticket
-            </button>
-            <div class="text-sm text-slate-400 mb-2">Status</div>
-            <div class="px-3 py-2 rounded bg-slate-700 text-white inline-block">
+          <h1 class="truncate text-xl font-bold sm:text-2xl">{{ ticket.title }}</h1>
+          <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-200">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="text-orange-300" aria-hidden="true">♙</span>
+              Requested by <strong class="font-semibold text-white">{{ ticket.creator?.name || '-' }}</strong>
+            </span>
+            <span class="hidden text-slate-400 sm:inline" aria-hidden="true">•</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="text-slate-300" aria-hidden="true">◷</span>
+              {{ formatDateTime(ticket.created_at) }}
+            </span>
+          </div>
+        </div>
+
+        <div class="flex shrink-0 flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Status:</span>
+            <span :class="getStatusBadgeClass(ticket.status)">
               {{ ticket.status.replace(/_/g, ' ').toUpperCase() }}
-            </div>
+            </span>
           </div>
+          <button
+            v-if="isAssignee && ticket.status !== 'Resolved' && ticket.status !== 'Closed'"
+            type="button"
+            :disabled="!canResolveNow()"
+            @click="showResolveModal = true"
+            class="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Mark as Resolved
+          </button>
+          <button
+            v-if="isAdmin"
+            type="button"
+            @click="deleteTicket"
+            class="rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/20"
+          >
+            Delete Ticket
+          </button>
         </div>
+      </header>
 
-        <!-- Ticket Info -->
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-700/60 pb-3 md:block md:border-b-0 md:pb-0">
-            <div class="text-sm text-slate-400">Title</div>
-            <div class="max-w-[62%] text-right font-semibold md:max-w-none md:text-left">{{ ticket.title }}</div>
-          </div>
-          <div class="flex items-start justify-between gap-4 border-b border-slate-700/60 pb-3 md:block md:border-b-0 md:pb-0">
-            <div class="text-sm text-slate-400">Department</div>
-            <div class="max-w-[62%] text-right md:max-w-none md:text-left">{{ ticket.department?.name || '-' }}</div>
-          </div>
-        </div>
-
-        <div>
-          <div class="text-sm text-slate-400">Description</div>
-          <div class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-slate-500">{{ ticket.description }}</div>
-        </div>
-
-        <div v-if="canComment || (ticket.comments && ticket.comments.length > 0)" class="border-t border-slate-700 pt-4">
-          <div class="bg-slate-700/50 p-4 rounded space-y-4">
-            <div class="flex items-center justify-between gap-3">
-              <h3 class="font-bold">Comments</h3>
-              <span v-if="ticket.status === 'Closed'" class="text-xs text-slate-400">Comment disabled for closed tickets</span>
+      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(290px,0.9fr)]">
+        <div class="space-y-4">
+          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-100 px-4 py-3">
+              <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#315364]">
+                <span class="text-orange-500" aria-hidden="true">☰</span> Description
+              </h2>
             </div>
-
-            <form v-if="canComment && ticket.status !== 'Closed'" @submit.prevent="submitComment" class="space-y-3">
-              <textarea
-                v-model="commentForm.comment"
-                class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 placeholder-slate-500"
-                rows="3"
-                placeholder="Write a comment..."
-              ></textarea>
-              <div class="flex justify-end">
-                <button
-                  type="submit"
-                  :disabled="commentProcessing"
-                  class="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Add Comment
-                </button>
-              </div>
-            </form>
-
-            <div v-else-if="!canComment" class="text-sm text-slate-400">
-              Comments can only be added by the requester department and assigned department.
-            </div>
-
-            <div v-if="ticket.comments && ticket.comments.length > 0" class="space-y-3">
-              <div
-                v-for="comment in ticket.comments"
-                :key="comment.id"
-                class="rounded-lg border border-slate-600 bg-slate-800/80 p-3"
-              >
-                <div class="flex flex-col gap-1 text-sm md:flex-row md:items-center md:justify-between">
-                  <div class="font-semibold text-slate-100">{{ comment.user?.name || 'Unknown User' }}</div>
-                  <div class="text-xs text-slate-400">{{ formatDateTime(comment.created_at) }}</div>
-                </div>
-                <p class="mt-2 whitespace-pre-wrap text-sm text-slate-300">{{ comment.comment }}</p>
-              </div>
-            </div>
-
-            <div v-else class="text-sm text-slate-400">
-              No comments yet.
-            </div>
-          </div>
-        </div>
-
-        <!-- Resolution Notes Section -->
-        <div v-if="ticket.resolution_notes" class="border-t border-slate-700 pt-4">
-          <div class="bg-slate-700/50 p-4 rounded">
-            <h3 class="font-bold mb-2"> Notes</h3>
-            <p class="text-sm text-slate-300 whitespace-pre-wrap">{{ ticket.resolution_notes }}</p>
-          </div>
-        </div>
-
-        <!-- Deadlines -->
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div class="flex items-start justify-between gap-4 border-b border-slate-700/60 pb-3 md:block md:border-b-0 md:pb-0">
-            <div class="text-sm text-slate-400">Deadline</div>
-            <div :class="getDeadlineClass(ticket.deadline) + ' max-w-[62%] text-right md:max-w-none md:text-left'">
-              {{ ticket.deadline ? new Date(ticket.deadline).toLocaleDateString() : '-' }}
-            </div>
-          </div>
-          <div class="flex items-start justify-between gap-4 border-b border-slate-700/60 pb-3 md:block md:border-b-0 md:pb-0">
-            <div class="text-sm text-slate-400">Resolve Deadline</div>
-            <div v-if="ticket.resolve_deadline" :class="getDeadlineClass(ticket.resolve_deadline) + ' max-w-[62%] text-right md:max-w-none md:text-left'">
-              {{ new Date(ticket.resolve_deadline).toLocaleDateString() }}
-            </div>
-            <div v-else class="max-w-[62%] text-right text-slate-400 md:max-w-none md:text-left">-</div>
-          </div>
-        </div>
-
-        <!-- Attachments -->
-        <div v-if="ticket.attachments && ticket.attachments.length > 0">
-          <div class="text-sm text-slate-400 mb-2">Attachments</div>
-          <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
-            <div 
-              v-for="file in ticket.attachments" 
-              :key="file.id"
-              class="bg-slate-900 p-2 rounded cursor-pointer hover:bg-slate-800"
-              @click="viewFile(file)"
-            >
-              <img v-if="isImage(file.filename)" :src="file.url" class="w-full h-24 object-cover rounded" />
-              <div v-else class="w-full h-24 bg-slate-700 rounded flex items-center justify-center">
-                <span class="text-xs text-slate-400">{{ getFileExt(file.filename) }}</span>
-              </div>
-              <p class="text-xs text-slate-400 mt-1 truncate">{{ file.filename }}</p>
-              
-              <!-- Delete for Manager/IT -->
-              <button 
-                v-if="isManager"
-                @click.stop="deleteAttachment(file.id)"
-                :disabled="ticket.status === 'Closed' || ticket.status === 'Resolved'"
-                class="text-red-400 text-xs mt-1 hover:text-red-300 disabled:opacity-50 disabled:cursor-not-allowed"
-              >Delete</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Manager Section -->
-        <div v-if="isManager" class="border-t border-slate-700 pt-4">
-          <div class="bg-slate-700/50 p-4 rounded">
-            <h3 class="font-bold mb-3">Manager Actions - Distribute Ticket</h3>
-            <div v-if="ticket.status === 'Resolved' || ticket.status === 'Closed'" class="p-3 bg-slate-600/50 rounded mb-3">
-              <p class="text-sm text-slate-300">Cannot distribute ticket while it is {{ ticket.status }}.</p>
-            </div>
-            <div class="space-y-2">
-              <p class="text-sm text-slate-300">
-                Distribute this ticket to employees in the {{ ticket.department?.name }} department:
+            <div class="p-4">
+              <p class="min-h-16 whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700">
+                {{ ticket.description || '-' }}
               </p>
-              <div class="flex gap-2 flex-wrap">
-                <button 
-                  v-for="emp in departmentEmployees" 
+
+              <div v-if="ticket.attachments && ticket.attachments.length > 0" class="mt-4 border-t border-slate-100 pt-4">
+                <h3 class="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#315364]">
+                  <span class="text-orange-500" aria-hidden="true">♧</span>
+                  Attachments ({{ ticket.attachments.length }})
+                </h3>
+                <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div
+                    v-for="file in ticket.attachments"
+                    :key="file.id"
+                    class="overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                    :class="file.url ? 'cursor-pointer transition hover:border-orange-400 hover:shadow-sm' : 'opacity-70'"
+                    @click="viewFile(file)"
+                  >
+                    <img
+                      v-if="isImage(file.filename) && file.url"
+                      :src="file.thumbnail_url || file.url"
+                      :alt="file.filename || 'Ticket attachment'"
+                      class="h-28 w-full bg-slate-800 object-cover sm:h-32"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div v-else-if="file.url" class="flex h-28 w-full items-center justify-center bg-[#1f3947] sm:h-32">
+                      <span class="rounded bg-white/10 px-3 py-1 font-mono text-xs font-bold text-white">{{ getFileExt(file.filename) }}</span>
+                    </div>
+                    <div v-else class="flex h-28 w-full items-center justify-center bg-slate-100 sm:h-32">
+                      <span class="text-xs text-slate-400">File unavailable</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-2">
+                      <p class="truncate text-[11px] text-slate-600">{{ file.filename }}</p>
+                      <button
+                        v-if="isManager"
+                        type="button"
+                        @click.stop="deleteAttachment(file.id)"
+                        :disabled="ticket.status === 'Closed' || ticket.status === 'Resolved'"
+                        class="shrink-0 text-[10px] font-semibold text-rose-600 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section v-if="canComment || (ticket.comments && ticket.comments.length > 0)" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+              <h2 class="flex items-center gap-2 text-sm font-bold text-slate-800">
+                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-50 text-orange-500" aria-hidden="true">▤</span>
+                Comments &amp; Discussion
+              </h2>
+              <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">
+                {{ ticket.comments?.length || 0 }} Comments
+              </span>
+            </div>
+            <div class="space-y-3 p-4">
+              <form v-if="canComment && ticket.status !== 'Closed'" @submit.prevent="submitComment" class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                <textarea
+                  v-model="commentForm.comment"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
+                  rows="3"
+                  placeholder="Write a comment or update progress pekerjaan..."
+                ></textarea>
+                <div class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <p class="text-[10px] text-slate-400">
+                    <span v-if="ticket.status === 'Closed'">Comments are disabled for closed tickets.</span>
+                    <span v-else>Comment recorded under {{ ticket.creator?.name || 'your account' }}.</span>
+                  </p>
+                  <button
+                    type="submit"
+                    :disabled="commentProcessing"
+                    class="rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Add Comment
+                  </button>
+                </div>
+              </form>
+              <div v-else-if="!canComment" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                Comments can only be added by the requester department and assigned department.
+              </div>
+              <div v-else class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+                Comments are disabled for closed tickets.
+              </div>
+
+              <div v-if="ticket.comments && ticket.comments.length > 0" class="space-y-2">
+                <article
+                  v-for="comment in ticket.comments"
+                  :key="comment.id"
+                  class="rounded-lg border border-slate-200 bg-white p-3"
+                >
+                  <div class="flex flex-col gap-1 text-xs sm:flex-row sm:items-center sm:justify-between">
+                    <span class="font-semibold text-slate-800">{{ comment.user?.name || 'Unknown User' }}</span>
+                    <time class="text-[10px] text-slate-400">{{ formatDateTime(comment.created_at) }}</time>
+                  </div>
+                  <p class="mt-2 whitespace-pre-wrap text-sm leading-5 text-slate-600">{{ comment.comment }}</p>
+                </article>
+              </div>
+              <div v-else class="rounded-xl border border-dashed border-slate-200 px-4 py-5 text-center">
+                <p class="text-sm font-medium text-slate-600">No comments yet.</p>
+                <p class="mt-1 text-[10px] text-slate-400">Start a discussion or add a progress update above.</p>
+              </div>
+            </div>
+          </section>
+
+          <section v-if="ticket.resolution_notes" class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <h2 class="text-xs font-bold uppercase tracking-wide text-[#315364]">Resolution Notes</h2>
+            <p class="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{{ ticket.resolution_notes }}</p>
+          </section>
+        </div>
+
+        <aside class="space-y-4">
+          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <h2 class="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#315364]">
+                <span class="text-orange-500" aria-hidden="true">◷</span> SLA &amp; Deadlines
+              </h2>
+              <span class="rounded bg-amber-100 px-2 py-1 text-[9px] font-semibold text-amber-800">Target</span>
+            </div>
+            <div class="space-y-2 p-3">
+              <div class="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[10px] font-medium text-amber-800">Deadline</p>
+                  <span class="text-amber-600" aria-hidden="true">▣</span>
+                </div>
+                <p class="mt-1 text-sm font-semibold" :class="getDeadlineClass(ticket.deadline)">
+                  {{ ticket.deadline ? new Date(ticket.deadline).toLocaleDateString() : '-' }}
+                </p>
+              </div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-[10px] font-medium text-slate-600">Resolve Deadline</p>
+                  <span class="text-slate-400" aria-hidden="true">◉</span>
+                </div>
+                <p class="mt-1 text-sm font-semibold" :class="getDeadlineClass(ticket.resolve_deadline)">
+                  {{ ticket.resolve_deadline ? new Date(ticket.resolve_deadline).toLocaleDateString() : '-' }}
+                </p>
+              </div>
+              <div v-if="ticket.deadline_request && !ticket.deadline_approved" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                Deadline change requested for {{ new Date(ticket.deadline_request).toLocaleDateString() }} and awaiting approval.
+              </div>
+            </div>
+          </section>
+
+          <section v-if="isManager" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between bg-[#233D4C] px-4 py-3 text-white">
+              <h2 class="text-xs font-bold uppercase tracking-wide">Manager Actions</h2>
+              <span class="text-[10px] text-slate-300">Distribute Ticket</span>
+            </div>
+            <div class="space-y-3 p-3">
+              <p class="text-xs leading-5 text-slate-500">
+                Distribute this ticket to employees in the <strong class="text-slate-700">{{ ticket.department?.name || 'selected' }}</strong> department.
+              </p>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                Assigned To: <strong class="float-right text-slate-800">{{ ticket.assignee?.name || '-' }}</strong>
+              </div>
+              <div v-if="ticket.status === 'Resolved' || ticket.status === 'Closed'" class="rounded-lg bg-slate-100 p-3 text-xs text-slate-500">
+                Cannot distribute this ticket while it is {{ ticket.status }}.
+              </div>
+              <div class="max-h-56 space-y-2 overflow-y-auto">
+                <button
+                  v-for="emp in departmentEmployees"
                   :key="emp.id"
+                  type="button"
                   @click="assignToEmployee(emp)"
                   :disabled="ticket.status === 'Resolved' || ticket.status === 'Closed'"
-                  :class="ticket.assigned_to === emp.id 
-                    ? 'px-4 py-2 bg-green-600 rounded text-sm text-white font-bold hover:bg-green-500 transition-colors duration-200 ring-2 ring-green-400 disabled:opacity-50' 
-                    : 'px-4 py-2 bg-indigo-600 rounded text-sm text-white font-medium hover:bg-indigo-500 transition-colors duration-200 disabled:opacity-50'"
+                  :class="ticket.assigned_to === emp.id
+                    ? 'border-orange-400 bg-orange-50 ring-1 ring-orange-200'
+                    : 'border-slate-200 bg-white hover:border-slate-300'"
+                  class="flex w-full items-center justify-between gap-2 rounded-lg border p-2.5 text-left transition disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {{ emp.name }}
-                  <span v-if="ticket.assigned_to === emp.id" class="ml-2">✓</span>
+                  <span class="min-w-0">
+                    <span class="block truncate text-xs font-semibold text-slate-800">{{ emp.name }}</span>
+                    <span class="block truncate text-[10px] text-slate-400">{{ emp.email }}</span>
+                  </span>
+                  <span
+                    v-if="ticket.assigned_to === emp.id"
+                    class="rounded bg-orange-100 px-2 py-1 text-[9px] font-bold text-orange-700"
+                  >Assigned</span>
+                  <span v-else class="rounded bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500">Assign</span>
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <!-- Assignee Section -->
-        <div v-if="isAssignee" class="border-t border-slate-700 pt-4">
-          <div class="bg-slate-700/50 p-4 rounded">
-            <h3 class="font-bold mb-3">My Actions</h3>
-            
-            <!-- Pending deadline change notice -->
-            <div v-if="ticket.deadline_request && !ticket.deadline_approved" class="mb-3 p-3 bg-yellow-600/30 border border-yellow-600 rounded">
-              <p class="text-sm text-yellow-400">
-                ⏳ Waiting for creator approval on deadline change request. You cannot change status or resolve until it's approved.
-              </p>
+          <section v-if="isAssignee || (isCreator && ((ticket.deadline_request && !ticket.deadline_approved) || ticket.status === 'Resolved' || ticket.status === 'Closed'))" class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+              <h2 class="text-xs font-bold uppercase tracking-wide text-[#315364]">Ticket Actions</h2>
+              <span class="rounded bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500">PIC: {{ ticket.assignee?.name || '-' }}</span>
             </div>
-            
-            <div class="flex gap-2 flex-wrap items-center">
-              <!-- Change Status Buttons -->
-              <button 
-                @click="changeStatus('In Progress')"
-                :disabled="ticket.status === 'Resolved' || ticket.status === 'Closed' || (ticket.deadline_request && !ticket.deadline_approved)"
-                class="px-3 py-2 bg-yellow-600 rounded text-white text-sm hover:bg-yellow-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                In Progress
-              </button>
-              <button 
-                @click="changeStatus('On Hold')"
-                :disabled="ticket.status === 'Resolved' || ticket.status === 'Closed' || (ticket.deadline_request && !ticket.deadline_approved)"
-                class="px-3 py-2 bg-orange-600 rounded text-white text-sm hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                On Hold
-              </button>
+            <div class="space-y-4 p-3">
+              <div v-if="isAssignee" class="space-y-3">
+                <div v-if="ticket.deadline_request && !ticket.deadline_approved" class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">
+                  Waiting for creator approval on the deadline change request. Status changes and resolution are disabled.
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    @click="changeStatus('In Progress')"
+                    :disabled="ticket.status === 'Resolved' || ticket.status === 'Closed' || (ticket.deadline_request && !ticket.deadline_approved)"
+                    class="rounded-lg border border-amber-300 bg-amber-500 px-2 py-2 text-[10px] font-bold text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+                  >In Progress</button>
+                  <button
+                    type="button"
+                    @click="changeStatus('On Hold')"
+                    :disabled="ticket.status === 'Resolved' || ticket.status === 'Closed' || (ticket.deadline_request && !ticket.deadline_approved)"
+                    class="rounded-lg border border-purple-200 bg-purple-50 px-2 py-2 text-[10px] font-bold text-purple-700 transition hover:bg-purple-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >On Hold</button>
+                  <button
+                    v-if="ticket.status !== 'Resolved' && ticket.status !== 'Closed'"
+                    type="button"
+                    @click="showDeadlineModal = true"
+                    :disabled="ticket.deadline_request && !ticket.deadline_approved"
+                    class="rounded-lg border border-slate-200 bg-white px-2 py-2 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >Change Deadline</button>
+                </div>
+              </div>
 
-              <!-- Request Deadline Change -->
-              <button 
-                v-if="ticket.status !== 'Resolved' && ticket.status !== 'Closed'"
-                @click="showDeadlineModal = true"
-                :disabled="ticket.deadline_request && !ticket.deadline_approved"
-                class="px-3 py-2 bg-blue-600 rounded text-white text-sm hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Request Deadline Change
-              </button>
+              <div v-if="isCreator && ticket.deadline_request && !ticket.deadline_approved" class="space-y-3 border-t border-slate-100 pt-3">
+                <h3 class="text-xs font-bold text-slate-800">Pending Deadline Change</h3>
+                <p class="text-xs leading-5 text-slate-600">
+                  Requested change from {{ ticket.deadline ? new Date(ticket.deadline).toLocaleDateString() : '-' }}
+                  to <strong class="text-amber-700">{{ new Date(ticket.deadline_request).toLocaleDateString() }}</strong>.
+                </p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" @click="approveDeadlineChange(true)" class="rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-600">Approve</button>
+                  <button type="button" @click="approveDeadlineChange(false)" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-600">Reject</button>
+                </div>
+              </div>
 
-              <!-- Resolve Ticket -->
-              <button 
-                v-if="ticket.status !== 'Resolved' && ticket.status !== 'Closed'"
-                @click="showResolveModal = true"
-                :disabled="ticket.status !== 'In Progress' || (ticket.deadline_request && !ticket.deadline_approved)"
-                class="px-3 py-2 bg-green-600 rounded text-white text-sm hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Resolve Ticket
-              </button>
-            </div>
-          </div>
-        </div>
+              <div v-if="isCreator && ticket.status === 'Resolved'" class="space-y-3 border-t border-slate-100 pt-3">
+                <h3 class="text-xs font-bold text-slate-800">Review Resolution</h3>
+                <p class="text-xs leading-5 text-slate-500">Approve the resolution to close the ticket, or reject it to request more work.</p>
+                <div class="grid grid-cols-2 gap-2">
+                  <button type="button" @click="closeTicket()" class="rounded-lg bg-emerald-500 px-2 py-2 text-[10px] font-semibold text-white transition hover:bg-emerald-600">Close Ticket</button>
+                  <button type="button" @click="rejectResolution()" class="rounded-lg bg-rose-500 px-2 py-2 text-[10px] font-semibold text-white transition hover:bg-rose-600">Request More Work</button>
+                </div>
+              </div>
 
-        <!-- Creator Section -->
-        <div v-if="isCreator" class="border-t border-slate-700 pt-4">
-          <div class="bg-slate-700/50 p-4 rounded space-y-4">
-            <!-- Pending deadline change request -->
-            <div v-if="ticket.deadline_request && !ticket.deadline_approved" class="space-y-3 bg-slate-600/50 p-3 rounded">
-              <h3 class="font-bold">Pending Deadline Change Request</h3>
-              <p class="text-sm text-slate-300">
-                Assignee requested to change deadline from 
-                <span class="font-bold">{{ ticket.deadline ? new Date(ticket.deadline).toLocaleDateString() : '-' }}</span>
-                to 
-                <span class="font-bold text-yellow-400">{{ new Date(ticket.deadline_request).toLocaleDateString() }}</span>
-              </p>
-              <div class="flex flex-col gap-2 md:flex-row">
-                <button @click="approveDeadlineChange(true)" class="px-4 py-2 bg-green-600 rounded text-white text-sm hover:bg-green-500">
-                  Approve
-                </button>
-                <button @click="approveDeadlineChange(false)" class="px-4 py-2 bg-red-600 rounded text-white text-sm hover:bg-red-500">
-                  Reject
+              <div v-if="isCreator && ticket.status === 'Closed'" class="space-y-3 border-t border-slate-100 pt-3">
+                <h3 class="text-xs font-bold text-slate-800">Ticket Closed</h3>
+                <p class="text-xs leading-5 text-slate-500">Reopen this ticket if more work is needed.</p>
+                <button type="button" @click="reopenTicket()" class="w-full rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-sky-700">
+                  Reopen for More Work
                 </button>
               </div>
             </div>
-
-            <!-- When status is resolved - approve/reject -->
-            <div v-if="ticket.status === 'Resolved'" class="space-y-3">
-              <h3 class="font-bold mb-3">Review Resolution</h3>
-              <p class="text-sm text-slate-300">Assignee has resolved this ticket. Approve the resolution to close it, or reject to request more work.</p>
-              <div class="flex flex-col gap-2 md:flex-row">
-                <button @click="closeTicket()" class="px-4 py-2 bg-green-600 rounded text-white hover:bg-green-500">
-                  Close Ticket
-                </button>
-                <button @click="rejectResolution()" class="px-4 py-2 bg-red-600 rounded text-white hover:bg-red-500">
-                  Reject (Request More Work)
-                </button>
-              </div>
-            </div>
-
-            <!-- When status is closed - reopen -->
-            <div v-if="ticket.status === 'Closed'" class="space-y-3">
-              <h3 class="font-bold mb-3">Ticket Closed</h3>
-              <p class="text-sm text-slate-300">This ticket is closed and complete. You can reopen it if more work is needed.</p>
-              <button @click="reopenTicket()" class="px-4 py-2 bg-blue-600 rounded text-white hover:bg-blue-500">
-                Reopen for More Work
-              </button>
-            </div>
-          </div>
-        </div>
+          </section>
+        </aside>
       </div>
 
       <!-- Deadline Change Modal -->
-      <div v-if="showDeadlineModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" @click="showDeadlineModal = false">
-        <div class="bg-slate-800 p-6 rounded max-w-md w-full" @click.stop>
-          <h3 class="text-lg font-bold mb-4">Request Deadline Change</h3>
+      <div v-if="showDeadlineModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" @click="showDeadlineModal = false">
+        <div class="w-full max-w-md rounded-xl bg-white p-6 text-slate-800 shadow-2xl" @click.stop>
+          <h3 class="mb-4 text-lg font-bold">Request Deadline Change</h3>
           <div class="mb-4">
-            <label class="block text-sm text-slate-300 mb-2">New Deadline *</label>
+            <label class="mb-2 block text-sm text-slate-600">New Deadline *</label>
             <EnhancedDatePicker v-model="newDeadline" placeholder="dd/mm/yyyy" />
           </div>
           <div class="mb-4">
-            <label class="block text-sm text-slate-300 mb-2">Reason for Change</label>
-            <textarea v-model="deadlineReason" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-slate-500" rows="3"></textarea>
+            <label class="mb-2 block text-sm text-slate-600">Reason for Change</label>
+            <textarea v-model="deadlineReason" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder-slate-400 focus:border-orange-400 focus:outline-none" rows="3"></textarea>
           </div>
           <div class="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-            <button @click="showDeadlineModal = false" class="px-4 py-2 rounded bg-slate-700">Cancel</button>
-            <button @click="requestDeadlineChange" class="px-4 py-2 rounded bg-blue-600 text-white">Request</button>
+            <button type="button" @click="showDeadlineModal = false" class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+            <button type="button" @click="requestDeadlineChange" class="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white">Request</button>
           </div>
         </div>
       </div>
 
       <!-- Resolve Modal -->
-      <div v-if="showResolveModal" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" @click="showResolveModal = false">
-        <div class="bg-slate-800 p-6 rounded max-w-md w-full" @click.stop>
-          <h3 class="text-lg font-bold mb-4">Resolve Ticket</h3>
+      <div v-if="showResolveModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" @click="showResolveModal = false">
+        <div class="w-full max-w-md rounded-xl bg-white p-6 text-slate-800 shadow-2xl" @click.stop>
+          <h3 class="mb-4 text-lg font-bold">Resolve Ticket</h3>
           <div class="mb-4">
-            <label class="block text-sm text-slate-300 mb-2">Resolution Notes *</label>
-            <textarea v-model="resolutionNotes" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-slate-500" rows="4" placeholder="Describe how you resolved this ticket..."></textarea>
-            <p class="mt-2 text-xs text-slate-400">Resolve hanya bisa saat status ticket `In Progress` dan catatan minimal 10 karakter.</p>
+            <label class="mb-2 block text-sm text-slate-600">Resolution Notes *</label>
+            <textarea v-model="resolutionNotes" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm placeholder-slate-400 focus:border-orange-400 focus:outline-none" rows="4" placeholder="Describe how you resolved this ticket..."></textarea>
+            <p class="mt-2 text-xs text-slate-500">Resolve hanya bisa saat status ticket `In Progress` dan catatan minimal 10 karakter.</p>
           </div>
           <div class="mb-4">
-            <label class="block text-sm text-slate-300 mb-2">Attach File (optional)</label>
-            <input type="file" @change="handleResolutionFile" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-slate-500" />
+            <label class="mb-2 block text-sm text-slate-600">Attach File (optional)</label>
+            <input type="file" @change="handleResolutionFile" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </div>
           <div class="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-            <button @click="showResolveModal = false" class="px-4 py-2 rounded bg-slate-700">Cancel</button>
+            <button type="button" @click="showResolveModal = false" class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
             <button
+              type="button"
               @click="resolveTicket"
               :disabled="!canResolveNow() || !resolutionNotes || resolutionNotes.trim().length < 10"
-              class="px-4 py-2 rounded bg-green-600 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+              class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
             >
               Resolve
             </button>
@@ -322,11 +399,11 @@
       </div>
 
       <!-- File Preview Modal -->
-      <div v-if="showFileModal" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4" @click="showFileModal = false">
-        <div class="max-w-4xl w-full" @click.stop>
-          <img v-if="previewIsImage" :src="previewFile" class="max-h-screen w-auto" />
-          <div v-else class="bg-slate-800 p-8 rounded text-center">
-            <p class="text-slate-300">File preview not available</p>
+      <div v-if="showFileModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4" @click="showFileModal = false">
+        <div class="max-h-[90vh] max-w-[90vw]" @click.stop>
+          <img v-if="previewIsImage" :src="previewFile" class="mx-auto max-h-[90vh] max-w-[90vw] w-auto rounded-lg" />
+          <div v-else class="rounded-xl bg-white p-8 text-center">
+            <p class="text-slate-600">File preview not available</p>
             <a :href="previewFile" target="_blank" class="text-indigo-400 hover:underline">Download File</a>
           </div>
         </div>
@@ -376,20 +453,34 @@ function changeStatus(status) {
   router.patch(`/tickets/${props.ticket.id}`, { status: status });
 }
 
+function getStatusBadgeClass(status) {
+  const styles = {
+    open: 'border-amber-200 bg-amber-100 text-amber-800',
+    'in progress': 'border-amber-200 bg-amber-100 text-amber-800',
+    'on hold': 'border-purple-200 bg-purple-100 text-purple-800',
+    resolved: 'border-emerald-200 bg-emerald-100 text-emerald-800',
+    closed: 'border-slate-200 bg-slate-100 text-slate-700',
+  };
+  const normalizedStatus = String(status || '').replace(/_/g, ' ').toLowerCase();
+  return `inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold tracking-wide ${styles[normalizedStatus] || 'border-slate-200 bg-slate-100 text-slate-700'}`;
+}
+
 function getDeadlineClass(deadline) {
+  if (!deadline) return 'text-slate-500';
+
   const today = new Date();
   const deadlineDate = new Date(deadline);
   const daysLeft = Math.ceil((deadlineDate - today) / (1000 * 60 * 60 * 24));
   
   const base = 'font-semibold';
-  if (daysLeft < 0) return `${base} text-red-400`; // Overdue
-  if (daysLeft <= 2) return `${base} text-yellow-400`; // Within 2 days
-  return `${base} text-green-400`; // Safe
+  if (daysLeft < 0) return `${base} text-rose-700`;
+  if (daysLeft <= 2) return `${base} text-amber-700`;
+  return `${base} text-emerald-700`;
 }
 
 function isImage(fileName) {
   const ext = fileName.split('.').pop().toLowerCase();
-  return ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext);
+  return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'].includes(ext);
 }
 
 function getFileExt(fileName) {
@@ -397,6 +488,8 @@ function getFileExt(fileName) {
 }
 
 function viewFile(file) {
+  if (!file.url) return;
+
   if (isImage(file.filename)) {
     previewFile.value = file.url;
     previewIsImage.value = true;

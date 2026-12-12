@@ -29,24 +29,15 @@ class ProcurementMasterItemController extends Controller
     public function index(Request $request)
     {
         $this->rememberIndexUrl($request, 'procurement-master-items');
-        $query = ProcurementMasterItem::query();
-
-        if ($request->filled('search')) {
-            $search = trim((string) $request->input('search'));
-            $query->where(function ($subQuery) use ($search) {
-                $subQuery->where('item_code', 'like', "%{$search}%")
-                    ->orWhere('item_name', 'like', "%{$search}%")
-                    ->orWhere('description_of_goods', 'like', "%{$search}%")
-                    ->orWhere('item_type', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('is_active')) {
-            $query->where('is_active', $request->input('is_active') === '1');
-        }
 
         return Inertia::render('Procurement/MasterItem/Index', [
-            'items' => $query->orderBy('item_code')->paginate(10)->withQueryString(),
+            'items' => ProcurementMasterItem::query()
+                ->select([
+                    'id', 'item_code', 'item_name', 'description_of_goods', 'item_type',
+                    'unit', 'is_active',
+                ])
+                ->orderBy('item_code')
+                ->get(),
             'filters' => $request->only(['search', 'is_active', 'page']),
         ]);
     }

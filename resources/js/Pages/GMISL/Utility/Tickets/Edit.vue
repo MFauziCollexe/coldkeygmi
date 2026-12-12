@@ -1,12 +1,12 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6 max-w-2xl">
+    <div class="gmisl-utility-page gmisl-utility-form max-w-2xl space-y-4 p-4 text-slate-800 md:p-6">
       <div class="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <h2 class="text-2xl font-bold">Edit Ticket</h2>
-        <Link href="/tickets" class="text-indigo-400 hover:underline text-sm">← Back to List</Link>
+        <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Edit Ticket</h2>
+        <Link href="/tickets" class="text-sm font-semibold text-orange-600 hover:text-orange-700">← Back to List</Link>
       </div>
 
-      <form @submit.prevent="submit" class="space-y-4 bg-slate-800 p-4 rounded">
+      <form @submit.prevent="submit" class="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
         <div class="relative">
           <input
             v-model="form.title"
@@ -59,10 +59,10 @@
               :options="departments"
               option-value="id"
               option-label="name"
+              variant="light"
               placeholder=" "
               empty-label="Select Department"
-              input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-              button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+              input-class="w-full pl-3 pr-10 pt-5 pb-2 rounded-lg"
             />
             <label
               :class="[

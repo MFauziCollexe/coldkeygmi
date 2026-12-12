@@ -1,9 +1,9 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6 max-w-4xl">
-      <h2 class="text-2xl font-bold mb-4">Create Request Access</h2>
+    <div class="gmisl-utility-page gmisl-utility-form max-w-4xl space-y-4 p-4 text-slate-800 md:p-6">
+      <h2 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Create Request Access</h2>
 
-      <form @submit.prevent="submit" class="space-y-4 bg-slate-800 p-4 rounded">
+      <form @submit.prevent="submit" class="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
         <!-- Request Type Selection -->
         <div>
           <label class="block text-sm text-slate-300 mb-2">Request Type</label>
@@ -35,9 +35,9 @@
               :options="normalizedUsers"
               option-value="id"
               option-label="display_name"
+              variant="light"
               placeholder="Select User"
               empty-label="Select User"
-              input-class="bg-slate-800"
             />
           </div>
         </div>
@@ -67,9 +67,9 @@
               :options="normalizedDepartments"
               option-value="id"
               option-label="display_name"
+              variant="light"
               placeholder="Select Department"
               empty-label="Select Department"
-              input-class="bg-slate-800"
             />
           </div>
         </div>

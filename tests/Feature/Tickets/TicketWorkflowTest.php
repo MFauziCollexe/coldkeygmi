@@ -58,6 +58,7 @@ class TicketWorkflowTest extends TestCase
         $attachmentPath = $ticket->attachments()->value('path');
         $this->assertNotNull($attachmentPath);
         Storage::disk('public')->assertExists($attachmentPath);
+        $this->assertSame(Storage::disk('public')->url($attachmentPath), $ticket->attachments()->firstOrFail()->url);
     }
 
     public function test_assignee_can_resolve_ticket_and_creator_can_close_it(): void
@@ -125,6 +126,46 @@ class TicketWorkflowTest extends TestCase
         $this->assertSame('Open', $ticket->status);
     }
 
+    public function test_fauzi_can_manage_it_tickets_but_not_other_departments(): void
+    {
+        $itDepartment = $this->createDepartment([
+            'name' => 'Information Technology',
+            'code' => 'IT',
+        ]);
+        $operationsDepartment = $this->createDepartment([
+            'name' => 'Operations',
+            'code' => 'OPS',
+        ]);
+        $fauzi = $this->createUser([
+            'department' => $itDepartment,
+            'email' => 'fauzi.mukhammad@gmail.com',
+        ], 'utility.tickets');
+        $itCreator = $this->createUser(['department' => $itDepartment], 'utility.tickets');
+        $itAssignee = $this->createUser(['department' => $itDepartment], 'utility.tickets');
+        $operationsCreator = $this->createUser(['department' => $operationsDepartment], 'utility.tickets');
+        $operationsAssignee = $this->createUser(['department' => $operationsDepartment], 'utility.tickets');
+
+        $itTicket = $this->createTicket($itDepartment, $itCreator, $itAssignee);
+        $operationsTicket = $this->createTicket($operationsDepartment, $operationsCreator, $operationsAssignee);
+
+        $this->actingAs($fauzi)
+            ->get(route('tickets.show', $itTicket))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('isManager', true));
+
+        $this->actingAs($fauzi)
+            ->post(route('tickets.distribute', $itTicket), [
+                'assigned_to' => $itAssignee->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('In Progress', $itTicket->refresh()->status);
+
+        $this->actingAs($fauzi)
+            ->get(route('tickets.show', $operationsTicket))
+            ->assertForbidden();
+    }
+
     public function test_andrian_can_list_and_open_maintenance_tickets_read_only(): void
     {
         $maintenance = $this->createDepartment(['name' => 'Maintanance', 'code' => 'MNT']);
@@ -148,7 +189,7 @@ class TicketWorkflowTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->component('GMISL/Utility/Tickets/Index')
-                ->where('tickets.data', fn ($tickets) => collect($tickets)->contains('id', $maintenanceTicket->id)
+                ->where('tickets', fn ($tickets) => collect($tickets)->contains('id', $maintenanceTicket->id)
                     && !collect($tickets)->contains('id', $financeTicket->id)));
 
         $this->get(route('tickets.show', $maintenanceTicket))

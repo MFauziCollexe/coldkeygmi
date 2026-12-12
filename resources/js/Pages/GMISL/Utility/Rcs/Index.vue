@@ -1,18 +1,18 @@
 ﻿<template>
   <AppLayout>
-    <div class="p-4 md:p-6">
-      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="gmisl-utility-page space-y-4 p-4 text-slate-800 md:p-6">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 class="text-2xl font-bold">Tally</h2>
-          <p class="text-sm text-slate-400">Daftar data tally / Add PO.</p>
+          <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Tally</h1>
+          <p class="mt-1 text-sm text-slate-500">Daftar data tally / Add PO.</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             v-if="props.canDeleteTally"
             type="button"
             @click="deleteTally"
             :disabled="!selectedId && !hasCheckedItems"
-            class="inline-flex items-center justify-center rounded bg-rose-600 px-4 py-2 text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex h-10 items-center justify-center rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Delete Tally
           </button>
@@ -21,7 +21,7 @@
             type="button"
             @click="deletePo"
             :disabled="!selectedId"
-            class="inline-flex items-center justify-center rounded bg-rose-700 px-4 py-2 text-white hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex h-10 items-center justify-center rounded-lg bg-rose-700 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Delete PO
           </button>
@@ -30,7 +30,7 @@
             type="button"
             @click="openTallyModal"
             :disabled="!selectedId"
-            class="inline-flex items-center justify-center rounded bg-emerald-600 px-4 py-2 text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex h-10 items-center justify-center rounded-lg bg-orange-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Add Tally
           </button>
@@ -38,7 +38,7 @@
             v-if="props.canAddPo"
             type="button"
             @click="openModal"
-            class="inline-flex items-center justify-center rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700"
+            class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
           >
             Add PO
           </button>
@@ -47,7 +47,7 @@
             type="button"
             :disabled="!hasCheckedItems"
             @click="approveTally"
-            class="inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-white hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex h-10 items-center justify-center rounded-lg bg-sky-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Approve
           </button>
@@ -55,7 +55,7 @@
             type="button"
             :disabled="!hasCheckedItems"
             @click="handlePrintClick"
-            class="inline-flex items-center justify-center rounded bg-slate-600 px-4 py-2 text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Print
           </button>
@@ -64,35 +64,51 @@
 
       <div
         v-if="flashMessage"
-        class="mb-4 rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800"
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
       >
         {{ flashMessage }}
       </div>
 
-      <div v-if="tallies.length === 0" class="rounded-md border border-slate-200 bg-white p-10 text-center text-slate-400 shadow-sm">
-        Belum ada data tally. Klik Add PO untuk menambahkan.
+      <div class="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <label class="relative block">
+          <span class="sr-only">Cari tally</span>
+          <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="m16 16 4 4" />
+          </svg>
+          <input
+            v-model="tallySearch"
+            type="search"
+            placeholder="Cari PO, nopol, driver, customer, item, atau no tally..."
+            class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-orange-400 focus:bg-white focus:ring-2 focus:ring-orange-100"
+          />
+        </label>
       </div>
 
-      <div v-else class="overflow-x-auto rounded-md border border-slate-200 bg-white shadow-sm">
-        <table class="w-full border-collapse text-sm">
-          <thead>
-            <tr class="bg-slate-50 text-left text-slate-500">
-              <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">Pilih</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">#</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">PO</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">Nopol</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">Driver</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">Customer</th>
-              <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">Transaksi</th>
+      <div v-if="filteredTallies.length === 0" class="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+        {{ tallySearch.trim() ? 'Tidak ada tally yang cocok dengan pencarian.' : 'Belum ada data tally. Klik Add PO untuk menambahkan.' }}
+      </div>
+
+      <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+        <table class="cross-odoo-report-table w-full min-w-[980px] border-collapse text-sm">
+          <thead class="bg-[#203c4a] text-left text-xs font-bold uppercase tracking-wider text-white">
+            <tr>
+              <th class="whitespace-nowrap px-4 py-3">Pilih</th>
+              <th class="whitespace-nowrap px-4 py-3">#</th>
+              <th class="whitespace-nowrap px-4 py-3">PO</th>
+              <th class="whitespace-nowrap px-4 py-3">Nopol</th>
+              <th class="whitespace-nowrap px-4 py-3">Driver</th>
+              <th class="whitespace-nowrap px-4 py-3">Customer</th>
+              <th class="whitespace-nowrap px-4 py-3">Transaksi</th>
             </tr>
           </thead>
-          <tbody>
-            <template v-for="(tally, index) in sortedTallies" :key="tally.id">
+          <tbody class="divide-y divide-slate-100">
+            <template v-for="(tally, index) in filteredTallies" :key="tally.id">
               <tr
-                class="text-slate-800 hover:bg-slate-50 cursor-pointer"
+                class="cursor-pointer text-slate-700 transition hover:bg-orange-50/40"
                 @click="toggleRow('po-' + tally.id)"
               >
-                <td class="border-b border-slate-100 px-4 py-2 text-center" @click.stop>
+                <td class="px-4 py-3 text-center" @click.stop>
                   <input
                     type="checkbox"
                     :checked="selectedId === tally.id || isPoChecked(tally.id)"
@@ -100,15 +116,15 @@
                     class="h-4 w-4 cursor-pointer rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                   />
                 </td>
-                <td class="whitespace-nowrap border-b border-slate-100 px-4 py-2">{{ index + 1 }}</td>
-                <td class="whitespace-nowrap border-b border-slate-100 px-4 py-2 font-medium">
+                <td class="whitespace-nowrap px-4 py-3 text-slate-500">{{ index + 1 }}</td>
+                <td class="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
                   <span class="mr-1 text-xs text-slate-400">{{ isRowExpanded('po-' + tally.id) ? '▾' : '▸' }}</span>
                   {{ tally.po || '-' }}
                 </td>
-                <td class="whitespace-nowrap border-b border-slate-100 px-4 py-2">{{ tally.nopol || '-' }}</td>
-                <td class="whitespace-nowrap border-b border-slate-100 px-4 py-2">{{ tally.driver || '-' }}</td>
-                <td class="whitespace-nowrap border-b border-slate-100 px-4 py-2">{{ tally.customer?.name || '-' }}</td>
-                <td class="whitespace-nowrap border-b border-slate-100 px-4 py-2">{{ tally.transaksi || '-' }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ tally.nopol || '-' }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ tally.driver || '-' }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ tally.customer?.name || '-' }}</td>
+                <td class="whitespace-nowrap px-4 py-3">{{ tally.transaksi || '-' }}</td>
               </tr>
 
               <tr v-if="isRowExpanded('po-' + tally.id)">
@@ -133,7 +149,7 @@
                       <tbody>
                         <template v-for="(group, gi) in getItemGroups(tally.id)" :key="gi">
                           <tr
-                            class="text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            class="cursor-pointer text-slate-700 transition hover:bg-orange-50/30"
                             @click="toggleRow('item-' + tally.id + '-' + gi)"
                           >
                             <td class="whitespace-nowrap border-b border-slate-100 px-3 py-1.5 font-medium" @click.stop>
@@ -449,7 +465,7 @@
             Belum ada inputan KG.
           </div>
           <div v-else ref="entriesListRef" class="max-h-36 overflow-y-auto rounded-md border border-slate-200 sm:max-h-64">
-            <table class="w-full border-collapse text-sm">
+            <table class="cross-odoo-report-table w-full border-collapse text-sm">
               <thead class="sticky top-0">
                 <tr class="bg-slate-50 text-left text-slate-500">
                   <th class="whitespace-nowrap border-b border-slate-200 px-4 py-2 font-semibold">#</th>
@@ -983,6 +999,7 @@ const props = defineProps({
 
 const customers = computed(() => props.customers || []);
 const tallies = computed(() => props.tallies || []);
+const tallySearch = ref('');
 
 const sortedTallies = computed(() => {
   const list = props.tallies || [];
@@ -996,6 +1013,24 @@ const sortedTallies = computed(() => {
     return 1;
   };
   return [...list].sort((a, b) => priority(a.id) - priority(b.id));
+});
+const filteredTallies = computed(() => {
+  const query = tallySearch.value.trim().toLowerCase();
+  if (!query) return sortedTallies.value;
+
+  return sortedTallies.value.filter((tally) => {
+    const entries = props.tallyData[tally.id] || [];
+    const searchableText = [
+      tally.po,
+      tally.nopol,
+      tally.driver,
+      tally.customer?.name,
+      tally.transaksi,
+      ...entries.flatMap((entry) => [entry.item, entry.no_tally, entry.checker_name]),
+    ].join(' ').toLowerCase();
+
+    return searchableText.includes(query);
+  });
 });
 const products = computed(() => props.products || []);
 const finishedPoIds = ref([...(props.finishedPoIds || [])]);

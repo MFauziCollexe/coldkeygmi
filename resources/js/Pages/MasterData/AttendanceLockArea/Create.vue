@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <h2 class="mb-4 text-2xl font-bold">Add Area Absensi</h2>
 
       <div class="max-w-2xl rounded bg-slate-800 p-4 md:p-6">

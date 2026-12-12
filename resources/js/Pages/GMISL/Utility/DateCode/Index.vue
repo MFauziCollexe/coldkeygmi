@@ -1,23 +1,26 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
-      <h2 class="text-2xl font-bold mb-4">No Identity</h2>
+    <div class="gmisl-utility-page space-y-4 p-4 text-slate-800 md:p-6">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">No Identity</h1>
+        <p class="mt-1 text-sm text-slate-500">Buat label No Identity secara manual atau melalui import Excel.</p>
+      </div>
 
-      <div class="bg-slate-800 rounded p-4 md:p-6 space-y-6">
-        <div class="flex flex-wrap gap-2 md:gap-4 border-b border-slate-700">
+      <div class="space-y-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm md:p-6">
+        <div class="flex flex-wrap gap-2 border-b border-slate-200 md:gap-4">
           <button
             type="button"
             @click="activeTab = 'manual'"
-            class="px-4 py-2 font-medium border-b-2 text-sm md:text-base"
-            :class="activeTab === 'manual' ? 'text-slate-200 border-indigo-600' : 'text-slate-400 border-transparent hover:text-slate-300'"
+            class="border-b-2 px-4 py-2 text-sm font-semibold transition md:text-base"
+            :class="activeTab === 'manual' ? 'border-orange-500 text-orange-600' : 'border-transparent text-slate-500 hover:text-slate-800'"
           >
             Manual Input
           </button>
           <button
             type="button"
             @click="activeTab = 'import'"
-            class="px-4 py-2 font-medium border-b-2 text-sm md:text-base"
-            :class="activeTab === 'import' ? 'text-slate-200 border-indigo-600' : 'text-slate-400 border-transparent hover:text-slate-300'"
+            class="border-b-2 px-4 py-2 text-sm font-semibold transition md:text-base"
+            :class="activeTab === 'import' ? 'border-orange-500 text-orange-600' : 'border-transparent text-slate-500 hover:text-slate-800'"
           >
             Import Excel
           </button>
@@ -33,16 +36,16 @@
                 option-label="name"
                 placeholder=" "
                 empty-label="Pilih Customer"
-                input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-                button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+                input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 pt-3 pb-0 text-slate-800 placeholder-transparent"
+                button-class="h-[38px] border-0 border-l border-slate-200 rounded-r-lg bg-white text-slate-600"
               />
               <label
                 :class="[
                   'pointer-events-none absolute left-3 z-10 transition-all',
                   (form.customer
-                    ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
+                    ? 'px-1 text-xs text-slate-500 bg-white top-0 -translate-y-1/2'
                     : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-                  'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
+                  'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-orange-600 group-focus-within:bg-white group-focus-within:top-0 group-focus-within:-translate-y-1/2',
                 ]"
               >
                 Customer
@@ -53,10 +56,10 @@
                 v-model="form.nopol"
                 type="text"
                 placeholder=" "
-                class="peer w-full px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-transparent"
+                class="peer h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 pt-3 pb-0 text-slate-800 placeholder-transparent outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
               />
               <label
-                class="pointer-events-none absolute left-3 z-10 px-1 transition-all text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-slate-200 peer-focus:bg-slate-800 peer-focus:px-1"
+                class="pointer-events-none absolute left-3 z-10 bg-white px-1 text-xs text-slate-500 transition-all top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-orange-600 peer-focus:bg-white peer-focus:px-1"
               >
                 NOPOL
               </label>
@@ -65,11 +68,11 @@
 
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-6">
             <label class="inline-flex items-center gap-2 text-sm leading-none">
-              <input v-model="form.inout_label" type="radio" value="IN" class="accent-indigo-500" />
+              <input v-model="form.inout_label" type="radio" value="IN" class="accent-orange-500" />
               <span>IN</span>
             </label>
             <label class="inline-flex items-center gap-2 text-sm leading-none">
-              <input v-model="form.inout_label" type="radio" value="OUT" class="accent-indigo-500" />
+              <input v-model="form.inout_label" type="radio" value="OUT" class="accent-orange-500" />
               <span>OUT</span>
             </label>
           </div>
@@ -80,10 +83,10 @@
                 v-model="form.out"
                 type="text"
                 placeholder=" "
-                class="peer w-full px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-transparent"
+                class="peer h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 pt-3 pb-0 text-slate-800 placeholder-transparent outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
               />
               <label
-                class="pointer-events-none absolute left-3 z-10 px-1 transition-all text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-slate-200 peer-focus:bg-slate-800 peer-focus:px-1"
+                class="pointer-events-none absolute left-3 z-10 bg-white px-1 text-xs text-slate-500 transition-all top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-orange-600 peer-focus:bg-white peer-focus:px-1"
               >
                 {{ form.inout_label }} Code
               </label>
@@ -93,10 +96,10 @@
                 v-model="form.po"
                 type="text"
                 placeholder=" "
-                class="peer w-full px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-transparent"
+                class="peer h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 pt-3 pb-0 text-slate-800 placeholder-transparent outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
               />
               <label
-                class="pointer-events-none absolute left-3 z-10 px-1 transition-all text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-slate-200 peer-focus:bg-slate-800 peer-focus:px-1"
+                class="pointer-events-none absolute left-3 z-10 bg-white px-1 text-xs text-slate-500 transition-all top-0 -translate-y-1/2 peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:text-xs peer-focus:text-orange-600 peer-focus:bg-white peer-focus:px-1"
               >
                 PO
               </label>
@@ -108,15 +111,15 @@
               <EnhancedDatePicker
                 v-model="form.transc_date"
                 placeholder=" "
-                input-class="w-full px-3 pt-5 pb-2 rounded-lg bg-slate-800 border border-slate-700 placeholder-transparent"
+                input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-white px-3 pt-3 pb-0 text-slate-800 placeholder-transparent focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
               />
               <label
                 :class="[
                   'pointer-events-none absolute left-3 z-10 transition-all',
                   (form.transc_date
-                    ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
+                    ? 'px-1 text-xs text-slate-500 bg-white top-0 -translate-y-1/2'
                     : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-                  'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
+                  'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-orange-600 group-focus-within:bg-white group-focus-within:top-0 group-focus-within:-translate-y-1/2',
                 ]"
               >
                 Transc Date
@@ -125,11 +128,11 @@
             <div class="hidden md:block"></div>
           </div>
 
-          <div class="pt-4 border-t border-slate-700 flex flex-col-reverse gap-2 md:flex-row md:justify-end md:gap-3">
-            <button @click="onCancelManual" type="button" class="px-4 py-2 rounded bg-slate-700 hover:bg-slate-600 text-white">
+          <div class="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 md:flex-row md:justify-end md:gap-3">
+            <button @click="onCancelManual" type="button" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
               Cancel
             </button>
-            <button @click="previewManual" type="button" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-700 text-white">
+            <button @click="previewManual" type="button" class="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600">
               Print to PDF
             </button>
           </div>
@@ -138,27 +141,27 @@
         <div v-else class="space-y-4">
           <div
             class="border-2 border-dashed rounded-lg p-5 md:p-8 text-center cursor-pointer transition"
-            :class="dragActive ? 'border-indigo-500 bg-slate-700/40' : 'border-slate-600'"
+            :class="dragActive ? 'border-orange-400 bg-orange-50' : 'border-slate-300 bg-slate-50'"
             @click="openFileDialog"
             @dragover.prevent="onDragOver"
             @dragleave.prevent="onDragLeave"
             @drop.prevent="onDrop"
           >
-            <p class="text-slate-300 font-medium mb-2">Upload file CSV</p>
+            <p class="mb-2 font-medium text-slate-800">Upload file CSV</p>
             <p class="text-slate-500 text-sm mb-4">Kolom: Customer, INOUT, Nopol, TransDate, Out, PO</p>
-            <p class="text-indigo-300 text-sm">Klik area ini atau drag-and-drop file</p>
+            <p class="text-sm font-medium text-orange-600">Klik area ini atau drag-and-drop file</p>
             <input ref="fileInput" type="file" accept=".csv,.txt" @change="onImportFileChange" class="hidden" />
           </div>
 
-          <div v-if="importFileName" class="bg-slate-900 border border-slate-700 rounded p-3 text-sm text-slate-300">
+          <div v-if="importFileName" class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-600">
             File: {{ importFileName }} ({{ importRows.length }} baris)
           </div>
 
-          <div class="pt-4 border-t border-slate-700 flex flex-col-reverse gap-2 md:flex-row md:justify-end md:gap-3">
-            <button @click="onCancelImport" type="button" class="px-4 py-2 rounded bg-slate-700 hover:bg-slate-600 text-white">
+          <div class="flex flex-col-reverse gap-2 border-t border-slate-200 pt-4 md:flex-row md:justify-end md:gap-3">
+            <button @click="onCancelImport" type="button" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
               Cancel
             </button>
-            <button @click="previewImport" :disabled="importRows.length === 0" type="button" class="px-4 py-2 rounded bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50 disabled:cursor-not-allowed">
+            <button @click="previewImport" :disabled="importRows.length === 0" type="button" class="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
               Preview Import
             </button>
           </div>

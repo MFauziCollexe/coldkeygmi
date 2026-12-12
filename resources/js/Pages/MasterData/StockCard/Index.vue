@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="space-y-6 p-4 md:p-6">
+    <div class="gmihr-page master-data-page space-y-6 p-4 md:p-6">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h2 class="text-2xl font-bold">Master Stock Card</h2>
@@ -10,7 +10,7 @@
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <input
             v-model="filters.q"
-            type="text"
+            type="search"
             placeholder="Cari nama barang / tipe / code..."
             class="rounded bg-slate-800 px-3 py-2 text-sm text-slate-100"
             @input="onSearchInput"
@@ -26,7 +26,7 @@
         </div>
       </div>
 
-      <div v-if="canManageMaster && hasSelectedItems" class="flex flex-col gap-3 rounded border border-rose-700 bg-rose-950/20 px-4 py-3 text-sm text-rose-100">
+      <div v-if="canManageMaster && hasSelectedItems" class="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <span class="font-semibold">{{ selectedCount }} item terpilih</span>
@@ -44,14 +44,14 @@
 
       <div
         v-if="flashSuccess"
-        class="rounded border border-emerald-700 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200"
+        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
       >
         {{ flashSuccess }}
       </div>
 
       <div
         v-if="errorSummary.length"
-        class="rounded border border-rose-700 bg-rose-950/40 px-4 py-3 text-sm text-rose-200"
+        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
       >
         <div
           v-for="(message, index) in errorSummary"
@@ -88,7 +88,7 @@
           </thead>
           <tbody>
             <tr
-              v-for="item in items"
+              v-for="item in filteredItems"
               :key="item.id"
               class="border-t border-slate-700"
             >
@@ -123,7 +123,7 @@
                 </button>
               </td>
             </tr>
-            <tr v-if="!items.length" class="border-t border-slate-700">
+            <tr v-if="!filteredItems.length" class="border-t border-slate-700">
               <td :colspan="canManageMaster ? 9 : 8" class="py-8 text-center text-slate-400">Belum ada master barang.</td>
             </tr>
           </tbody>
@@ -132,7 +132,7 @@
 
         <div class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
           <div
-            v-for="item in items"
+            v-for="item in filteredItems"
             :key="`mobile-${item.id}`"
             class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0"
           >
@@ -183,7 +183,7 @@
               </button>
             </div>
           </div>
-          <div v-if="!items.length" class="py-8 text-center text-slate-400">Belum ada master barang.</div>
+          <div v-if="!filteredItems.length" class="py-8 text-center text-slate-400">Belum ada master barang.</div>
         </div>
       </div>
 
@@ -197,7 +197,7 @@
 
       <div
         v-if="canManageMaster && (!itemTypes.length || !units.length)"
-        class="rounded border border-amber-700 bg-amber-950/40 px-4 py-3 text-sm text-amber-200"
+        class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
       >
         Silakan lengkapi master <span class="font-semibold">Jenis/Tipe Barang</span> dan
         <span class="font-semibold">Satuan Stock Card</span> terlebih dahulu agar dropdown master barang bisa dipakai.
@@ -297,10 +297,12 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, toRef } from 'vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { matchesSearch } from '@/Utils/matchesSearch.js';
 
 const props = defineProps({
   items: {
@@ -341,6 +343,10 @@ const errorSummary = computed(() => {
 const filters = reactive({
   q: props.filters?.q || '',
 });
+const debouncedSearch = useDebouncedValue(toRef(filters, 'q'));
+const filteredItems = computed(() => items.value.filter((item) =>
+  matchesSearch([item.name, item.item_type, item.unit, item.item_code], debouncedSearch.value)
+));
 
 const showItemModal = ref(false);
 const editingItemId = ref(null);
@@ -356,26 +362,12 @@ const masterForm = useForm({
 
 const selectedItems = ref([]);
 const allSelected = computed(() => {
-  return items.value.length > 0 && selectedItems.value.length === items.value.length;
+  return filteredItems.value.length > 0 && filteredItems.value.every((item) => selectedItems.value.includes(item.id));
 });
 const hasSelectedItems = computed(() => selectedItems.value.length > 0);
 const selectedCount = computed(() => selectedItems.value.length);
 
 const isEditing = computed(() => editingItemId.value !== null);
-
-let searchTimer = null;
-
-function fetchList() {
-  const query = {};
-  if (filters.q) query.q = filters.q;
-
-  selectedItems.value = [];
-
-  router.get('/master-data/stock-card', query, {
-    preserveState: true,
-    preserveScroll: true,
-  });
-}
 
 function toggleSelectAll(event) {
   if (!event.target.checked) {
@@ -383,7 +375,7 @@ function toggleSelectAll(event) {
     return;
   }
 
-  selectedItems.value = items.value.map((item) => item.id);
+  selectedItems.value = filteredItems.value.map((item) => item.id);
 }
 
 function toggleItemSelection(itemId, checked) {
@@ -421,8 +413,7 @@ async function deleteSelected() {
 }
 
 function onSearchInput() {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => fetchList(), 300);
+  selectedItems.value = [];
 }
 
 function openCreateModal() {

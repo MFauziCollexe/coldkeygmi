@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-6 max-w-2xl">
+    <div class="gmihr-page p-6 max-w-2xl">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-2xl font-bold">Edit Leave & Permission</h2>
         <Link :href="`/leave-permission/${leavePermission.id}`" class="text-indigo-400 hover:underline text-sm">
@@ -20,29 +20,23 @@
           </div>
         </div>
 
-        <div class="relative group">
+        <div>
           <SearchableSelect
             v-model="form.type"
             :options="requestTypeOptions"
             option-value="value"
             option-label="label"
-            placeholder=" "
+            variant="light"
+            placeholder="Jenis Permintaan"
             empty-label="Jenis Permintaan"
-            input-class="w-full h-[52px] pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100 placeholder-transparent"
-            button-class="h-[52px] border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+            input-class="h-[52px] w-full rounded-lg border border-slate-300 bg-white pl-3 pr-10 text-slate-800 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+            button-class="border-slate-300"
+            menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+            option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+            selected-option-class="bg-orange-50/60"
+            :keep-rounded="true"
           />
-          <label
-            :class="[
-              'pointer-events-none absolute left-3 z-10 transition-all',
-              (form.type
-                ? 'px-1 text-xs text-slate-300 bg-slate-800 top-0 -translate-y-1/2'
-                : 'px-0 text-base text-slate-400 bg-transparent top-1/2 -translate-y-1/2'),
-              'group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200 group-focus-within:bg-slate-800 group-focus-within:top-0 group-focus-within:-translate-y-1/2',
-            ]"
-          >
-            Jenis Permintaan
-          </label>
-          <div v-if="form.errors.type" class="text-red-400 text-sm mt-1">{{ form.errors.type }}</div>
+          <div v-if="form.errors.type" class="mt-1 text-sm text-red-600">{{ form.errors.type }}</div>
         </div>
 
         <div class="relative group">

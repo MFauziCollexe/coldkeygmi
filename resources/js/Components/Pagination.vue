@@ -2,7 +2,8 @@
   <div v-if="lastPage > 1" class="flex justify-center items-center gap-2">
     <button
       type="button"
-      class="px-3 py-1 rounded bg-slate-700 text-slate-200 disabled:opacity-50"
+      class="rounded px-3 py-1 disabled:opacity-50"
+      :class="variant === 'light' ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-slate-700 text-slate-200'"
       :disabled="currentPage <= 1"
       @click="onPageChange(currentPage - 1)"
     >
@@ -13,8 +14,10 @@
       v-for="(item, index) in pageItems"
       :key="`${item}-${index}`"
       type="button"
-      class="px-3 py-1 rounded disabled:opacity-50"
-      :class="item === currentPage ? 'bg-indigo-600 text-white' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'"
+      class="rounded px-3 py-1 disabled:opacity-50"
+      :class="item === currentPage
+        ? (variant === 'light' ? 'bg-orange-500 text-white' : 'bg-indigo-600 text-white')
+        : (variant === 'light' ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-slate-700 text-slate-200 hover:bg-slate-600')"
       :disabled="item === '...'"
       @click="item !== '...' && onPageChange(item)"
     >
@@ -23,7 +26,8 @@
 
     <button
       type="button"
-      class="px-3 py-1 rounded bg-slate-700 text-slate-200 disabled:opacity-50"
+      class="rounded px-3 py-1 disabled:opacity-50"
+      :class="variant === 'light' ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-slate-700 text-slate-200'"
       :disabled="currentPage >= lastPage"
       @click="onPageChange(currentPage + 1)"
     >
@@ -39,6 +43,7 @@ const props = defineProps({
   paginator: { type: Object, required: true },
   onPageChange: { type: Function, required: true },
   siblings: { type: Number, default: 2 },
+  variant: { type: String, default: 'dark' },
 });
 
 const currentPage = computed(() => Number(props.paginator?.current_page || 1));

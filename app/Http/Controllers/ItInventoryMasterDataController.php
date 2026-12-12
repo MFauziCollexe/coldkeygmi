@@ -22,9 +22,21 @@ class ItInventoryMasterDataController extends Controller
         $masters = collect();
 
         foreach ([
-            'category' => ItAssetCategory::query()->orderBy('code')->get(),
-            'location' => ItAssetLocation::query()->orderBy('code')->get(),
-            'vlan' => ItAssetVlan::query()->orderBy('vlan_id')->get(),
+            'category' => ItAssetCategory::query()
+                ->select(['id', 'code', 'asset_code_prefix', 'name', 'depreciation_years', 'is_active'])
+                ->orderBy('code')
+                ->get(),
+            'location' => ItAssetLocation::query()
+                ->select(['id', 'code', 'name', 'floor_zone', 'pic_area_label', 'is_active'])
+                ->orderBy('code')
+                ->get(),
+            'vlan' => ItAssetVlan::query()
+                ->select([
+                    'id', 'vlan_id', 'segment_name', 'subnet_cidr', 'gateway_ip',
+                    'dhcp_start_ip', 'dhcp_end_ip', 'purpose', 'is_active',
+                ])
+                ->orderBy('vlan_id')
+                ->get(),
         ] as $type => $records) {
             foreach ($records as $record) {
                 $masters->push($this->toMasterRow($type, $record));

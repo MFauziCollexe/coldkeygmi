@@ -1,21 +1,21 @@
 <template>
-  <div class="min-h-screen w-full flex overflow-x-hidden bg-slate-900 text-slate-100">
+  <div class="min-h-screen w-full flex overflow-x-hidden bg-slate-100 text-slate-800">
     <div
       v-if="isMobile && sidebarOpen"
-      class="fixed inset-0 z-30 bg-black/50 lg:hidden"
+      class="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[1px] lg:hidden"
       @click="sidebarOpen = false"
     ></div>
 
     <Sidebar :open="sidebarOpen" :mobile="isMobile" @update:open="sidebarOpen = $event" />
 
     <div class="min-w-0 flex-1 flex flex-col">
-      <div v-if="$page.props.auth?.impersonation" class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-950 px-4 py-2 text-sm text-amber-100">
+      <div v-if="$page.props.auth?.impersonation" class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
         <span>You are viewing this session as <strong>{{ $page.props.auth.user?.name }}</strong>. Started by {{ $page.props.auth.impersonation.issued_by_name }}.</span>
-        <button type="button" class="rounded border border-amber-300/50 px-3 py-1 text-xs font-semibold hover:bg-amber-900" @click="stopImpersonation">Stop impersonation</button>
+        <button type="button" class="rounded border border-amber-400 px-3 py-1 text-xs font-semibold hover:bg-amber-100" @click="stopImpersonation">Stop impersonation</button>
       </div>
       <Topbar @toggle-sidebar="sidebarOpen = !sidebarOpen" />
 
-      <main class="relative min-h-0 min-w-0 flex-1 overflow-auto bg-slate-900">
+      <main class="relative min-w-0 flex-1 bg-slate-100">
         <slot />
       </main>
     </div>

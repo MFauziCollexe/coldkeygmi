@@ -34,10 +34,6 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
-        $canViewAllHrData = $user
-            ? app(AccessRuleService::class)->canViewAllHrData($user)
-            : false;
-        $hasEmployeeProfile = $user?->employee()->exists() ?? false;
 
         return [
             ...parent::share($request),
@@ -49,16 +45,14 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => fn () => $this->sharedUser($user),
                 'is_admin' => fn () => $user ? $user->isAdmin() : false,
+                // This list is for menu visibility only; secure every action with backend middleware or policies.
                 'module_permissions' => fn () => $user
-                    ? $user->modulePermissions()->pluck('module_key')->toArray()
+                    ? $user->modulePermissions()->distinct()->pluck('module_key')->values()->all()
                     : [],
                 'impersonation' => fn () => $request->session()->get('impersonation'),
-                'hr_access' => fn () => [
-                    'attendance_log' => $canViewAllHrData || $hasEmployeeProfile,
-                    'overtime' => $canViewAllHrData || $hasEmployeeProfile,
-                ],
+                'hr_access' => fn () => $this->sharedHrAccess($user),
             ],
-            'roster_config' => [
+            'roster_config' => fn () => [
                 'schedules' => [
                     'office' => [
                         'default_hours' => config('roster.schedules.office.default_hours'),
@@ -76,7 +70,7 @@ class HandleInertiaRequests extends Middleware
         }
 
         $user->loadMissing([
-            'position:id,name,code,is_manager',
+            'position:id,name,code',
             'department:id,name,code',
             'employee:id,user_id,alias_name,name',
         ]);
@@ -85,20 +79,35 @@ class HandleInertiaRequests extends Middleware
             'id' => $user->id,
             'name' => $user->name,
             'alias_name' => $user->employee?->alias_name ?: $user->employee?->name,
-            'first_name' => $user->first_name ?? null,
-            'last_name' => $user->last_name ?? null,
             'email' => $user->email,
             'position' => $user->position ? [
                 'id' => $user->position->id,
                 'name' => $user->position->name,
                 'code' => $user->position->code,
-                'is_manager' => (bool) $user->position->is_manager,
             ] : null,
             'department' => $user->department ? [
                 'id' => $user->department->id,
                 'name' => $user->department->name,
                 'code' => $user->department->code,
             ] : null,
+        ];
+    }
+
+    protected function sharedHrAccess($user): array
+    {
+        if (!$user) {
+            return [
+                'attendance_log' => false,
+                'overtime' => false,
+            ];
+        }
+
+        $canViewAllHrData = app(AccessRuleService::class)->canViewAllHrData($user);
+        $hasEmployeeProfile = $user->employee()->exists();
+
+        return [
+            'attendance_log' => $canViewAllHrData || $hasEmployeeProfile,
+            'overtime' => $canViewAllHrData || $hasEmployeeProfile,
         ];
     }
 }

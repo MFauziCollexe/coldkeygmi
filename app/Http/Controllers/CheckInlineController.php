@@ -20,19 +20,9 @@ class CheckInlineController extends Controller
 
         $query = CheckInline::query()->with(['creator:id,name,email', 'updater:id,name,email', 'images:id,check_inline_id,image']);
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('user_name', 'like', "%{$search}%")
-                    ->orWhere('customer', 'like', "%{$search}%")
-                    ->orWhere('po', 'like', "%{$search}%")
-                    ->orWhere('batch', 'like', "%{$search}%");
-            });
-        }
+        $rows = $query->orderByDesc('id')->get();
 
-        $rows = $query->orderByDesc('id')->paginate(10)->withQueryString();
-
-        $rows->getCollection()->transform(function ($item) {
+        $rows->transform(function ($item) {
             $imageUrls = $item->images->map(function ($img) {
                 return Storage::url($img->image);
             })->values()->all();
@@ -48,7 +38,7 @@ class CheckInlineController extends Controller
 
         return Inertia::render('GMISL/Utility/CheckInline/Index', [
             'rows' => $rows,
-            'filters' => $request->only(['search', 'page']),
+            'filters' => $request->only(['search']),
         ]);
     }
 

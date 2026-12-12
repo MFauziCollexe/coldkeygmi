@@ -1,14 +1,14 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="gmihr-page master-data-page p-4 md:p-6">
       <div class="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <h2 class="text-2xl font-bold">Procurement Master Item</h2>
           <p class="text-sm text-slate-400">Master barang untuk dipakai pada Purchase Requisition.</p>
         </div>
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <input v-model="filters.search" @input="onSearchInput" placeholder="Cari kode, nama, deskripsi..." class="rounded bg-slate-800 px-3 py-2 text-sm" />
-          <select v-model="filters.is_active" @change="fetch" class="rounded bg-slate-800 px-3 py-2 text-sm">
+          <input v-model="filters.search" type="search" placeholder="Cari kode, nama, deskripsi..." class="rounded bg-slate-800 px-3 py-2 text-sm" />
+          <select v-model="filters.is_active" class="rounded bg-slate-800 px-3 py-2 text-sm">
             <option value="">Semua Status</option>
             <option value="1">Aktif</option>
             <option value="0">Nonaktif</option>
@@ -32,10 +32,10 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-if="!items.data?.length" class="border-t border-slate-700">
+              <tr v-if="!localPaginator.data.length" class="border-t border-slate-700">
                 <td colspan="7" class="py-8 text-center text-slate-400">Tidak ada data.</td>
               </tr>
-              <tr v-for="item in items.data" :key="item.id" class="border-t border-slate-700 text-sm">
+              <tr v-for="item in localPaginator.data" :key="item.id" class="border-t border-slate-700 text-sm">
                 <td class="py-3 font-semibold text-white">{{ item.item_code }}</td>
                 <td>{{ item.item_name }}</td>
                 <td class="max-w-md">{{ item.description_of_goods }}</td>
@@ -56,8 +56,8 @@
         </div>
 
         <div class="overflow-hidden rounded-lg border border-slate-700 lg:hidden">
-          <div v-if="!items.data?.length" class="py-8 text-center text-slate-400">Tidak ada data.</div>
-          <div v-for="item in items.data" :key="`mobile-${item.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
+          <div v-if="!localPaginator.data.length" class="py-8 text-center text-slate-400">Tidak ada data.</div>
+          <div v-for="item in localPaginator.data" :key="`mobile-${item.id}`" class="border-b border-slate-700 bg-slate-900/30 p-4 last:border-b-0">
             <div class="flex items-start justify-between gap-3">
               <div>
                 <div class="font-semibold text-white">{{ item.item_code }}</div>
@@ -80,7 +80,7 @@
         </div>
 
         <div class="mt-4">
-          <Pagination :paginator="items" :onPageChange="fetch" />
+          <Pagination :paginator="localPaginator" :onPageChange="goToPage" variant="light" />
         </div>
       </div>
     </div>
@@ -88,14 +88,17 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref, toRef, watch } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
+import { paginateLocally } from '@/Utils/paginateLocally.js';
+import { matchesSearch } from '@/Utils/matchesSearch.js';
 
 const props = defineProps({
-  items: Object,
+  items: { type: Array, default: () => [] },
   filters: Object,
 });
 
@@ -105,19 +108,24 @@ const filters = reactive({
   is_active: props.filters?.is_active || '',
 });
 
-let searchTimer = null;
+const debouncedSearch = useDebouncedValue(toRef(filters, 'search'));
+const currentPage = ref(1);
+const PAGE_SIZE = 10;
+const filteredItems = computed(() => items.value.filter((item) =>
+  matchesSearch(
+    [item.item_code, item.item_name, item.description_of_goods, item.item_type],
+    debouncedSearch.value
+  )
+  && (filters.is_active === '' || String(item.is_active ? 1 : 0) === filters.is_active)
+));
+const localPaginator = computed(() => paginateLocally(filteredItems.value, currentPage.value, PAGE_SIZE));
 
-function onSearchInput() {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => fetch(), 300);
-}
+watch([debouncedSearch, () => filters.is_active, items], () => {
+  currentPage.value = 1;
+});
 
-function fetch(page = 1) {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (filters.is_active !== '') params.is_active = filters.is_active;
-  if (page > 1) params.page = page;
-  router.get('/master-data/master-item', params, { preserveState: true, preserveScroll: true });
+function goToPage(pageNumber) {
+  currentPage.value = pageNumber;
 }
 
 async function destroy(id) {

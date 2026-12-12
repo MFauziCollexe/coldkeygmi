@@ -13,28 +13,19 @@ class CustomerController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Customer::query();
-
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('customer_type')) {
-            $query->where('customer_type', $request->customer_type);
-        }
-
-        $customers = $query->orderBy('name')->paginate(10)->withQueryString();
-
-        $customers->getCollection()->transform(function ($item) {
-            $item->logo_image_url = $item->logo_image ? Storage::url($item->logo_image) : null;
-
-            return $item;
-        });
+        $customers = Customer::query()
+            ->select(['id', 'name', 'customer_type', 'phone', 'email', 'logo_image'])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (Customer $customer) => [
+                'id' => $customer->id,
+                'name' => $customer->name,
+                'customer_type' => $customer->customer_type,
+                'phone' => $customer->phone,
+                'email' => $customer->email,
+                'logo_image_url' => $customer->logo_image ? Storage::url($customer->logo_image) : null,
+            ])
+            ->values();
 
         return Inertia::render('MasterData/Customer/Index', [
             'customers' => $customers,

@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-6">
+    <div class="checklist-page p-6">
       <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 class="text-2xl font-bold">New Checklist</h2>
@@ -8,7 +8,18 @@
           <div v-if="selectedChecklist" class="mt-1 text-xs" :class="saveStateClass">{{ saveStateLabel }}</div>
         </div>
         <div class="w-full sm:w-[360px]">
-          <SearchableSelect v-model="selectedChecklist" :options="availableChecklistOptions" option-value="id" option-label="name" placeholder="Pilih Checklist..." empty-label="Pilih Checklist" disabled input-class="w-full bg-slate-800 text-sm border-slate-700 rounded" button-class="border-0 border-l !border-slate-700 rounded-r !bg-slate-800 text-slate-100" />
+          <SearchableSelect
+            v-model="selectedChecklist"
+            :options="availableChecklistOptions"
+            option-value="id"
+            option-label="name"
+            placeholder="Pilih Checklist..."
+            empty-label="Pilih Checklist"
+            variant="light"
+            disabled
+            input-class="w-full text-sm"
+            button-class="border-0 border-l rounded-r"
+          />
         </div>
       </div>
 

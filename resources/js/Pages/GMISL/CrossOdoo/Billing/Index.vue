@@ -5,6 +5,7 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import CrossOdooReportSkeleton from '@/Components/CrossOdooReportSkeleton.vue';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import SearchableMultiSelect from '@/Components/SearchableMultiSelect.vue';
+import { Building2, Check, ChevronDown, ChevronRight, ClipboardList, Package, X } from 'lucide-vue-next';
 import { useCrossOdooReportNavigation } from '@/Composables/useCrossOdooReportNavigation.js';
 
 const props = defineProps({
@@ -59,10 +60,17 @@ const productOptions = computed(() => {
     .filter((product) => Number(product.customer_id) === customerId)
     .map((product) => ({
       product_id: product.product_id,
+      default_code: product.default_code,
+      product_name: product.product_name,
+      pallet_qty: product.pallet_qty,
       label: `${product.default_code ? `${product.default_code} - ` : ''}${product.product_name} (Full pallet: ${product.pallet_qty ?? '-'})`,
     }));
-  return [{ product_id: 0, label: 'All Item' }, ...products];
+  return [{ product_id: 0, label: 'All Item', product_name: 'All Item' }, ...products];
 });
+
+const productSearchPlaceholder = computed(() =>
+  localProductIds.value.some((id) => Number(id) > 0) ? 'Cari lagi...' : 'Tambah item...'
+);
 
 const exportUrl = computed(() => {
   if (!props.filtersApplied) return '#';
@@ -261,97 +269,281 @@ function toggleDate(date) {
 
 function rowTone(row = {}) {
   if (String(row.Transaksi || '').toUpperCase().includes('ADJUSTMENT')) {
-    return 'bg-blue-200 hover:bg-blue-300';
+    return 'bg-blue-50 hover:bg-blue-100';
   }
 
   const inQuantity = Number(row.In || 0);
   const outQuantity = Number(row.Out || 0);
-  if (inQuantity !== 0 && outQuantity !== 0) return 'bg-amber-200 hover:bg-amber-300';
-  if (inQuantity !== 0) return 'bg-green-200 hover:bg-green-300';
-  if (outQuantity !== 0) return 'bg-red-200 hover:bg-red-300';
+  if (inQuantity !== 0 && outQuantity !== 0) return 'bg-amber-50 hover:bg-amber-100';
+  if (inQuantity !== 0) return 'bg-emerald-50 hover:bg-emerald-100';
+  if (outQuantity !== 0) return 'bg-rose-50 hover:bg-rose-100';
   return 'bg-white hover:bg-blue-50';
 }
 </script>
 
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
-      <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 class="text-2xl font-bold">Cross Odoo - Billing</h2>
-          <p class="text-sm text-slate-400">Daily stock movement ledger per location.</p>
-        </div>
-        <div class="flex flex-col items-end gap-2">
-          <div class="text-sm text-slate-400">
-            Total: <span class="font-semibold text-slate-200">{{ isLoading ? 'Memuat...' : totalRows }}</span> data
+    <div class="cross-odoo-report min-h-full bg-slate-50 text-slate-800">
+      <header class="border-b border-slate-200 bg-slate-50">
+        <div class="mx-auto flex max-w-[1900px] flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-6">
+          <div class="flex min-w-0 items-center gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm">
+              <ClipboardList class="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">Cross Odoo - Billing</h1>
+              <p class="mt-1 text-sm text-slate-500">Daily stock movement ledger per location.</p>
+            </div>
           </div>
-          <a :href="exportUrl" data-inertia-ignore :aria-disabled="isLoading || !filtersApplied" :class="['inline-flex items-center justify-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700', (isLoading || !filtersApplied) && 'pointer-events-none opacity-50']">
-            Export
-          </a>
+          <div class="flex items-center gap-4">
+            <div class="text-sm text-slate-500">
+              Total: <span class="font-semibold text-slate-800">{{ isLoading ? 'Memuat...' : totalRows }}</span> data
+            </div>
+            <a
+              :href="exportUrl"
+              data-inertia-ignore
+              :aria-disabled="isLoading || !filtersApplied"
+              :class="['inline-flex items-center justify-center rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600', (isLoading || !filtersApplied) && 'pointer-events-none opacity-50']"
+            >
+              Export
+            </a>
+          </div>
         </div>
-      </div>
+      </header>
 
-      <div class="mb-4 rounded border border-slate-300 bg-slate-50 p-4">
-        <div class="grid gap-3">
-          <div class="flex items-center gap-3">
-            <label class="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-600" for="billing_customer">Customer :</label>
-            <SearchableSelect id="billing_customer" v-model="localCustomerId" variant="light" class="min-w-0 w-full sm:w-72" style="width: calc(70% - 208px)" :options="customerOptions" option-value="customer_id" option-label="label" placeholder="Ketik untuk mencari customer..." empty-label="Pilih customer" input-class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500" button-class="border-l border-slate-300" :disabled="isLoading" @update:modelValue="onCustomerChange" />
+      <main class="mx-auto max-w-[1900px] space-y-5 px-4 py-6 lg:px-6">
+        <section class="grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-sm md:grid-cols-12">
+          <div class="relative min-w-0 md:col-span-4">
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500" for="billing_customer">Customer</label>
+            <SearchableSelect
+              id="billing_customer"
+              v-model="localCustomerId"
+              variant="light"
+              class="min-w-0 w-full"
+              :options="customerOptions"
+              option-value="customer_id"
+              option-label="label"
+              :option-search-fields="['customer_id']"
+              placeholder="Ketik nama atau kode customer..."
+              empty-label="Pilih customer"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 pl-9 pr-16 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
+              selected-option-class="bg-orange-50/60"
+              :keep-rounded="true"
+              :show-empty-option="false"
+              :disabled="isLoading"
+              @update:modelValue="onCustomerChange"
+            >
+              <template #prefix>
+                <Building2 class="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              </template>
+              <template #actions="{ open, openAll, toggleOpen, clearAndOpen }">
+                <div class="absolute right-2 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5">
+                  <button
+                    v-if="localCustomerId !== null && localCustomerId !== undefined && localCustomerId !== ''"
+                    type="button"
+                    class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                    aria-label="Hapus pilihan customer"
+                    :disabled="isLoading"
+                    @click.stop="clearAndOpen"
+                  >
+                    <X class="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded p-1 text-slate-400 transition hover:text-slate-700"
+                    :aria-expanded="open"
+                    aria-label="Tampilkan daftar customer"
+                    :disabled="isLoading"
+                    @click.stop="open ? toggleOpen() : openAll()"
+                  >
+                    <ChevronDown :class="['h-3.5 w-3.5 transition-transform', open && 'rotate-180']" aria-hidden="true" />
+                  </button>
+                </div>
+              </template>
+              <template #option="{ option, selected }">
+                <div class="flex min-w-0 items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="truncate font-semibold text-slate-800">{{ option.label }}</div>
+                    <div class="mt-0.5 text-[11px] font-mono text-slate-500">ID {{ option.customer_id }}</div>
+                  </div>
+                  <Check v-if="selected" class="h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" />
+                </div>
+              </template>
+            </SearchableSelect>
           </div>
-          <div class="flex items-center gap-3">
-            <label class="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-600" for="billing_product">Product :</label>
+          <div class="min-w-0 md:col-span-8">
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500" for="billing_product">
+                Product <span class="text-[10px] font-normal normal-case text-slate-400">(Multi-Item)</span>
+              </label>
+              <button
+                type="button"
+                class="text-[10px] font-semibold text-orange-600 transition hover:underline disabled:opacity-50"
+                :disabled="isLoading"
+                @click="localProductIds = [0]"
+              >
+                All Item
+              </button>
+            </div>
             <SearchableMultiSelect
               id="billing_product"
               v-model="localProductIds"
               variant="light"
-              class="min-w-0 flex-1"
+              class="cross-odoo-product-select cross-odoo-product-select--compact min-w-0 w-full"
               :options="productOptions"
               option-value="product_id"
               option-label="label"
-              placeholder="Ketik untuk mencari product..."
+              :placeholder="productSearchPlaceholder"
+              container-class="min-h-[38px] w-full cursor-text rounded-lg border-slate-300 bg-slate-50/70 pl-8 pr-2 py-1 hover:bg-white"
+              active-class="border-orange-500 bg-white ring-2 ring-orange-500/25"
+              input-class="py-0.5 text-xs font-medium placeholder:text-slate-400"
+              menu-class="z-40 mt-1.5 max-h-64 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 hover:bg-slate-50"
+              selected-option-class="bg-orange-50/50"
+              :show-clear-all="false"
+              :show-placeholder-with-selection="true"
+              :allow-input-shrink="true"
+              :single-row-when-one-selected="true"
               :disabled="isLoading"
-            />
+            >
+              <template #prefix>
+                <Package class="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              </template>
+              <template #selected="{ option, removeOption }">
+                <span
+                  :class="[
+                    'inline-flex max-w-[70%] items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold',
+                    Number(option.product_id) === 0
+                      ? 'border-slate-300/80 bg-slate-200/80 text-slate-700'
+                      : 'border-orange-200 bg-orange-50 font-mono text-slate-800',
+                  ]"
+                >
+                  <span class="truncate">{{ Number(option.product_id) === 0 ? 'All Item' : (option.default_code || option.product_name) }}</span>
+                  <button
+                    v-if="Number(option.product_id) !== 0"
+                    type="button"
+                    class="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded text-orange-600 transition hover:bg-orange-200/80"
+                    :aria-label="`Hapus ${option.product_name}`"
+                    @click.stop="removeOption(option)"
+                  >
+                    <X class="h-2.5 w-2.5" aria-hidden="true" />
+                  </button>
+                </span>
+              </template>
+              <template #option="{ option, selected, allItems: isAllItems }">
+                <div class="flex min-w-0 items-center justify-between gap-3 px-0.5 py-0.5">
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <span
+                      :class="[
+                        'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition',
+                        selected ? 'border-orange-500 bg-orange-500 text-white' : 'border-slate-300 bg-white',
+                      ]"
+                    >
+                      <Check v-if="selected" class="h-3 w-3" aria-hidden="true" />
+                    </span>
+                    <div class="min-w-0">
+                      <div class="whitespace-normal break-words text-xs font-semibold text-slate-800">
+                        {{ isAllItems ? 'All Item (Semua Produk)' : option.product_name }}
+                      </div>
+                      <div v-if="!isAllItems && option.default_code" class="whitespace-normal break-words text-[11px] font-mono text-slate-500">
+                        {{ option.default_code }}
+                      </div>
+                      <div v-if="!isAllItems" class="text-[10px] text-slate-400">
+                        Full pallet: {{ option.pallet_qty ?? '-' }}
+                      </div>
+                    </div>
+                  </div>
+                  <span v-if="isAllItems" class="shrink-0 text-[10px] font-mono text-slate-400">
+                    {{ Math.max(0, productOptions.length - 1) }} item
+                  </span>
+                </div>
+              </template>
+              <template #toggle="{ open, toggleOpen }">
+                <button
+                  type="button"
+                  class="shrink-0 px-1 text-slate-400 transition hover:text-slate-700"
+                  :aria-expanded="open"
+                  aria-label="Tampilkan pilihan product"
+                  :disabled="isLoading"
+                  @click.stop="toggleOpen"
+                >
+                  <ChevronDown :class="['h-3.5 w-3.5 transition-transform', open && 'rotate-180']" aria-hidden="true" />
+                </button>
+              </template>
+            </SearchableMultiSelect>
           </div>
-          <p class="pl-28 text-xs text-slate-500">
-            Perhitungan pallet mengikuti standar tiap produk di Odoo. Produk tanpa standar ditampilkan sebagai "-" dan tidak masuk subtotal pallet.
-          </p>
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label class="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-slate-600" for="billing_start_date">Tanggal :</label>
-            <input id="billing_start_date" v-model="startDateInput" type="date" :disabled="isLoading" class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500" />
-            <span class="text-sm text-slate-500">s/d</span>
-            <input id="billing_end_date" v-model="endDateInput" :max="maximumEndDate" type="date" :disabled="isLoading" class="min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500" />
-            <button type="button" class="inline-flex w-full justify-center rounded bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-36" :disabled="isLoading" @click="applyFilters()">{{ isLoading ? 'Memuat...' : 'Apply filter' }}</button>
+          <div class="min-w-0 md:col-span-4 md:col-start-1 md:row-start-2">
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500" for="billing_start_date">Periode</label>
+            <div class="flex h-[38px] items-center gap-2">
+              <input id="billing_start_date" v-model="startDateInput" type="date" :disabled="isLoading" class="h-[38px] min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50/70 px-2 text-xs text-slate-800 shadow-sm transition focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25" />
+              <span class="shrink-0 text-xs text-slate-500">s/d</span>
+              <input id="billing_end_date" v-model="endDateInput" :max="maximumEndDate" type="date" :disabled="isLoading" class="h-[38px] min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50/70 px-2 text-xs text-slate-800 shadow-sm transition focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25" />
+            </div>
           </div>
-        </div>
-      </div>
+          <div class="flex md:col-span-4 md:col-start-5 md:row-start-2">
+            <button
+              type="button"
+              class="inline-flex h-[38px] w-full items-center justify-center rounded-lg bg-orange-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+              :disabled="isLoading"
+              :aria-busy="isLoading"
+              @click="applyFilters()"
+            >
+              {{ isLoading ? 'Memuat...' : 'Apply filter' }}
+            </button>
+          </div>
+        </section>
 
-      <div class="overflow-x-auto rounded border border-slate-600 bg-white">
-        <table class="w-full border-collapse text-xs text-slate-900">
+      <div class="table-scrollbar max-h-[540px] overflow-auto rounded-xl border border-slate-300 bg-white shadow-md">
+        <table class="cross-odoo-report-table w-full border-collapse text-xs text-slate-900">
           <thead>
             <tr class="bg-emerald-100 text-slate-800">
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-left text-[11px] font-bold uppercase tracking-wide">Date</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Start Qty</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Start Pallet</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Inbound Qty</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Inbound_Pallet</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Outbound_Qty</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Outbound_Pallet</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Adjust_Qty</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Adjust_Pallet</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">End Qty</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">End Pallet</th>
-              <th class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right text-[11px] font-bold uppercase tracking-wide">Storage</th>
+              <th class="sticky top-0 z-10 w-12 px-2 py-1.5 text-center" aria-label="Rincian">
+                <span aria-hidden="true">☷</span>
+              </th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-left">Date</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Start Qty</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Start Pallet</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Inbound Qty</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Inbound_Pallet</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Outbound_Qty</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Outbound_Pallet</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Adjust_Qty</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Adjust_Pallet</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">End Qty</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">End Pallet</th>
+              <th class="sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-right">Storage</th>
             </tr>
           </thead>
-          <CrossOdooReportSkeleton v-if="isLoading" :columns="12" />
+          <CrossOdooReportSkeleton v-if="isLoading" :columns="13" />
           <tbody v-else>
-            <tr v-if="!rows.length"><td colspan="14" class="border border-slate-300 px-2 py-6 text-center text-slate-400">{{ filtersApplied ? 'Tidak ada data untuk filter yang dipilih.' : 'Pilih filter lalu klik Apply filter untuk memuat data.' }}</td></tr>
+            <tr v-if="!rows.length"><td colspan="13" class="border border-slate-300 px-2 py-6 text-center text-slate-400">{{ filtersApplied ? 'Tidak ada data untuk filter yang dipilih.' : 'Pilih filter lalu klik Apply filter untuk memuat data.' }}</td></tr>
             <template v-for="group in groupedRows" :key="group.date">
               <tr
-                class="cursor-pointer bg-emerald-50 text-slate-900 hover:bg-emerald-100"
+                class="cursor-pointer bg-sky-50 text-slate-900 hover:bg-sky-100"
+                :aria-expanded="expandedDates.has(group.date)"
                 @click="toggleDate(group.date)"
               >
-                <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 font-bold">
-                  <span class="mr-2 inline-block w-4 text-center">{{ expandedDates.has(group.date) ? '-' : '+' }}</span>
+                <td class="whitespace-nowrap border border-slate-300 px-2 py-1 text-center">
+                  <button
+                    type="button"
+                    :aria-label="`${expandedDates.has(group.date) ? 'Tutup' : 'Buka'} rincian tanggal ${group.date}`"
+                    :aria-expanded="expandedDates.has(group.date)"
+                    :class="[
+                      'inline-flex h-7 w-7 items-center justify-center rounded-md text-base font-bold transition',
+                      expandedDates.has(group.date)
+                        ? 'bg-orange-500 text-white hover:bg-orange-600'
+                        : 'border border-slate-300 bg-slate-100 text-slate-600 hover:border-[#233d4c] hover:bg-[#233d4c] hover:text-white',
+                    ]"
+                    @click.stop="toggleDate(group.date)"
+                  >
+                    <ChevronRight v-if="!expandedDates.has(group.date)" class="h-3.5 w-3.5" aria-hidden="true" />
+                    <ChevronDown v-else class="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </td>
+                <td class="whitespace-nowrap border border-slate-300 px-2 py-1 font-mono text-xs font-semibold text-slate-600">
                   {{ group.date }}
                 </td>
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-semibold">{{ formatNumber(group.startQty || group.opening || 0) }}</td>
@@ -367,62 +559,88 @@ function rowTone(row = {}) {
                 <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-semibold">{{ formatPallet(group.storage) }}</td>
               </tr>
               <template v-if="expandedDates.has(group.date)">
-                <tr class="bg-slate-100 text-slate-700">
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Tanggal</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Jam</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Owner</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Transaksi</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Destination</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Nama barang</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Doc</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Expired</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">Location</td>
-                  <td class="border border-slate-300 px-2 py-1.5 font-semibold">To</td>
-                  <td class="border border-slate-300 px-2 py-1.5 text-right font-semibold">Saldo</td>
-                  <td class="border border-slate-300 px-2 py-1.5 text-right font-semibold">IN</td>
-                  <td class="border border-slate-300 px-2 py-1.5 text-right font-semibold">OUT</td>
-                </tr>
-                <tr v-for="(row, index) in group.rows" :key="`${group.date}-${row.Location}-${index}`" :class="rowTone(row)">
-                  <td class="border border-slate-300 px-2 py-1.5">
-                    <div v-for="timestamp in formatDetailDateTimes(row)" :key="timestamp.date + timestamp.time">{{ timestamp.date }}</div>
+                <tr class="bg-slate-100">
+                  <td colspan="13" class="border border-slate-300 p-3">
+                    <div class="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
+                      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-slate-100 px-3 py-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="inline-flex items-center gap-1 rounded-md bg-orange-500 px-2 py-1 text-[11px] font-bold uppercase text-white">
+                            ↳ Sub-tabel detail
+                          </span>
+                          <span class="text-xs font-semibold text-slate-700">
+                            Rincian transaksi untuk tanggal <span class="underline decoration-dotted">{{ group.date }}</span>
+                          </span>
+                        </div>
+                        <span class="text-xs font-semibold text-slate-500">{{ group.rows.length }} Baris Rincian</span>
+                      </div>
+                      <div class="table-scrollbar overflow-auto">
+                        <table class="my-2.5 ml-6 mr-4 w-[calc(100%-2.5rem)] min-w-[1200px] overflow-hidden rounded-lg border border-slate-300 border-l-4 border-l-[#FD802E] bg-white shadow-sm sm:ml-10">
+                          <thead>
+                            <tr>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Tanggal</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Jam</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Owner</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Transaksi</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Destination</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Nama barang</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Doc</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Expired</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">Location</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-left">To</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-right">Saldo</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-right">IN</th>
+                              <th class="whitespace-nowrap px-2 py-1.5 text-right">OUT</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr v-for="(row, index) in group.rows" :key="`${group.date}-${row.Location}-${index}`" :class="rowTone(row)">
+                              <td class="whitespace-nowrap px-2 py-1.5">
+                                <div v-for="timestamp in formatDetailDateTimes(row)" :key="timestamp.date + timestamp.time">{{ timestamp.date }}</div>
+                              </td>
+                              <td class="whitespace-nowrap px-2 py-1.5">
+                                <div v-for="timestamp in formatDetailDateTimes(row)" :key="timestamp.date + timestamp.time">{{ timestamp.time }}</div>
+                              </td>
+                              <td class="px-2 py-1.5">{{ row.Owner || '-' }}</td>
+                              <td class="px-2 py-1.5">{{ row.Transaksi || '-' }}</td>
+                              <td class="px-2 py-1.5">{{ row['Destination package'] || '-' }}</td>
+                              <td class="px-2 py-1.5">{{ row['Nama barang'] || '-' }}</td>
+                              <td class="px-2 py-1.5">{{ row['Source Document'] || '-' }}</td>
+                              <td class="whitespace-nowrap px-2 py-1.5">{{ formatExpired(row.Expired) }}</td>
+                              <td class="px-2 py-1.5">{{ row.Location || '-' }}</td>
+                              <td class="px-2 py-1.5">{{ row.To || '-' }}</td>
+                              <td class="whitespace-nowrap px-2 py-1.5 text-right">{{ formatNumber(row['Saldo Awal']) }}</td>
+                              <td class="whitespace-nowrap px-2 py-1.5 text-right">{{ formatNumber(row.In) }}</td>
+                              <td class="whitespace-nowrap px-2 py-1.5 text-right">{{ formatNumber(row.Out) }}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
                   </td>
-                  <td class="border border-slate-300 px-2 py-1.5">
-                    <div v-for="timestamp in formatDetailDateTimes(row)" :key="timestamp.date + timestamp.time">{{ timestamp.time }}</div>
-                  </td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ row.Owner || '-' }}</td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ row.Transaksi || '-' }}</td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ row['Destination package'] || '-' }}</td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ row['Nama barang'] || '-' }}</td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ row['Source Document'] || '-' }}</td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ formatExpired(row.Expired) }}</td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ row.Location || '-' }}</td>
-                  <td class="border border-slate-300 px-2 py-1.5">{{ row.To || '-' }}</td>
-                  <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(row['Saldo Awal']) }}</td>
-                  <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(row.In) }}</td>
-                  <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(row.Out) }}</td>
                 </tr>
               </template>
             </template>
           </tbody>
-          <tfoot v-if="subtotal && !isLoading" class="bg-slate-200 font-bold text-slate-900">
-            <tr>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5">SUB TOTAL</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(subtotal.startQty) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatPallet(subtotal.startPallet) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(subtotal.inQty) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatPallet(subtotal.inPallet) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(subtotal.outQty) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatPallet(subtotal.outPallet) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatOptionalNumber(subtotal.adjustQty) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatOptionalNumber(subtotal.adjustPallet) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatNumber(subtotal.endQty) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatPallet(subtotal.endPallet) }}</td>
-              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right">{{ formatPallet(subtotal.storage) }}</td>
+          <tfoot v-if="!isLoading">
+            <tr class="bg-slate-200 text-slate-900">
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-center font-bold text-amber-700">Σ</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 font-bold uppercase tracking-wide">TOTAL</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatNumber(subtotal?.startQty ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatPallet(subtotal?.startPallet ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatNumber(subtotal?.inQty ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatPallet(subtotal?.inPallet ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatNumber(subtotal?.outQty ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatPallet(subtotal?.outPallet ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatOptionalNumber(subtotal?.adjustQty ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatOptionalNumber(subtotal?.adjustPallet ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatNumber(subtotal?.endQty ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatPallet(subtotal?.endPallet ?? 0) }}</td>
+              <td class="whitespace-nowrap border border-slate-300 px-2 py-1.5 text-right font-bold">{{ formatPallet(subtotal?.storage ?? 0) }}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-
+      </main>
     </div>
   </AppLayout>
 </template>

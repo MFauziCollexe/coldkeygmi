@@ -6,10 +6,15 @@
         :options="templateOptions"
         option-value="value"
         option-label="label"
+        variant="light"
         placeholder=" "
         empty-label="Template"
-        input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-        button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
+        input-class="w-full pl-3 pr-10 pt-5 pb-2 rounded-lg border border-slate-300 bg-white text-slate-800 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+        button-class="border-slate-300"
+        menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+        option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+        selected-option-class="bg-orange-50/60"
+        :keep-rounded="true"
         @update:modelValue="emit('update:templateType', $event)"
       />
       <label

@@ -1,24 +1,28 @@
-import KotakP3KTemplate from "../Templates/KotakP3KTemplate.vue";
-import FireSafetyTemplate from "../Templates/FireSafetyTemplate.vue";
-import WasteTransportTemplate from "../Templates/WasteTransportTemplate.vue";
-import WarehouseSanitationTemplate from "../Templates/WarehouseSanitationTemplate.vue";
-import PersonalHygieneTemplate from "../Templates/PersonalHygieneTemplate.vue";
-import SaranaPrasaranaTemplate from "../Templates/SaranaPrasaranaTemplate.vue";
-import PatroliSecurityTemplate from "../Templates/PatroliSecurityTemplate.vue";
-import ComputerLaptopTemplate from "../Templates/ComputerLaptopTemplate.vue";
-import PrinterChecklistTemplate from "../Templates/PrinterChecklistTemplate.vue";
-import CctvChecklistTemplate from "../Templates/CctvChecklistTemplate.vue";
-import SiteVisitHseTemplate from "../Templates/SiteVisitHseTemplate.vue";
-import SiteVisitMaintenanceTemplate from "../Templates/SiteVisitMaintenanceTemplate.vue";
-import GensetRunningTemplate from "../Templates/GensetRunningTemplate.vue";
-import RunningGensetTemplate from "../Templates/RunningGensetTemplate.vue";
-import KompresorHarianTemplate from "../Templates/KompresorHarianTemplate.vue";
-import ChargerBateraiTemplate from "../Templates/ChargerBateraiTemplate.vue";
-import ChecklistBateraiTemplate from "../Templates/ChecklistBateraiTemplate.vue";
-import UnitCoolerTemplate from "../Templates/UnitCoolerTemplate.vue";
-import ChecklistITTemplate from "../Templates/ChecklistITTemplate.vue";
-import CleaningOBTemplate from "../Templates/CleaningOBTemplate.vue";
-import InspeksiLokerTemplate from "../Templates/InspeksiLokerTemplate.vue";
+import { defineAsyncComponent, h } from "vue";
+
+const TemplateLoadingSkeleton = {
+    setup() {
+        return () =>
+            h(
+                "div",
+                {
+                    class: "animate-pulse space-y-4 rounded-xl border border-slate-200 bg-white p-5",
+                },
+                [
+                    h("div", { class: "h-7 w-56 rounded bg-slate-200" }),
+                    h("div", { class: "h-12 rounded-lg bg-slate-100" }),
+                    h("div", { class: "h-48 rounded-lg bg-slate-100" }),
+                ],
+            );
+    },
+};
+
+const lazyTemplate = (loader) =>
+    defineAsyncComponent({
+        loader,
+        loadingComponent: TemplateLoadingSkeleton,
+        delay: 0,
+    });
 
 const supportedTemplates = [
     "kotak_p3k",
@@ -45,27 +49,27 @@ const supportedTemplates = [
 ];
 
 export const templateRegistry = {
-    kotak_p3k: { component: KotakP3KTemplate },
-    apar_smoke_detector_fire_alarm: { component: FireSafetyTemplate },
-    pengangkutan_sampah_pt_sier: { component: WasteTransportTemplate },
-    warehouse_sanitation_1: { component: WarehouseSanitationTemplate },
-    personal_hygiene_karyawan: { component: PersonalHygieneTemplate },
-    sarana_dan_prasarana: { component: SaranaPrasaranaTemplate },
-    patroli_security: { component: PatroliSecurityTemplate },
-    komputer_laptop: { component: ComputerLaptopTemplate },
-    printer: { component: PrinterChecklistTemplate },
-    cctv: { component: CctvChecklistTemplate },
-    site_visit_hse: { component: SiteVisitHseTemplate },
-    site_visit_maintenance: { component: SiteVisitMaintenanceTemplate },
-    genset_running: { component: GensetRunningTemplate },
-    running_genset: { component: RunningGensetTemplate },
-    kompresor_harian: { component: KompresorHarianTemplate },
-    charger_baterai: { component: ChargerBateraiTemplate },
-    checklist_baterai: { component: ChecklistBateraiTemplate },
-    unit_cooler: { component: UnitCoolerTemplate },
-    checklist_it: { component: ChecklistITTemplate },
-    inspeksi_loker: { component: InspeksiLokerTemplate },
-    jadwal_cleaning_ob: { component: CleaningOBTemplate },
+    kotak_p3k: { component: lazyTemplate(() => import("../Templates/KotakP3KTemplate.vue")) },
+    apar_smoke_detector_fire_alarm: { component: lazyTemplate(() => import("../Templates/FireSafetyTemplate.vue")) },
+    pengangkutan_sampah_pt_sier: { component: lazyTemplate(() => import("../Templates/WasteTransportTemplate.vue")) },
+    warehouse_sanitation_1: { component: lazyTemplate(() => import("../Templates/WarehouseSanitationTemplate.vue")) },
+    personal_hygiene_karyawan: { component: lazyTemplate(() => import("../Templates/PersonalHygieneTemplate.vue")) },
+    sarana_dan_prasarana: { component: lazyTemplate(() => import("../Templates/SaranaPrasaranaTemplate.vue")) },
+    patroli_security: { component: lazyTemplate(() => import("../Templates/PatroliSecurityTemplate.vue")) },
+    komputer_laptop: { component: lazyTemplate(() => import("../Templates/ComputerLaptopTemplate.vue")) },
+    printer: { component: lazyTemplate(() => import("../Templates/PrinterChecklistTemplate.vue")) },
+    cctv: { component: lazyTemplate(() => import("../Templates/CctvChecklistTemplate.vue")) },
+    site_visit_hse: { component: lazyTemplate(() => import("../Templates/SiteVisitHseTemplate.vue")) },
+    site_visit_maintenance: { component: lazyTemplate(() => import("../Templates/SiteVisitMaintenanceTemplate.vue")) },
+    genset_running: { component: lazyTemplate(() => import("../Templates/GensetRunningTemplate.vue")) },
+    running_genset: { component: lazyTemplate(() => import("../Templates/RunningGensetTemplate.vue")) },
+    kompresor_harian: { component: lazyTemplate(() => import("../Templates/KompresorHarianTemplate.vue")) },
+    charger_baterai: { component: lazyTemplate(() => import("../Templates/ChargerBateraiTemplate.vue")) },
+    checklist_baterai: { component: lazyTemplate(() => import("../Templates/ChecklistBateraiTemplate.vue")) },
+    unit_cooler: { component: lazyTemplate(() => import("../Templates/UnitCoolerTemplate.vue")) },
+    checklist_it: { component: lazyTemplate(() => import("../Templates/ChecklistITTemplate.vue")) },
+    inspeksi_loker: { component: lazyTemplate(() => import("../Templates/InspeksiLokerTemplate.vue")) },
+    jadwal_cleaning_ob: { component: lazyTemplate(() => import("../Templates/CleaningOBTemplate.vue")) },
 };
 
 export const supportedTemplatesList = supportedTemplates;

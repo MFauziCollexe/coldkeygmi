@@ -139,7 +139,7 @@
         v-for="masterItem in activeMasterItemSuggestions"
         :key="masterItem.id"
         type="button"
-        class="block w-full px-3 py-2 text-left text-sm text-slate-800 hover:bg-indigo-50"
+        class="block w-full whitespace-nowrap px-3 py-2 text-left text-sm text-slate-800 hover:bg-indigo-50"
         role="option"
         @mousedown.prevent="selectMasterItem(activeMasterItemIndex, masterItem)"
       >
@@ -331,11 +331,13 @@ function updateMasterItemDropdownPosition() {
   const opensAbove = spaceBelow < desiredHeight && spaceAbove > spaceBelow;
   const availableSpace = opensAbove ? spaceAbove : spaceBelow;
   const maxHeight = Math.max(80, Math.min(240, availableSpace));
+  const dropdownWidth = Math.min(Math.max(bounds.width, 360), window.innerWidth - 16);
+  const left = Math.min(bounds.left, window.innerWidth - dropdownWidth - 8);
 
   masterItemDropdownStyle.value = {
-    left: `${bounds.left}px`,
+    left: `${left}px`,
     top: `${opensAbove ? Math.max(8, bounds.top - maxHeight - 4) : bounds.bottom + 4}px`,
-    width: `${bounds.width}px`,
+    width: `${dropdownWidth}px`,
     maxHeight: `${maxHeight}px`,
   };
 }

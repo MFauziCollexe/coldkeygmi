@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="p-4 md:p-6">
+    <div class="procurement-page p-4 md:p-6">
       <div class="mx-auto max-w-5xl space-y-4">
         <div>
           <h2 class="text-2xl font-bold">Procurement Approval</h2>

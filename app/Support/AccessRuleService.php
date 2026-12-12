@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\File;
 class AccessRuleService
 {
     protected int $auditLimit = 100;
+    protected array $resolvedEmployees = [];
 
     public function modules(): array
     {
@@ -514,7 +515,12 @@ class AccessRuleService
             return null;
         }
 
-        return Employee::query()
+        $userId = (string) $user->getKey();
+        if (array_key_exists($userId, $this->resolvedEmployees)) {
+            return $this->resolvedEmployees[$userId];
+        }
+
+        return $this->resolvedEmployees[$userId] = Employee::query()
             ->with([
                 'department:id,code,name',
                 'position:id,name,code,is_manager,department_id',

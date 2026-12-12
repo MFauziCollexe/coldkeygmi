@@ -1,15 +1,24 @@
 <template>
   <aside
     :class="sidebarClasses"
-    class="flex h-screen flex-col border-r border-slate-700 bg-slate-900 text-slate-200 transition-all duration-300 ease-in-out"
+    class="flex min-h-screen flex-col border-r border-[#1A2E3B] bg-[#233D4C] text-slate-200 transition-all duration-300 ease-in-out"
   >
-    <Link href="/dashboard" class="h-16 flex items-center gap-3 px-5 border-b border-slate-700 hover:bg-slate-800/40 transition-colors">
-      <img v-if="open" src="/image/logo-gmi-text-putih.png" alt="GMI" class="h-8 object-contain" />
-      <div v-else class="w-9 h-9 bg-indigo-600 rounded-lg flex items-center justify-center shrink-0 font-bold text-white">GMI</div>
+    <Link href="/dashboard" class="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#1A2E3B] px-4 transition-colors hover:bg-[#1A2E3B]/90">
+      <img v-if="open" src="/image/logo-gmi-text-putih.png" alt="Golden Multi Indotama" class="h-8 min-w-0 object-contain object-left" />
+      <div v-else class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-600 p-1.5 shadow-inner">
+        <svg viewBox="0 0 24 24" class="h-full w-full text-white" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
+          <path d="M12 22V12" />
+          <path d="m21 7-9 5-9-5" />
+        </svg>
+      </div>
     </Link>
 
-    <nav class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 text-[0.7rem] space-y-1">
-      <ul class="space-y-2">
+    <nav class="table-scrollbar min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-2.5 py-3 text-[13px]">
+      <div v-if="open" class="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400/80">
+        Modul Aplikasi
+      </div>
+      <ul class="space-y-1">
         <SidebarMenuGroup
           v-for="menu in visibleMenu"
           :key="menu.id"
@@ -18,6 +27,14 @@
         />
       </ul>
     </nav>
+
+    <div v-if="open" class="flex shrink-0 items-center justify-between border-t border-white/10 bg-[#1A2E3B]/70 px-3 py-3 text-[11px] text-slate-400">
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true"></span>
+        ERP Online
+      </span>
+      <span class="font-mono text-[10px]">ERP {{ appVersion }}</span>
+    </div>
   </aside>
 </template>
 
@@ -39,6 +56,7 @@ const props = defineProps({
 });
 
 const page = usePage();
+const appVersion = __APP_VERSION__;
 
 const userPermsRef = ref([]);
 const permsFetched = ref(false);
@@ -93,16 +111,18 @@ function itemAllowed(item) {
     return true;
   }
 
-  // if item has explicit module_key, check permission strictly
-  if (item.module_key) {
-    const key = item.module_key;
-    const keyUnd = key.replace(/\./g, '_');
-    
-    // Direct match
-    if (userPerms.value.includes(key) || userPerms.value.includes(keyUnd)) {
+  const permissionKeys = [
+    ...(item.module_key ? [item.module_key] : []),
+    ...(Array.isArray(item.module_keys) ? item.module_keys : []),
+  ];
+
+  if (permissionKeys.length) {
+    if (permissionKeys.some((key) =>
+      userPerms.value.includes(key) || userPerms.value.includes(key.replace(/\./g, '_'))
+    )) {
       return true;
     }
-    
+
     // Check if any child permission matches (for parent menus like gmisl.master_data)
     if (item.children && item.children.length) {
       const hasChildPermission = item.children.some(child => {
@@ -115,7 +135,7 @@ function itemAllowed(item) {
         return true;
       }
     }
-    
+
     return false;
   }
 
