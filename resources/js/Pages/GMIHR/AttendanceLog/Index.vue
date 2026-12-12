@@ -240,14 +240,14 @@
                               <button
                                 v-if="hasOvertimeRequest(row)"
                                 type="button"
-                                class="inline-flex rounded-md border border-cyan-400/40 bg-cyan-500/20 px-2 py-0.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/30"
+                                class="inline-flex rounded-md border border-cyan-300 bg-cyan-100 px-2 py-0.5 text-xs font-semibold text-cyan-900 hover:bg-cyan-200"
                                 @click="openOvertimeDetail(row)"
                               >
                                 {{ overtimeButtonLabel(row) }}
                               </button>
                               <span
                                 v-else
-                                class="inline-flex px-2 py-0.5 rounded-md text-xs font-semibold border bg-cyan-500/20 text-cyan-200 border-cyan-400/40"
+                                class="inline-flex px-2 py-0.5 rounded-md text-xs font-semibold border border-cyan-300 bg-cyan-100 text-cyan-900"
                               >
                                 {{ row.overtime_form_label || '-' }}
                               </span>
@@ -274,7 +274,7 @@
                                 </span>
                                 <span
                                   v-if="shouldShowOvertimeBadge(row)"
-                                  class="inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold border bg-cyan-500/20 text-cyan-200 border-cyan-400/40"
+                                  class="inline-flex items-center px-2.5 py-1 rounded text-xs font-semibold border border-cyan-300 bg-cyan-100 text-cyan-900"
                                 >
                                   OT {{ row.overtime_label }}
                                 </span>
