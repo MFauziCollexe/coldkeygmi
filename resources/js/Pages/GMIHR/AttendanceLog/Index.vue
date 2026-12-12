@@ -610,20 +610,20 @@
 
         <div
           v-if="showOvertimeModal"
-          class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           @click="closeOvertimeDetail"
         >
-          <div class="w-full max-w-2xl rounded-xl border border-slate-700 bg-slate-900 shadow-2xl" @click.stop>
-            <div class="flex items-center justify-between border-b border-slate-700 px-5 py-4">
+          <div class="w-full max-w-2xl overflow-hidden rounded-xl border border-slate-300 bg-white text-slate-800 shadow-2xl" style="color-scheme: light" @click.stop>
+            <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div>
-                <h3 class="text-lg font-semibold text-white">Detail Overtime</h3>
-                <p class="text-sm text-slate-400">
+                <h3 class="text-lg font-semibold text-slate-900">Detail Overtime</h3>
+                <p class="text-sm text-slate-500">
                   {{ selectedOvertimeContext.name || '-' }} · {{ selectedOvertimeContext.log_date || '-' }}
                 </p>
               </div>
               <button
                 type="button"
-                class="rounded-md border border-slate-600 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800"
+                class="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
                 @click="closeOvertimeDetail"
               >
                 Tutup
@@ -632,64 +632,64 @@
 
             <div class="space-y-4 px-5 py-4">
               <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div class="space-y-3 rounded-lg border border-slate-700 bg-slate-800/80 p-4">
+                <div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">Tanggal Pengajuan</div>
-                    <div class="max-w-[62%] text-right text-sm">{{ formatDateTime(selectedOvertime?.created_at) }}</div>
+                    <div class="text-sm text-slate-500">Tanggal Pengajuan</div>
+                    <div class="max-w-[62%] text-right text-sm text-slate-800">{{ formatDateTime(selectedOvertime?.created_at) }}</div>
                   </div>
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">Tanggal Lembur</div>
-                    <div class="max-w-[62%] text-right text-sm">{{ formatDate(selectedOvertime?.overtime_date) }}</div>
+                    <div class="text-sm text-slate-500">Tanggal Lembur</div>
+                    <div class="max-w-[62%] text-right text-sm text-slate-800">{{ formatDate(selectedOvertime?.overtime_date) }}</div>
                   </div>
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">Jam</div>
-                    <div class="max-w-[62%] text-right text-sm">{{ formatOvertimeHours(selectedOvertime) }}</div>
+                    <div class="text-sm text-slate-500">Jam</div>
+                    <div class="max-w-[62%] text-right text-sm text-slate-800">{{ formatOvertimeHours(selectedOvertime) }}</div>
                   </div>
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">Durasi</div>
-                    <div class="max-w-[62%] text-right text-sm">{{ formatOvertimeDuration(selectedOvertime?.hours) }}</div>
+                    <div class="text-sm text-slate-500">Durasi</div>
+                    <div class="max-w-[62%] text-right text-sm text-slate-800">{{ formatOvertimeDuration(selectedOvertime?.hours) }}</div>
                   </div>
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">Status</div>
+                    <div class="text-sm text-slate-500">Status</div>
                     <span :class="overtimeStatusClass(selectedOvertime?.status)" class="inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold">
                       {{ selectedOvertime?.status || '-' }}
                     </span>
                   </div>
                 </div>
 
-                <div class="space-y-3 rounded-lg border border-slate-700 bg-slate-800/80 p-4">
+                <div class="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">Nama</div>
-                    <div class="max-w-[62%] text-right text-sm">{{ selectedOvertimeContext.name || '-' }}</div>
+                    <div class="text-sm text-slate-500">Nama</div>
+                    <div class="max-w-[62%] text-right text-sm text-slate-800">{{ selectedOvertimeContext.name || '-' }}</div>
                   </div>
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">PIN</div>
-                    <div class="max-w-[62%] text-right text-sm">{{ selectedOvertimeContext.pin || '-' }}</div>
+                    <div class="text-sm text-slate-500">PIN</div>
+                    <div class="max-w-[62%] text-right text-sm text-slate-800">{{ selectedOvertimeContext.pin || '-' }}</div>
                   </div>
                   <div class="flex items-start justify-between gap-4">
-                    <div class="text-sm text-slate-400">Department</div>
-                    <div class="max-w-[62%] text-right text-sm">{{ selectedOvertimeContext.department_name || '-' }}</div>
+                    <div class="text-sm text-slate-500">Department</div>
+                    <div class="max-w-[62%] text-right text-sm text-slate-800">{{ selectedOvertimeContext.department_name || '-' }}</div>
                   </div>
                 </div>
               </div>
 
-              <div class="rounded-lg border border-slate-700 bg-slate-800/80 p-4">
-                <div class="text-sm text-slate-400">Alasan</div>
-                <div class="mt-2 whitespace-pre-wrap text-sm text-slate-200">{{ selectedOvertime?.reason || '-' }}</div>
+              <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div class="text-sm text-slate-500">Alasan</div>
+                <div class="mt-2 whitespace-pre-wrap text-sm text-slate-800">{{ selectedOvertime?.reason || '-' }}</div>
               </div>
 
-              <div v-if="selectedOvertime?.review_notes" class="rounded-lg border border-slate-700 bg-slate-800/80 p-4">
-                <div class="text-sm text-slate-400">Catatan Review</div>
-                <div class="mt-2 whitespace-pre-wrap text-sm text-slate-200">{{ selectedOvertime.review_notes }}</div>
+              <div v-if="selectedOvertime?.review_notes" class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div class="text-sm text-slate-500">Catatan Review</div>
+                <div class="mt-2 whitespace-pre-wrap text-sm text-slate-800">{{ selectedOvertime.review_notes }}</div>
               </div>
 
-              <div v-if="selectedOvertime?.attachment_url" class="rounded-lg border border-slate-700 bg-slate-800/80 p-4">
-                <div class="text-sm text-slate-400">Attachment</div>
+              <div v-if="selectedOvertime?.attachment_url" class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <div class="text-sm text-slate-500">Attachment</div>
                 <a
                   :href="selectedOvertime.attachment_url"
                   target="_blank"
                   rel="noopener"
-                  class="mt-2 inline-flex text-sm text-sky-300 underline hover:text-sky-200"
+                  class="mt-2 inline-flex text-sm font-medium text-orange-600 underline hover:text-orange-700"
                 >
                   {{ selectedOvertime.attachment_original_name || 'Lihat attachment' }}
                 </a>
