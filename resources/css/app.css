@@ -71,6 +71,10 @@
     display: none;
 }
 
+.dashboard-page {
+    zoom: 0.8;
+}
+
 .cross-odoo-report {
     zoom: 0.8;
 }

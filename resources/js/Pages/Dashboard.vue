@@ -29,7 +29,7 @@
               <Rocket aria-hidden="true" />
               <span>Progres Kesiapan Peluncuran</span>
             </div>
-            <strong>68%</strong>
+            <strong>70%</strong>
           </div>
           <div class="dashboard-launch__progress-track" role="progressbar" aria-valuenow="65" aria-valuemin="0" aria-valuemax="100">
             <span></span>
@@ -42,7 +42,7 @@
       </main>
     </div>
 
-    <div v-else class="inventory-page min-h-full bg-slate-50 text-slate-800">
+    <div v-else class="dashboard-page min-h-full bg-slate-50 text-slate-800">
       <header class="border-b border-slate-200 bg-slate-50 text-slate-800">
         <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 lg:px-8">
           <div class="flex min-w-0 items-center gap-4">
@@ -158,38 +158,37 @@
               <tbody v-for="group in activityGroups" :key="group.type" class="divide-y divide-slate-100">
                 <template v-if="group.items.length">
                   <tr class="bg-slate-50/70">
-                    <td :colspan="dashboardAccess.manageActivities ? 8 : 7" class="px-5 py-3 text-xs font-bold uppercase tracking-wide" :class="group.type === 'outbound' ? 'text-orange-600' : 'text-emerald-700'">
+                    <td :colspan="dashboardAccess.manageActivities ? 8 : 7" class="px-5 py-2 text-xs font-bold uppercase tracking-wide" :class="group.type === 'outbound' ? 'text-orange-600' : 'text-emerald-700'">
                       {{ group.type === 'outbound' ? '↗ Outbound (Barang Keluar)' : '↙ Inbound (Barang Masuk)' }}
                     </td>
                   </tr>
-                  <tr v-for="(activity, index) in group.items" :key="activity.id" class="align-top transition hover:bg-orange-50/30">
-                    <td class="min-w-[220px] px-5 py-4">
-                      <p class="text-xs text-slate-400">#{{ index + 1 }} · {{ formatDate(activity.activityDate) }} · Plan {{ group.type === 'outbound' ? 'Outbound' : 'Inbound' }}</p>
-                      <p class="mt-1 font-semibold text-slate-800">{{ activity.customerName }}</p>
+                  <tr v-for="activity in group.items" :key="activity.id" class="align-top transition hover:bg-orange-50/30">
+                    <td class="min-w-[220px] px-5 py-3">
+                      <p class="font-semibold text-slate-800">{{ activity.customerName }}</p>
                     </td>
-                    <td class="whitespace-nowrap px-5 py-4 text-slate-700">{{ activity.vehicleNumber || '-' }}</td>
-                    <td class="whitespace-nowrap px-5 py-4 text-slate-700">{{ activity.driver || '-' }}</td>
-                    <td class="whitespace-nowrap px-5 py-4 text-slate-700">
+                    <td class="whitespace-nowrap px-5 py-3 text-slate-700">{{ activity.vehicleNumber || '-' }}</td>
+                    <td class="whitespace-nowrap px-5 py-3 text-slate-700">{{ activity.driver || '-' }}</td>
+                    <td class="whitespace-nowrap px-5 py-3 text-slate-700">
                       {{ activity.loadingStart || '--:--' }} - {{ activity.loadingFinish || '--:--' }}
                     </td>
-                    <td class="max-w-[200px] px-5 py-4 text-slate-700">
+                    <td class="max-w-[200px] px-5 py-3 text-slate-700">
                       {{ group.type === 'outbound' ? activity.destination || '-' : activity.remarks || '-' }}
                     </td>
-                    <td class="whitespace-nowrap px-5 py-4">
+                    <td class="whitespace-nowrap px-5 py-3">
                       <span class="rounded-md px-2.5 py-1 text-xs font-bold" :class="loadingStatusClasses(activity.loadingStatus)">
                         {{ loadingStatusLabel(activity.loadingStatus) }}
                       </span>
                     </td>
-                    <td class="whitespace-nowrap px-5 py-4">
+                    <td class="whitespace-nowrap px-5 py-3">
                       <span v-if="activity.docScanStatus === 'done_scan_upload'" class="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">DONE SCAN &amp; UPLOAD</span>
                       <span v-else class="text-xs text-slate-400">-</span>
                     </td>
-                    <td v-if="dashboardAccess.manageActivities" class="whitespace-nowrap px-5 py-4">
+                    <td v-if="dashboardAccess.manageActivities" class="whitespace-nowrap px-5 py-3">
                       <div class="flex items-center gap-2">
-                        <button type="button" :aria-label="`Edit aktivitas ${activity.customerName}`" title="Edit" class="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 transition hover:bg-slate-100" @click="openEditActivity(activity)">
+                        <button type="button" :aria-label="`Edit aktivitas ${activity.customerName}`" title="Edit" class="inline-flex items-center justify-center rounded-lg border border-slate-200 p-1.5 text-slate-700 transition hover:bg-slate-100" @click="openEditActivity(activity)">
                           <Pencil class="h-4 w-4" aria-hidden="true" />
                         </button>
-                        <button type="button" :aria-label="`Hapus aktivitas ${activity.customerName}`" title="Hapus" class="inline-flex items-center justify-center rounded-lg border border-rose-200 p-2 text-rose-700 transition hover:bg-rose-50" @click="requestDeleteActivity(activity)">
+                        <button type="button" :aria-label="`Hapus aktivitas ${activity.customerName}`" title="Hapus" class="inline-flex items-center justify-center rounded-lg border border-rose-200 p-1.5 text-rose-700 transition hover:bg-rose-50" @click="requestDeleteActivity(activity)">
                           <Trash2 class="h-4 w-4" aria-hidden="true" />
                         </button>
                       </div>
