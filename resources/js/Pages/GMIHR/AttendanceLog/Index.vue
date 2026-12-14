@@ -2308,20 +2308,19 @@ function correctionPillClass(status) {
 
 function statusPillClass(expected) {
   const value = String(expected || '').toLowerCase();
-  if (value === 'on time') return 'bg-emerald-600/20 text-emerald-200 border-emerald-500/40';
-  if (value === 'terlambat') return 'bg-amber-500/20 text-amber-200 border-amber-400/40';
-  if (value === 'tidak masuk') return 'bg-rose-600/20 text-rose-200 border-rose-500/40';
-  if (value === 'tidak scan pulang') return 'bg-orange-500/20 text-orange-200 border-orange-400/40';
-  if (value === 'tidak scan masuk') return 'bg-orange-500/20 text-orange-200 border-orange-400/40';
-  if (value === 'izin') return 'bg-violet-500/20 text-violet-200 border-violet-400/40';
-  if (value === 'sakit') return 'bg-red-500/20 text-red-200 border-red-400/40';
-  if (value === 'cuti') return 'bg-sky-500/20 text-sky-200 border-sky-400/40';
-  if (value === 'dinas luar') return 'bg-teal-500/20 text-teal-200 border-teal-400/40';
-  if (value === 'cek lagi') return 'bg-pink-500/20 text-pink-200 border-pink-400/40';
-  if (value === 'off') return 'bg-slate-500/20 text-slate-200 border-slate-400/30';
-  if (value === 'off tapi scan') return 'bg-amber-600/20 text-amber-200 border-amber-400/40';
-  if (value === 'libur nasional') return 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40';
-  return 'bg-slate-600/20 text-slate-200 border-slate-500/30';
+  if (value === 'on time') return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+  if (value === 'terlambat') return 'border-amber-200 bg-amber-50 text-amber-800';
+  if (value === 'tidak masuk') return 'border-rose-200 bg-rose-50 text-rose-800';
+  if (value === 'tidak scan pulang' || value === 'tidak scan masuk') return 'border-orange-200 bg-orange-50 text-orange-800';
+  if (value === 'izin') return 'border-violet-200 bg-violet-50 text-violet-800';
+  if (value === 'sakit') return 'border-red-200 bg-red-50 text-red-800';
+  if (value === 'cuti') return 'border-sky-200 bg-sky-50 text-sky-800';
+  if (value === 'dinas luar') return 'border-teal-200 bg-teal-50 text-teal-800';
+  if (value === 'cek lagi') return 'border-pink-200 bg-pink-50 text-pink-800';
+  if (value === 'off') return 'border-slate-200 bg-slate-100 text-slate-700';
+  if (value === 'off tapi scan') return 'border-amber-200 bg-amber-50 text-amber-800';
+  if (value === 'libur nasional') return 'border-cyan-200 bg-cyan-50 text-cyan-800';
+  return 'border-slate-200 bg-slate-100 text-slate-700';
 }
 
 function statusDotClass(expected) {
