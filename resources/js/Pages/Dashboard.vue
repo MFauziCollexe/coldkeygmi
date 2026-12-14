@@ -111,9 +111,9 @@
         <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(240px,1fr)_380px_210px]">
             <label class="relative block">
-              <span class="sr-only">Cari customer, nopol, atau driver</span>
+              <span class="sr-only">Cari customer, approval subject, nopol, atau driver</span>
               <Search class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-              <input v-model="search" type="search" placeholder="Cari customer, nopol, atau driver..." class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
+              <input v-model="search" type="search" placeholder="Cari customer, approval subject, nopol, atau driver..." class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
             </label>
             <select v-model="activityFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-400">
               <option value="">Semua Aktivitas (OUTBOUND &amp; INBOUND)</option>
@@ -135,13 +135,16 @@
             </div>
           </div>
           <div class="overflow-x-auto">
-            <table class="w-full min-w-[1240px] border-collapse text-left text-sm">
+            <table class="w-full min-w-[1540px] border-collapse text-left text-sm">
               <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <tr>
                   <th class="px-5 py-4">No &amp; Customer</th>
+                  <th class="px-5 py-4">Approval Subject</th>
                   <th class="px-5 py-4">Nopol</th>
+                  <th class="px-5 py-4">No Container</th>
                   <th class="px-5 py-4">Driver</th>
                   <th class="px-5 py-4">Loading Time</th>
+                  <th class="px-5 py-4">Arrival Time</th>
                   <th class="px-5 py-4">Tujuan/Remarks</th>
                   <th class="px-5 py-4">Status Loading</th>
                   <th class="px-5 py-4">Doc Scan</th>
@@ -150,7 +153,7 @@
               </thead>
               <tbody v-if="visibleActivityCount === 0">
                 <tr>
-                  <td :colspan="dashboardAccess.manageActivities ? 8 : 7" class="px-5 py-14 text-center text-sm text-slate-500">
+                  <td :colspan="dashboardAccess.manageActivities ? 11 : 10" class="px-5 py-14 text-center text-sm text-slate-500">
                     Belum ada jadwal yang cocok. Gunakan tombol Catat Inbound atau Catat Outbound untuk menambahkan.
                   </td>
                 </tr>
@@ -158,7 +161,7 @@
               <tbody v-for="group in activityGroups" :key="group.type" class="divide-y divide-slate-100">
                 <template v-if="group.items.length">
                   <tr class="bg-slate-50/70">
-                    <td :colspan="dashboardAccess.manageActivities ? 8 : 7" class="px-5 py-2 text-xs font-bold uppercase tracking-wide" :class="group.type === 'outbound' ? 'text-orange-600' : 'text-emerald-700'">
+                    <td :colspan="dashboardAccess.manageActivities ? 11 : 10" class="px-5 py-2 text-xs font-bold uppercase tracking-wide" :class="group.type === 'outbound' ? 'text-orange-600' : 'text-emerald-700'">
                       {{ group.type === 'outbound' ? '↗ Outbound (Barang Keluar)' : '↙ Inbound (Barang Masuk)' }}
                     </td>
                   </tr>
@@ -166,10 +169,15 @@
                     <td class="min-w-[220px] px-5 py-3">
                       <p class="font-semibold text-slate-800">{{ activity.customerName }}</p>
                     </td>
+                    <td class="max-w-[200px] px-5 py-3 text-slate-700">{{ activity.approvalSubject || '-' }}</td>
                     <td class="whitespace-nowrap px-5 py-3 text-slate-700">{{ activity.vehicleNumber || '-' }}</td>
+                    <td class="whitespace-nowrap px-5 py-3 text-slate-700">{{ activity.containerNumber || '-' }}</td>
                     <td class="whitespace-nowrap px-5 py-3 text-slate-700">{{ activity.driver || '-' }}</td>
                     <td class="whitespace-nowrap px-5 py-3 text-slate-700">
                       {{ activity.loadingStart || '--:--' }} - {{ activity.loadingFinish || '--:--' }}
+                    </td>
+                    <td class="whitespace-nowrap px-5 py-3 text-slate-700">
+                      {{ formatDateTime(activity.arrivalTime) }}
                     </td>
                     <td class="max-w-[200px] px-5 py-3 text-slate-700">
                       {{ group.type === 'outbound' ? activity.destination || '-' : activity.remarks || '-' }}
@@ -216,6 +224,7 @@
                 <tr>
                   <th class="px-5 py-4">No</th>
                   <th class="px-5 py-4">Customer</th>
+                  <th class="px-5 py-4">Approval Subject</th>
                   <th class="px-5 py-4">Job</th>
                   <th class="px-5 py-4">Item</th>
                   <th class="px-5 py-4">Shift &amp; Waktu</th>
@@ -227,11 +236,12 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-if="repackShifts.length === 0">
-                  <td :colspan="dashboardAccess.manageRepackShifts ? 9 : 8" class="px-5 py-10 text-center text-sm text-slate-500">Belum ada jadwal Re-pack untuk tanggal ini.</td>
+                  <td :colspan="dashboardAccess.manageRepackShifts ? 10 : 9" class="px-5 py-10 text-center text-sm text-slate-500">Belum ada jadwal Re-pack untuk tanggal ini.</td>
                 </tr>
                 <tr v-for="(shift, index) in repackShifts" :key="shift.id" class="align-top transition hover:bg-orange-50/30">
                   <td class="px-5 py-4 text-slate-500">{{ index + 1 }}</td>
                   <td class="px-5 py-4 font-medium">{{ shift.customerName }}</td>
+                  <td class="max-w-[200px] px-5 py-4">{{ shift.approvalSubject || '-' }}</td>
                   <td class="px-5 py-4">{{ shift.job }}</td>
                   <td class="px-5 py-4 font-mono text-xs">{{ shift.item }}</td>
                   <td class="whitespace-nowrap px-5 py-4">Shift {{ shift.shiftNumber }} <span class="font-mono text-xs text-slate-500">({{ shift.startTime }} - {{ shift.endTime }})</span></td>
@@ -260,7 +270,7 @@
         </section>
       </main>
 
-      <div v-if="showActivityModal" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" @click.self="closeActivityModal">
+      <div v-if="showActivityModal" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4">
         <section class="my-auto w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
           <header class="flex items-start justify-between gap-4 rounded-t-2xl bg-[#203c4a] px-6 py-5 text-white">
             <div>
@@ -315,10 +325,50 @@
                 />
                 <span v-if="activityForm.errors.customer_id" class="form-error">{{ activityForm.errors.customer_id }}</span>
               </label>
+              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Approval Subject
+                <SearchableSelect
+                  v-model="activityForm.approval_subject"
+                  class="mt-1 rounded-xl focus-within:ring-2 focus-within:ring-orange-100"
+                  :options="approvalSubjects"
+                  option-value="approvalSubject"
+                  option-label="approvalSubject"
+                  :option-search-fields="['contactName', 'vehicleNumber', 'containerNumber', 'driver']"
+                  placeholder="Cari Approval Subject dari Odoo..."
+                  empty-label="Tanpa Approval Subject"
+                  variant="light"
+                  keep-rounded
+                  :disabled="isLoadingApprovalSubjects"
+                  input-class="form-input rounded-l-xl rounded-r-none border-r-0 border-slate-200 py-3 text-sm"
+                  button-class="rounded-l-none rounded-r-xl border-l-0 border-slate-200"
+                  menu-class="rounded-b-xl border-slate-200"
+                  option-class="hover:bg-orange-50"
+                  @update:model-value="applyActivityApproval"
+                >
+                  <template #option="{ option }">
+                    <div class="flex flex-col gap-0.5">
+                      <span class="font-medium">{{ option.approvalSubject }}</span>
+                      <span class="text-xs text-slate-500">{{ option.contactName || 'Contact belum diisi' }}</span>
+                    </div>
+                  </template>
+                </SearchableSelect>
+                <span v-if="isLoadingApprovalSubjects" class="mt-1 block text-xs text-slate-500">Memuat daftar Approval dari Odoo...</span>
+                <span v-else-if="approvalSubjectsError" class="mt-1 flex items-center gap-2 text-xs text-rose-600" role="alert">
+                  {{ approvalSubjectsError }}
+                  <button type="button" class="font-semibold underline" @click="loadApprovalSubjects">Coba lagi</button>
+                </span>
+                <span v-else-if="approvalSubjectNotice" class="mt-1 block text-xs text-amber-700" role="status">{{ approvalSubjectNotice }}</span>
+                <span v-if="activityForm.errors.approval_subject" class="form-error">{{ activityForm.errors.approval_subject }}</span>
+              </label>
               <label class="block text-sm font-medium text-slate-700">
-                Nopol / No Cont
+                Nopol
                 <input v-model="activityForm.vehicle_number" type="text" maxlength="100" class="form-input mt-1" placeholder="Contoh: B 1234 ABC" />
                 <span v-if="activityForm.errors.vehicle_number" class="form-error">{{ activityForm.errors.vehicle_number }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                No Container
+                <input v-model="activityForm.container_number" type="text" maxlength="100" class="form-input mt-1" placeholder="Nomor container" />
+                <span v-if="activityForm.errors.container_number" class="form-error">{{ activityForm.errors.container_number }}</span>
               </label>
               <label class="block text-sm font-medium text-slate-700">
                 Driver
@@ -334,6 +384,11 @@
                 Loading Finish
                 <input v-model="activityForm.loading_finish" type="time" class="form-input mt-1" readonly />
                 <span v-if="activityForm.errors.loading_finish" class="form-error">{{ activityForm.errors.loading_finish }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700">
+                Arrival Time
+                <input v-model="activityForm.arrival_time" type="datetime-local" class="form-input mt-1" />
+                <span v-if="activityForm.errors.arrival_time" class="form-error">{{ activityForm.errors.arrival_time }}</span>
               </label>
               <label v-if="activityForm.activity_type === 'outbound'" class="block text-sm font-medium text-slate-700 sm:col-span-2">
                 Tujuan <span class="text-rose-500">*</span>
@@ -366,7 +421,7 @@
         </section>
       </div>
 
-      <div v-if="showRepackModal" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4" @click.self="closeRepackModal">
+      <div v-if="showRepackModal" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4">
         <section class="my-auto w-full max-w-xl rounded-2xl bg-white shadow-2xl">
           <header class="flex items-start justify-between gap-4 rounded-t-2xl bg-[#203c4a] px-6 py-5 text-white">
             <div>
@@ -387,6 +442,11 @@
                   <option v-for="customer in customers" :key="customer.id" :value="String(customer.id)">{{ customer.name }}</option>
                 </select>
                 <span v-if="repackForm.errors.customer_id" class="form-error">{{ repackForm.errors.customer_id }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Approval Subject
+                <input v-model="repackForm.approval_subject" type="text" maxlength="255" class="form-input mt-1" placeholder="Subjek approval (opsional)" />
+                <span v-if="repackForm.errors.approval_subject" class="form-error">{{ repackForm.errors.approval_subject }}</span>
               </label>
               <label class="block text-sm font-medium text-slate-700">
                 Job <span class="text-rose-500">*</span>
@@ -451,7 +511,7 @@
         </section>
       </div>
 
-      <div v-if="pendingDeleteRepack" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" @click.self="closeDeleteRepackModal">
+      <div v-if="pendingDeleteRepack" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
         <section role="dialog" aria-modal="true" aria-labelledby="delete-repack-title" class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
           <header class="flex items-center gap-3 bg-rose-50 px-6 py-5">
             <div class="rounded-xl bg-rose-100 p-2 text-rose-600">
@@ -476,7 +536,7 @@
         </section>
       </div>
 
-      <div v-if="pendingDeleteActivity" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" @click.self="closeDeleteModal">
+      <div v-if="pendingDeleteActivity" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4">
         <section role="dialog" aria-modal="true" aria-labelledby="delete-activity-title" class="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
           <header class="flex items-center gap-3 bg-rose-50 px-6 py-5">
             <div class="rounded-xl bg-rose-100 p-2 text-rose-600">
@@ -527,6 +587,7 @@ const props = defineProps({
   customers: { type: Array, default: () => [] },
   activities: { type: Array, default: () => [] },
   repackShifts: { type: Array, default: () => [] },
+  approvalSubjectsUrl: { type: String, default: '' },
   filters: { type: Object, default: () => ({ date: '' }) },
   dashboardAccess: { type: Object, default: () => ({}) },
 });
@@ -549,6 +610,11 @@ const showActivityModal = ref(false);
 const showRepackModal = ref(false);
 const editingActivityId = ref(null);
 const editingRepackId = ref(null);
+const approvalSubjects = ref([]);
+const isLoadingApprovalSubjects = ref(false);
+const approvalSubjectsLoaded = ref(false);
+const approvalSubjectsError = ref('');
+const approvalSubjectNotice = ref('');
 const pendingDeleteActivity = ref(null);
 const isDeletingActivity = ref(false);
 const pendingDeleteRepack = ref(null);
@@ -567,11 +633,14 @@ const activityForm = useForm({
   loading_status: 'belum_merapat',
   customer_id: '',
   vehicle_number: '',
+  container_number: '',
   driver: '',
   loading_start: '',
   loading_finish: '',
+  arrival_time: '',
   destination: '',
   remarks: '',
+  approval_subject: '',
   doc_scan_status: 'pending',
   pallet_count: 0,
   net_weight_kg: 0,
@@ -580,6 +649,7 @@ const activityForm = useForm({
 const repackForm = useForm({
   shift_date: props.filters.date,
   customer_id: '',
+  approval_subject: '',
   job: 'Re-pack',
   item: '',
   shift_number: '1',
@@ -603,7 +673,9 @@ const filteredActivities = computed(() => {
     const matchesStatus = !statusFilter.value || activity.loadingStatus === statusFilter.value;
     const matchesSearch = !query || [
       activity.customerName,
+      activity.approvalSubject,
       activity.vehicleNumber,
+      activity.containerNumber,
       activity.driver,
       activity.destination,
     ].some((value) => String(value || '').toLocaleLowerCase().includes(query));
@@ -632,6 +704,7 @@ function handleActivityTypeChange() {
 
 function openActivityModal(type) {
   editingActivityId.value = null;
+  approvalSubjectNotice.value = '';
   activityForm.reset();
   activityForm.activity_date = dateFilter.value;
   activityForm.activity_type = type;
@@ -640,25 +713,102 @@ function openActivityModal(type) {
   activityForm.pallet_count = 0;
   activityForm.net_weight_kg = 0;
   showActivityModal.value = true;
+  loadApprovalSubjects();
 }
 
 function openEditActivity(activity) {
   activityForm.reset();
+  approvalSubjectNotice.value = '';
   editingActivityId.value = activity.id;
   activityForm.activity_date = activity.activityDate;
   activityForm.activity_type = activity.activityType;
   activityForm.loading_status = activity.loadingStatus;
   activityForm.customer_id = activity.customerId ? String(activity.customerId) : '';
   activityForm.vehicle_number = activity.vehicleNumber || '';
+  activityForm.container_number = activity.containerNumber || '';
   activityForm.driver = activity.driver || '';
   activityForm.loading_start = activity.loadingStart || '';
   activityForm.loading_finish = activity.loadingFinish || '';
+  activityForm.arrival_time = activity.arrivalTime || '';
   activityForm.destination = activity.destination || '';
   activityForm.remarks = activity.remarks || '';
+  activityForm.approval_subject = activity.approvalSubject || '';
   activityForm.doc_scan_status = activity.docScanStatus;
   activityForm.pallet_count = activity.palletCount ?? 0;
   activityForm.net_weight_kg = activity.netWeightKg ?? 0;
   showActivityModal.value = true;
+  loadApprovalSubjects();
+}
+
+async function loadApprovalSubjects() {
+  if (approvalSubjectsLoaded.value || isLoadingApprovalSubjects.value) return;
+
+  isLoadingApprovalSubjects.value = true;
+  approvalSubjectsError.value = '';
+  try {
+    if (!props.approvalSubjectsUrl) {
+      throw new Error('URL Approval Subject belum tersedia. Muat ulang halaman lalu coba lagi.');
+    }
+
+    const response = await fetch(props.approvalSubjectsUrl, {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(result?.message || 'Approval Subject dari Odoo tidak dapat dimuat.');
+    }
+    if (!result || !Array.isArray(result.data)) {
+      throw new Error('Respons data Approval dari Odoo tidak valid.');
+    }
+
+    approvalSubjects.value = result.data;
+    approvalSubjectsLoaded.value = true;
+  } catch (error) {
+    approvalSubjectsError.value = error instanceof Error
+      ? error.message
+      : 'Approval Subject dari Odoo tidak dapat dimuat. Silakan coba lagi.';
+  } finally {
+    isLoadingApprovalSubjects.value = false;
+  }
+}
+
+function applyActivityApproval(subject) {
+  const approval = approvalSubjects.value.find((item) => item.approvalSubject === subject);
+  if (!approval) {
+    approvalSubjectNotice.value = '';
+    return;
+  }
+
+  const customer = approval.contactId
+    ? props.customers.find((item) => String(item.odooId || '').trim() === String(approval.contactId).trim())
+    : null;
+
+  activityForm.customer_id = customer ? String(customer.id) : '';
+  activityForm.vehicle_number = approval.vehicleNumber || '';
+  activityForm.container_number = approval.containerNumber || '';
+  activityForm.driver = approval.driver || '';
+  activityForm.arrival_time = toDateTimeInput(approval.arrivalTime);
+  activityForm.loading_start = toTimeInput(approval.startProcess);
+  activityForm.loading_finish = toTimeInput(approval.endProcess);
+  approvalSubjectNotice.value = !customer
+    ? `Contact "${approval.contactName || 'Odoo'}" belum terhubung ke customer aktif di master data. Silakan pilih customer secara manual.`
+    : '';
+}
+
+function toDateTimeInput(value) {
+  const dateTime = String(value || '').trim();
+  const match = dateTime.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+  return match ? `${match[1]}T${match[2]}` : '';
+}
+
+function toTimeInput(value) {
+  const dateTime = String(value || '').trim();
+  if (!dateTime) return '';
+  const time = dateTime.includes('T') || dateTime.includes(' ')
+    ? dateTime.split(/[ T]/)[1] || ''
+    : dateTime;
+  return time.slice(0, 5);
 }
 
 function closeActivityModal() {
@@ -725,6 +875,7 @@ function openEditRepack(shift) {
   editingRepackId.value = shift.id;
   repackForm.shift_date = shift.shiftDate;
   repackForm.customer_id = shift.customerId ? String(shift.customerId) : '';
+  repackForm.approval_subject = shift.approvalSubject || '';
   repackForm.job = shift.job;
   repackForm.item = shift.item;
   repackForm.shift_number = String(shift.shiftNumber);
@@ -785,6 +936,19 @@ function formatDate(value) {
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
   return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+}
+
+function formatDateTime(value) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).replace('T', ' ');
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
 }
 
 function loadingStatusLabel(status) {

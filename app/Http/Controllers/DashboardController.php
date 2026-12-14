@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\ColdChainActivity;
 use App\Models\ColdChainRepackShift;
 use App\Models\Customer;
+use App\Services\OdooApprovalSubjectService;
 use App\Support\AccessRuleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use RuntimeException;
 
 class DashboardController extends Controller
 {
@@ -40,6 +43,7 @@ class DashboardController extends Controller
                 'repackShifts' => [],
                 'dashboardAccess' => $dashboardAccess,
                 'filters' => ['date' => $date],
+                'approvalSubjectsUrl' => route('dashboard.approval-subjects'),
             ]);
         }
 
@@ -55,11 +59,14 @@ class DashboardController extends Controller
                 'customerId' => $activity->customer_id,
                 'customerName' => $activity->customer_name,
                 'vehicleNumber' => $activity->vehicle_number,
+                'containerNumber' => $activity->container_number,
                 'driver' => $activity->driver,
-                'loadingStart' => $this->formatTime($activity->loading_start),
-                'loadingFinish' => $this->formatTime($activity->loading_finish),
+                'loadingStart' => $this->formatTime($activity->loading_start) ?? $this->formatTime($activity->start_process),
+                'loadingFinish' => $this->formatTime($activity->loading_finish) ?? $this->formatTime($activity->end_process),
+                'arrivalTime' => $this->formatDateTime($activity->arrival_time),
                 'destination' => $activity->destination,
                 'remarks' => $activity->remarks,
+                'approvalSubject' => $activity->approval_subject,
                 'loadingStatus' => $activity->loading_status,
                 'docScanStatus' => $activity->doc_scan_status,
                 'palletCount' => $activity->pallet_count,
@@ -77,6 +84,7 @@ class DashboardController extends Controller
                     'shiftDate' => $shift->shift_date->toDateString(),
                     'customerId' => $shift->customer_id,
                     'customerName' => $shift->customer_name,
+                    'approvalSubject' => $shift->approval_subject,
                     'job' => $shift->job,
                     'item' => $shift->item,
                     'shiftNumber' => $shift->shift_number,
@@ -92,18 +100,44 @@ class DashboardController extends Controller
             'customers' => Customer::query()
                 ->where('is_active', true)
                 ->orderBy('name')
-                ->get(['id', 'name']),
+                ->get(['id', 'name', 'customers_id_odoo'])
+                ->map(fn (Customer $customer) => [
+                    'id' => $customer->id,
+                    'name' => $customer->name,
+                    'odooId' => $customer->customers_id_odoo,
+                ]),
             'activities' => $activities,
             'repackShifts' => $repackShifts,
             'dashboardAccess' => $dashboardAccess,
             'filters' => ['date' => $date],
+            'approvalSubjectsUrl' => route('dashboard.approval-subjects'),
         ]);
+    }
+
+    public function approvalSubjects(Request $request)
+    {
+        $this->ensureDashboardView($request);
+
+        try {
+            return response()->json([
+                'data' => app(OdooApprovalSubjectService::class)->options(),
+            ]);
+        } catch (RuntimeException $exception) {
+            Log::error('Failed to load Odoo approval subjects for Dashboard.', [
+                'exception' => $exception,
+            ]);
+
+            return response()->json([
+                'message' => 'Approval Subject dari Odoo tidak dapat dimuat. Silakan coba lagi.',
+            ], 503);
+        }
     }
 
     public function storeActivity(Request $request)
     {
         $this->ensureDashboardView($request);
         $data = $this->validateActivity($request);
+        $data = $this->normalizeActivityDateTime($data);
         $this->ensureDashboardAbility($request, 'create_' . $data['activity_type']);
 
         $customer = Customer::query()
@@ -125,6 +159,7 @@ class DashboardController extends Controller
     {
         $this->ensureDashboardAbility($request, 'manage_activities');
         $data = $this->validateActivity($request);
+        $data = $this->normalizeActivityDateTime($data);
 
         $customer = Customer::query()
             ->where('is_active', true)
@@ -155,11 +190,14 @@ class DashboardController extends Controller
             'loading_status' => ['required', Rule::in(['belum_merapat', 'waiting_loading', 'loading', 'done'])],
             'customer_id' => ['required', Rule::exists('customers', 'id')->where('is_active', true)],
             'vehicle_number' => ['nullable', 'string', 'max:100'],
+            'container_number' => ['nullable', 'string', 'max:100'],
             'driver' => ['nullable', 'string', 'max:150'],
             'loading_start' => ['nullable', 'date_format:H:i'],
             'loading_finish' => ['nullable', 'date_format:H:i'],
+            'arrival_time' => ['nullable', 'date_format:Y-m-d\TH:i'],
             'destination' => ['nullable', 'required_if:activity_type,outbound', 'string', 'max:255'],
             'remarks' => ['nullable', 'string', 'max:5000'],
+            'approval_subject' => ['nullable', 'string', 'max:255'],
             'doc_scan_status' => ['required', Rule::in(['pending', 'done_scan_upload'])],
             'pallet_count' => ['required', 'integer', 'min:0'],
             'net_weight_kg' => ['required', 'numeric', 'min:0', 'max:99999999999'],
@@ -217,6 +255,7 @@ class DashboardController extends Controller
         return $request->validate([
             'shift_date' => ['required', 'date_format:Y-m-d'],
             'customer_id' => ['required', Rule::exists('customers', 'id')->where('is_active', true)],
+            'approval_subject' => ['nullable', 'string', 'max:255'],
             'job' => ['required', 'string', 'max:100'],
             'item' => ['required', 'string', 'max:255'],
             'shift_number' => ['required', 'integer', 'min:1', 'max:3'],
@@ -245,8 +284,26 @@ class DashboardController extends Controller
         );
     }
 
-    private function formatTime(?string $value): ?string
+    private function formatTime(mixed $value): ?string
     {
-        return $value !== null ? substr($value, 0, 5) : null;
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('H:i');
+        }
+
+        return is_string($value) && trim($value) !== '' ? substr($value, 0, 5) : null;
+    }
+
+    private function formatDateTime(mixed $value): ?string
+    {
+        return $value instanceof \DateTimeInterface ? $value->format('Y-m-d\TH:i') : null;
+    }
+
+    private function normalizeActivityDateTime(array $data): array
+    {
+        if (isset($data['arrival_time']) && $data['arrival_time'] !== '') {
+            $data['arrival_time'] = str_replace('T', ' ', $data['arrival_time']) . ':00';
+        }
+
+        return $data;
     }
 }

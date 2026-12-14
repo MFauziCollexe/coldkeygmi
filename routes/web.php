@@ -15,6 +15,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('auth')->name('dashboard');
+Route::get('/dashboard/approval-subjects', [DashboardController::class, 'approvalSubjects'])
+    ->middleware('auth')
+    ->name('dashboard.approval-subjects');
 Route::post('/dashboard/cold-chain-activities', [DashboardController::class, 'storeActivity'])
     ->middleware('auth')
     ->name('dashboard.cold-chain-activities.store');

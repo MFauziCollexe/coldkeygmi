@@ -13,11 +13,14 @@ class ColdChainActivity extends Model
         'customer_id',
         'customer_name',
         'vehicle_number',
+        'container_number',
         'driver',
         'loading_start',
         'loading_finish',
+        'arrival_time',
         'destination',
         'remarks',
+        'approval_subject',
         'loading_status',
         'doc_scan_status',
         'pallet_count',
@@ -27,6 +30,9 @@ class ColdChainActivity extends Model
 
     protected $casts = [
         'activity_date' => 'date:Y-m-d',
+        'arrival_time' => 'datetime',
+        'start_process' => 'datetime',
+        'end_process' => 'datetime',
         'pallet_count' => 'integer',
         'net_weight_kg' => 'decimal:3',
     ];

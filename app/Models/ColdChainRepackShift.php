@@ -11,6 +11,7 @@ class ColdChainRepackShift extends Model
         'shift_date',
         'customer_id',
         'customer_name',
+        'approval_subject',
         'job',
         'item',
         'shift_number',
