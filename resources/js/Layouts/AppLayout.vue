@@ -1,12 +1,12 @@
-<template>
+﻿<template>
   <div class="min-h-screen w-full flex overflow-x-hidden bg-slate-100 text-slate-800">
     <div
-      v-if="isMobile && sidebarOpen"
+      v-if="!hideNavbar && isMobile && sidebarOpen"
       class="fixed inset-0 z-30 bg-slate-900/50 backdrop-blur-[1px] lg:hidden"
       @click="sidebarOpen = false"
     ></div>
 
-    <Sidebar :open="sidebarOpen" :mobile="isMobile" @update:open="sidebarOpen = $event" />
+    <Sidebar v-if="!hideNavbar" :open="sidebarOpen" :mobile="isMobile" @update:open="sidebarOpen = $event" />
 
     <div class="min-w-0 flex-1 flex flex-col">
       <div v-if="$page.props.auth?.impersonation" class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import Sidebar from '@/Components/Sidebar.vue';
 import Topbar from '@/Components/Topbar.vue';
@@ -31,6 +31,7 @@ import Topbar from '@/Components/Topbar.vue';
 const sidebarOpen = ref(true);
 const isMobile = ref(false);
 const page = usePage();
+const hideNavbar = computed(() => !!page.props.auth?.hide_navbar);
 const sessionTimeoutExempt = ref(Boolean(page.props.auth?.session_timeout_exempt));
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -175,3 +176,10 @@ onBeforeUnmount(() => {
 <style scoped>
 /* minimal styles */
 </style>
+
+
+
+
+
+
+

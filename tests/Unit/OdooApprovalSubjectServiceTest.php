@@ -66,4 +66,40 @@ class OdooApprovalSubjectServiceTest extends TestCase
             ],
         ], app(OdooApprovalSubjectService::class)->options());
     }
+
+    public function test_refresh_options_reloads_cached_approval_subjects(): void
+    {
+        Cache::put('dashboard:odoo-approval-subjects:v3', [
+            ['approvalSubject' => 'REQ/OUT/01760'],
+        ]);
+
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'approval.request',
+                [
+                    'name',
+                    'partner_id',
+                    'x_studio_vehicle_plate_number',
+                    'ns_container_code',
+                    'x_studio_driver',
+                    'x_studio_arrival_departure_time',
+                    'x_studio_start_process_1',
+                    'x_studio_end_process',
+                ],
+                null,
+                [],
+            )
+            ->andReturn([
+                ['name' => 'REQ/IN/01760', 'partner_id' => false],
+            ]);
+
+        $this->app->instance(OdooXmlRpcService::class, $odoo);
+
+        $this->assertSame(
+            'REQ/IN/01760',
+            app(OdooApprovalSubjectService::class)->refreshOptions()[0]['approvalSubject'],
+        );
+    }
 }

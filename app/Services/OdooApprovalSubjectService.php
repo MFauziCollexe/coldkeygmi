@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Cache;
 
 class OdooApprovalSubjectService
 {
+    private const OPTIONS_CACHE_KEY = 'dashboard:odoo-approval-subjects:v3';
+
     /**
      * @return array<int, array{
      *     approvalSubject: string,
@@ -21,9 +23,16 @@ class OdooApprovalSubjectService
      */
     public function options(): array
     {
-        return Cache::remember('dashboard:odoo-approval-subjects:v3', now()->addMinutes(5), function (): array {
+        return Cache::remember(self::OPTIONS_CACHE_KEY, now()->addMinutes(5), function (): array {
             return $this->fetchOptions();
         });
+    }
+
+    public function refreshOptions(): array
+    {
+        Cache::forget(self::OPTIONS_CACHE_KEY);
+
+        return $this->options();
     }
 
     /**

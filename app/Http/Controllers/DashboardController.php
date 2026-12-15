@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ColdChainActivity;
 use App\Models\ColdChainRepackShift;
 use App\Models\Customer;
+use App\Models\User;
 use App\Services\OdooApprovalSubjectService;
 use App\Support\AccessRuleService;
 use Illuminate\Http\Request;
@@ -20,6 +21,7 @@ class DashboardController extends Controller
     {
         $accessRules = app(AccessRuleService::class);
         $user = $request->user();
+        $customerIds = $this->assignedCustomerIds($user);
         $canViewDashboard = $accessRules->allows($user, 'cold_chain_dashboard', 'view');
         $dashboardAccess = [
             'view' => $canViewDashboard,
@@ -29,6 +31,9 @@ class DashboardController extends Controller
             'manageActivities' => $canViewDashboard && $accessRules->allows($user, 'cold_chain_dashboard', 'manage_activities'),
             'manageRepackShifts' => $canViewDashboard && $accessRules->allows($user, 'cold_chain_dashboard', 'manage_repack_shifts'),
             'viewRepackSchedule' => $canViewDashboard && $accessRules->allows($user, 'cold_chain_dashboard', 'view_repack_schedule'),
+            'hideSearch' => $canViewDashboard && $accessRules->allows($user, 'cold_chain_dashboard', 'hide_search'),
+            'hideActivityFilter' => $canViewDashboard && $accessRules->allows($user, 'cold_chain_dashboard', 'hide_activity_filter'),
+            'hideStatusFilter' => $canViewDashboard && $accessRules->allows($user, 'cold_chain_dashboard', 'hide_status_filter'),
         ];
 
         $validated = $request->validate([
@@ -48,11 +53,12 @@ class DashboardController extends Controller
             ]);
         }
 
-        $activities = $this->activitiesForDate($date);
+        $activities = $this->activitiesForDate($date, $customerIds);
 
         $repackShifts = $dashboardAccess['viewRepackSchedule']
             ? ColdChainRepackShift::query()
                 ->whereDate('shift_date', $date)
+                ->when($customerIds !== null, fn ($query) => $query->whereIn('customer_id', $customerIds))
                 ->orderBy('shift_number')
                 ->orderBy('id')
                 ->get()
@@ -76,6 +82,7 @@ class DashboardController extends Controller
         return Inertia::render('Dashboard', [
             'customers' => Customer::query()
                 ->where('is_active', true)
+                ->when($customerIds !== null, fn ($query) => $query->whereIn('id', $customerIds))
                 ->orderBy('name')
                 ->get(['id', 'name', 'customers_id_odoo'])
                 ->map(fn (Customer $customer) => [
@@ -101,7 +108,7 @@ class DashboardController extends Controller
         $date = $validated['date'] ?? now()->toDateString();
 
         return response()->json([
-            'data' => $this->activitiesForDate($date),
+            'data' => $this->activitiesForDate($date, $this->assignedCustomerIds($request->user())),
         ]);
     }
 
@@ -110,8 +117,29 @@ class DashboardController extends Controller
         $this->ensureDashboardView($request);
 
         try {
+            $approvalSubjects = app(OdooApprovalSubjectService::class);
+            $customerIds = $this->assignedCustomerIds($request->user());
+            $options = $request->boolean('refresh')
+                ? $approvalSubjects->refreshOptions()
+                : $approvalSubjects->options();
+
+            if ($customerIds !== null) {
+                $odooCustomerIds = Customer::query()
+                    ->whereIn('id', $customerIds)
+                    ->whereNotNull('customers_id_odoo')
+                    ->pluck('customers_id_odoo')
+                    ->map(static fn ($id): string => trim((string) $id))
+                    ->filter()
+                    ->all();
+                $options = array_values(array_filter(
+                    $options,
+                    static fn (array $option): bool => $option['contactId'] !== null
+                        && in_array((string) $option['contactId'], $odooCustomerIds, true),
+                ));
+            }
+
             return response()->json([
-                'data' => app(OdooApprovalSubjectService::class)->options(),
+                'data' => $options,
             ]);
         } catch (RuntimeException $exception) {
             Log::error('Failed to load Odoo approval subjects for Dashboard.', [
@@ -131,9 +159,7 @@ class DashboardController extends Controller
         $data = $this->normalizeActivityDateTime($data);
         $this->ensureDashboardAbility($request, 'create_' . $data['activity_type']);
 
-        $customer = Customer::query()
-            ->where('is_active', true)
-            ->findOrFail($data['customer_id']);
+        $customer = $this->findAccessibleCustomer($request->user(), (int) $data['customer_id']);
 
         ColdChainActivity::query()->create([
             ...$data,
@@ -149,12 +175,11 @@ class DashboardController extends Controller
     public function updateActivity(Request $request, ColdChainActivity $activity)
     {
         $this->ensureDashboardAbility($request, 'manage_activities');
+        $this->ensureActivityBelongsToUser($request->user(), $activity);
         $data = $this->validateActivity($request);
         $data = $this->normalizeActivityDateTime($data);
 
-        $customer = Customer::query()
-            ->where('is_active', true)
-            ->findOrFail($data['customer_id']);
+        $customer = $this->findAccessibleCustomer($request->user(), (int) $data['customer_id']);
 
         $activity->update([
             ...$data,
@@ -167,6 +192,7 @@ class DashboardController extends Controller
     public function destroyActivity(Request $request, ColdChainActivity $activity)
     {
         $this->ensureDashboardAbility($request, 'manage_activities');
+        $this->ensureActivityBelongsToUser($request->user(), $activity);
         $date = $activity->activity_date->toDateString();
         $activity->delete();
 
@@ -178,7 +204,7 @@ class DashboardController extends Controller
         $data = $request->validate([
             'activity_date' => ['required', 'date_format:Y-m-d'],
             'activity_type' => ['required', Rule::in(['inbound', 'outbound'])],
-            'loading_status' => ['required', Rule::in(['belum_merapat', 'waiting_loading', 'loading', 'done'])],
+            'loading_status' => ['required', Rule::in(['belum_merapat', 'waiting_loading', 'loading', 'done', 'cancel', 'next_day'])],
             'customer_id' => ['required', Rule::exists('customers', 'id')->where('is_active', true)],
             'vehicle_number' => ['nullable', 'string', 'max:100'],
             'container_number' => ['nullable', 'string', 'max:100'],
@@ -189,6 +215,7 @@ class DashboardController extends Controller
             'destination' => ['nullable', 'required_if:activity_type,outbound', 'string', 'max:255'],
             'remarks' => ['nullable', 'string', 'max:5000'],
             'approval_subject' => ['nullable', 'string', 'max:255'],
+            'change_plan' => ['nullable', Rule::in(['cancel', 'next_day'])],
             'doc_scan_status' => ['required', Rule::in(['pending', 'done_scan_upload'])],
             'pallet_count' => ['required', 'integer', 'min:0'],
             'net_weight_kg' => ['required', 'numeric', 'min:0', 'max:99999999999'],
@@ -207,10 +234,11 @@ class DashboardController extends Controller
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function activitiesForDate(string $date): array
+    private function activitiesForDate(string $date, ?array $customerIds = null): array
     {
         return ColdChainActivity::query()
             ->whereDate('activity_date', $date)
+            ->when($customerIds !== null, fn ($query) => $query->whereIn('customer_id', $customerIds))
             ->orderByRaw("CASE WHEN activity_type = 'outbound' THEN 0 ELSE 1 END")
             ->orderBy('id')
             ->get()
@@ -255,6 +283,7 @@ class DashboardController extends Controller
             'remarks' => $activity->remarks,
             'approvalSubject' => $activity->approval_subject,
             'loadingStatus' => $loadingStatus,
+            'changePlan' => $activity->change_plan,
             'docScanStatus' => $activity->doc_scan_status,
             'palletCount' => $activity->pallet_count,
             'netWeightKg' => (float) $activity->net_weight_kg,
@@ -266,9 +295,7 @@ class DashboardController extends Controller
         $this->ensureDashboardAbility($request, 'create_repack');
         $data = $this->validateRepackShift($request);
 
-        $customer = Customer::query()
-            ->where('is_active', true)
-            ->findOrFail($data['customer_id']);
+        $customer = $this->findAccessibleCustomer($request->user(), (int) $data['customer_id']);
 
         ColdChainRepackShift::query()->create([
             ...$data,
@@ -284,11 +311,10 @@ class DashboardController extends Controller
     public function updateRepackShift(Request $request, ColdChainRepackShift $shift)
     {
         $this->ensureDashboardAbility($request, 'manage_repack_shifts');
+        $this->ensureCustomerRecordBelongsToUser($request->user(), $shift->customer_id);
         $data = $this->validateRepackShift($request);
 
-        $customer = Customer::query()
-            ->where('is_active', true)
-            ->findOrFail($data['customer_id']);
+        $customer = $this->findAccessibleCustomer($request->user(), (int) $data['customer_id']);
 
         $shift->update([
             ...$data,
@@ -301,6 +327,7 @@ class DashboardController extends Controller
     public function destroyRepackShift(Request $request, ColdChainRepackShift $shift)
     {
         $this->ensureDashboardAbility($request, 'manage_repack_shifts');
+        $this->ensureCustomerRecordBelongsToUser($request->user(), $shift->customer_id);
         $date = $shift->shift_date->toDateString();
         $shift->delete();
 
@@ -341,6 +368,48 @@ class DashboardController extends Controller
         );
     }
 
+    /**
+     * A null result means the user is not customer-scoped; an empty array means no assigned customers.
+     *
+     * @return array<int, int>|null
+     */
+    private function assignedCustomerIds(?User $user): ?array
+    {
+        if (!$user || !$user->is_customer_user) {
+            return null;
+        }
+
+        $customerIds = $user->customers()->pluck('customers.id')->map(static fn ($id): int => (int) $id)->all();
+        if ($customerIds === [] && $user->customer_id !== null) {
+            $customerIds[] = (int) $user->customer_id;
+        }
+
+        return array_values(array_unique($customerIds));
+    }
+
+    private function findAccessibleCustomer(User $user, int $customerId): Customer
+    {
+        $customerIds = $this->assignedCustomerIds($user);
+
+        return Customer::query()
+            ->where('is_active', true)
+            ->when($customerIds !== null, fn ($query) => $query->whereIn('id', $customerIds))
+            ->findOrFail($customerId);
+    }
+
+    private function ensureActivityBelongsToUser(User $user, ColdChainActivity $activity): void
+    {
+        $this->ensureCustomerRecordBelongsToUser($user, $activity->customer_id);
+    }
+
+    private function ensureCustomerRecordBelongsToUser(User $user, ?int $customerId): void
+    {
+        $customerIds = $this->assignedCustomerIds($user);
+        abort_unless(
+            $customerIds === null || ($customerId !== null && in_array((int) $customerId, $customerIds, true)),
+            404,
+        );
+    }
     private function formatTime(mixed $value): ?string
     {
         if ($value instanceof \DateTimeInterface) {
@@ -352,6 +421,10 @@ class DashboardController extends Controller
 
     private function resolveLoadingStatus(?string $approvalSubject, ?string $loadingStart, ?string $loadingFinish, string $currentStatus): string
     {
+        if (in_array($currentStatus, ['cancel', 'next_day'], true)) {
+            return $currentStatus;
+        }
+
         if (trim((string) $approvalSubject) === '') {
             return $currentStatus === 'waiting_loading' ? 'belum_merapat' : $currentStatus;
         }

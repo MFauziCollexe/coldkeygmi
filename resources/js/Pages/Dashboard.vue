@@ -51,7 +51,7 @@
             </div>
             <div class="min-w-0">
               <h1 class="text-xl font-bold tracking-tight sm:text-2xl">ColdChain Inbound / Outbound</h1>
-              <p class="mt-1 text-xs text-slate-500 sm:text-sm">Plan IN &amp; OUT — PT. Golden Multi Indotama</p>
+              <p class="mt-1 text-xs text-slate-500 sm:text-sm">Plan IN &amp; OUT &mdash; PT. Golden Multi Indotama</p>
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -108,19 +108,19 @@
           </div>
         </section>
 
-        <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div class="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(240px,1fr)_380px_210px]">
-            <label class="relative block">
+        <section v-if="showFilters" class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+            <label v-if="showSearch" class="relative block">
               <span class="sr-only">Cari customer, approval subject, nopol, atau driver</span>
               <Search class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <input v-model="search" type="search" placeholder="Cari customer, approval subject, nopol, atau driver..." class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-orange-400 focus:ring-2 focus:ring-orange-100" />
             </label>
-            <select v-model="activityFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-400">
+            <select v-if="showActivityFilter" v-model="activityFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-400">
               <option value="">Semua Aktivitas (OUTBOUND &amp; INBOUND)</option>
               <option value="outbound">OUTBOUND (Barang Keluar)</option>
               <option value="inbound">INBOUND (Barang Masuk)</option>
             </select>
-            <select v-model="statusFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-400">
+            <select v-if="showStatusFilter" v-model="statusFilter" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-400">
               <option value="">Semua Status Loading</option>
               <option v-for="status in loadingStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
             </select>
@@ -128,11 +128,15 @@
         </section>
 
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div class="flex flex-col gap-1 border-b border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-col gap-3 border-b border-slate-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 class="font-bold text-slate-800">Jadwal Inbound &amp; Outbound</h2>
-              <p class="text-xs text-slate-500">{{ formatDate(dateFilter) }} · {{ visibleActivityCount }} aktivitas ditampilkan</p>
+              <p class="text-xs text-slate-500">{{ formatDate(dateFilter) }} &middot; {{ visibleActivityCount }} aktivitas ditampilkan</p>
             </div>
+            <label class="flex items-center gap-2 text-sm text-slate-600">
+              <span class="font-medium">Tanggal</span>
+              <input v-model="dateFilter" type="date" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-orange-400" @input="handleDateFilterChange" />
+            </label>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full min-w-[1540px] border-collapse text-left text-sm">
@@ -162,7 +166,11 @@
                 <template v-if="group.items.length">
                   <tr class="bg-slate-50/70">
                     <td :colspan="dashboardAccess.manageActivities ? 11 : 10" class="px-5 py-2 text-xs font-bold uppercase tracking-wide" :class="group.type === 'outbound' ? 'text-orange-600' : 'text-emerald-700'">
-                      {{ group.type === 'outbound' ? '↗ Outbound (Barang Keluar)' : '↙ Inbound (Barang Masuk)' }}
+                      <span class="inline-flex items-center gap-1.5">
+                        <ArrowUpRight v-if="group.type === 'outbound'" class="h-4 w-4" aria-hidden="true" />
+                        <ArrowDownLeft v-else class="h-4 w-4" aria-hidden="true" />
+                        {{ group.type === 'outbound' ? 'Outbound (Barang Keluar)' : 'Inbound (Barang Masuk)' }}
+                      </span>
                     </td>
                   </tr>
                   <tr v-for="activity in group.items" :key="activity.id" class="align-top transition hover:bg-orange-50/30">
@@ -213,7 +221,7 @@
             <div class="flex items-center gap-2">
               <Layers class="h-5 w-5 text-orange-500" aria-hidden="true" />
               <div>
-                <h2 class="font-bold uppercase tracking-wide text-slate-800">Jadwal Re-pack Shift — {{ formatDate(dateFilter) }}</h2>
+                <h2 class="font-bold uppercase tracking-wide text-slate-800">Jadwal Re-pack Shift &mdash; {{ formatDate(dateFilter) }}</h2>
                 <p class="text-xs text-slate-500">{{ repackShifts.length }} shift operasional</p>
               </div>
             </div>
@@ -289,24 +297,6 @@
 
             <form class="space-y-4" @submit.prevent="submitActivity">
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label class="block text-sm font-medium text-slate-700">
-                Jenis Aktivitas <span class="text-rose-500">*</span>
-                <select v-model="activityForm.activity_type" class="form-input mt-1" @change="handleActivityTypeChange">
-                  <option value="inbound">INBOUND (Barang Masuk)</option>
-                  <option value="outbound">OUTBOUND (Barang Keluar)</option>
-                </select>
-                <span v-if="activityForm.errors.activity_type" class="form-error">{{ activityForm.errors.activity_type }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700">
-                Status Loading <span class="text-rose-500">*</span>
-                <select v-model="activityForm.loading_status" class="form-input mt-1" :disabled="hasActivityApprovalSubject">
-                  <option v-for="status in availableLoadingStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
-                </select>
-                <span v-if="hasActivityApprovalSubject" class="mt-1 block text-xs font-normal text-slate-500">
-                  Status otomatis mengikuti Loading Start dan Loading Finish dari approval.
-                </span>
-                <span v-if="activityForm.errors.loading_status" class="form-error">{{ activityForm.errors.loading_status }}</span>
-              </label>
               <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
                 Customer <span class="text-rose-500">*</span>
                 <SearchableSelect
@@ -358,40 +348,14 @@
                 <span v-if="isLoadingApprovalSubjects" class="mt-1 block text-xs text-slate-500">Memuat daftar Approval dari Odoo...</span>
                 <span v-else-if="approvalSubjectsError" class="mt-1 flex items-center gap-2 text-xs text-rose-600" role="alert">
                   {{ approvalSubjectsError }}
-                  <button type="button" class="font-semibold underline" @click="loadApprovalSubjects">Coba lagi</button>
+                  <button type="button" class="font-semibold underline" @click="loadApprovalSubjects(true)">Coba lagi</button>
                 </span>
                 <span v-else-if="approvalSubjectNotice" class="mt-1 block text-xs text-amber-700" role="status">{{ approvalSubjectNotice }}</span>
+                <span v-else-if="approvalSubjectsLoaded" class="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                  Subject belum ada di daftar?
+                  <button type="button" class="font-semibold text-orange-700 underline" @click="loadApprovalSubjects(true)">Perbarui dari Odoo</button>
+                </span>
                 <span v-if="activityForm.errors.approval_subject" class="form-error">{{ activityForm.errors.approval_subject }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700">
-                Nopol
-                <input v-model="activityForm.vehicle_number" type="text" maxlength="100" class="form-input mt-1" placeholder="Contoh: B 1234 ABC" />
-                <span v-if="activityForm.errors.vehicle_number" class="form-error">{{ activityForm.errors.vehicle_number }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700">
-                No Container
-                <input v-model="activityForm.container_number" type="text" maxlength="100" class="form-input mt-1" placeholder="Nomor container" />
-                <span v-if="activityForm.errors.container_number" class="form-error">{{ activityForm.errors.container_number }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700">
-                Driver
-                <input v-model="activityForm.driver" type="text" maxlength="150" class="form-input mt-1" placeholder="Nama driver" />
-                <span v-if="activityForm.errors.driver" class="form-error">{{ activityForm.errors.driver }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700">
-                Loading Start
-                <input v-model="activityForm.loading_start" type="time" class="form-input mt-1" readonly />
-                <span v-if="activityForm.errors.loading_start" class="form-error">{{ activityForm.errors.loading_start }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700">
-                Loading Finish
-                <input v-model="activityForm.loading_finish" type="time" class="form-input mt-1" readonly />
-                <span v-if="activityForm.errors.loading_finish" class="form-error">{{ activityForm.errors.loading_finish }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700">
-                Arrival Time
-                <input v-model="activityForm.arrival_time" type="datetime-local" class="form-input mt-1" />
-                <span v-if="activityForm.errors.arrival_time" class="form-error">{{ activityForm.errors.arrival_time }}</span>
               </label>
               <label v-if="activityForm.activity_type === 'outbound'" class="block text-sm font-medium text-slate-700 sm:col-span-2">
                 Tujuan <span class="text-rose-500">*</span>
@@ -403,7 +367,16 @@
                 <textarea v-model="activityForm.remarks" rows="2" maxlength="5000" class="form-input mt-1" placeholder="Tambahkan remarks (opsional)"></textarea>
                 <span v-if="activityForm.errors.remarks" class="form-error">{{ activityForm.errors.remarks }}</span>
               </label>
-              <label class="block text-sm font-medium text-slate-700">
+              <label v-if="editingActivityId" class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                Change Plan
+                <select v-model="activityForm.change_plan" class="form-input mt-1" @change="handleChangePlan">
+                  <option value="">-- Pilih --</option>
+                  <option value="cancel">Cancel</option>
+                  <option value="next_day">Next Day</option>
+                </select>
+                <span v-if="activityForm.errors.change_plan" class="form-error">{{ activityForm.errors.change_plan }}</span>
+              </label>
+              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
                 Doc Scan
                 <select v-model="activityForm.doc_scan_status" class="form-input mt-1">
                   <option value="pending">Belum scan / upload</option>
@@ -604,8 +577,15 @@ const dashboardAccess = {
   manageActivities: false,
   manageRepackShifts: false,
   viewRepackSchedule: false,
+  hideSearch: false,
+  hideActivityFilter: false,
+  hideStatusFilter: false,
   ...props.dashboardAccess,
 };
+const showSearch = !dashboardAccess.hideSearch;
+const showActivityFilter = !dashboardAccess.hideActivityFilter;
+const showStatusFilter = !dashboardAccess.hideStatusFilter;
+const showFilters = showSearch || showActivityFilter || showStatusFilter;
 const dateFilter = ref(props.filters.date);
 const activities = ref(props.activities);
 const search = ref('');
@@ -630,6 +610,8 @@ const loadingStatuses = [
   { value: 'waiting_loading', label: 'WAITING LOADING' },
   { value: 'loading', label: 'LOADING' },
   { value: 'done', label: 'DONE' },
+  { value: 'cancel', label: 'CANCEL' },
+  { value: 'next_day', label: 'NEXT DAY' },
 ];
 
 const activityForm = useForm({
@@ -646,6 +628,7 @@ const activityForm = useForm({
   destination: '',
   remarks: '',
   approval_subject: '',
+  change_plan: '',
   doc_scan_status: 'pending',
   pallet_count: 0,
   net_weight_kg: 0,
@@ -721,19 +704,44 @@ const completedCount = computed(() => activities.value.filter((activity) => acti
 const pendingCount = computed(() => activities.value.length - completedCount.value);
 
 let activityRefreshTimer = null;
-let isRefreshingActivities = false;
+let dayChangeTimer = null;
+let activityRefreshController = null;
+function todayDate() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
-async function refreshActivitiesSilently() {
-  if (!props.activityRefreshUrl || isRefreshingActivities) return;
+let currentDay = todayDate();
 
-  isRefreshingActivities = true;
+function syncDashboardDate() {
+  const today = todayDate();
+  if (currentDay === today) return;
+  const wasViewingCurrentDay = dateFilter.value === currentDay;
+  currentDay = today;
+  if (!wasViewingCurrentDay) return;
+  dateFilter.value = today;
+  activityForm.activity_date = today;
+  repackForm.shift_date = today;
+  router.reload({ data: { date: today }, only: ['activities', 'repackShifts', 'filters', 'customers', 'dashboardAccess'], preserveScroll: true });
+}
+
+async function refreshActivitiesSilently(requestedDate = dateFilter.value) {
+  if (!props.activityRefreshUrl) return;
+
+  activityRefreshController?.abort();
+  const controller = new AbortController();
+  activityRefreshController = controller;
   try {
     const url = new URL(props.activityRefreshUrl, window.location.origin);
-    url.searchParams.set('date', dateFilter.value);
+    url.searchParams.set('date', requestedDate);
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       cache: 'no-store',
+      signal: controller.signal,
     });
     const result = await response.json().catch(() => null);
     if (!response.ok) {
@@ -743,23 +751,35 @@ async function refreshActivitiesSilently() {
       throw new Error('Respons pembaruan Dashboard tidak valid.');
     }
 
-    activities.value = result.data;
+    if (requestedDate === dateFilter.value) {
+      activities.value = result.data;
+    }
   } catch (error) {
-    console.error('Background Dashboard activity refresh failed.', error);
+    if (error.name !== 'AbortError') {
+      console.error('Background Dashboard activity refresh failed.', error);
+    }
   } finally {
-    isRefreshingActivities = false;
+    if (activityRefreshController === controller) {
+      activityRefreshController = null;
+    }
   }
 }
 
 onMounted(() => {
+  syncDashboardDate();
   if (dashboardAccess.view && props.activityRefreshUrl) {
     activityRefreshTimer = window.setInterval(refreshActivitiesSilently, 30_000);
   }
+  dayChangeTimer = window.setInterval(syncDashboardDate, 60_000);
 });
 
 onUnmounted(() => {
+  activityRefreshController?.abort();
   if (activityRefreshTimer !== null) {
     window.clearInterval(activityRefreshTimer);
+  }
+  if (dayChangeTimer !== null) {
+    window.clearInterval(dayChangeTimer);
   }
 });
 
@@ -769,6 +789,21 @@ function handleActivityTypeChange() {
   } else {
     activityForm.remarks = '';
   }
+}
+
+function handleDateFilterChange() {
+  const date = dateFilter.value || todayDate();
+  currentDay = date;
+  dateFilter.value = date;
+  activityForm.activity_date = date;
+  repackForm.shift_date = date;
+  void refreshActivitiesSilently(date);
+  router.get(route('dashboard'), { date }, {
+    only: ['activities', 'repackShifts', 'filters', 'customers', 'dashboardAccess'],
+    preserveScroll: true,
+    preserveState: true,
+    replace: true,
+  });
 }
 
 function openActivityModal(type) {
@@ -802,6 +837,7 @@ function openEditActivity(activity) {
   activityForm.destination = activity.destination || '';
   activityForm.remarks = activity.remarks || '';
   activityForm.approval_subject = activity.approvalSubject || '';
+  activityForm.change_plan = activity.changePlan || '';
   activityForm.doc_scan_status = activity.docScanStatus;
   activityForm.pallet_count = activity.palletCount ?? 0;
   activityForm.net_weight_kg = activity.netWeightKg ?? 0;
@@ -809,8 +845,8 @@ function openEditActivity(activity) {
   loadApprovalSubjects();
 }
 
-async function loadApprovalSubjects() {
-  if (approvalSubjectsLoaded.value || isLoadingApprovalSubjects.value) return;
+async function loadApprovalSubjects(forceRefresh = false) {
+  if ((!forceRefresh && approvalSubjectsLoaded.value) || isLoadingApprovalSubjects.value) return;
 
   isLoadingApprovalSubjects.value = true;
   approvalSubjectsError.value = '';
@@ -819,7 +855,10 @@ async function loadApprovalSubjects() {
       throw new Error('URL Approval Subject belum tersedia. Muat ulang halaman lalu coba lagi.');
     }
 
-    const response = await fetch(props.approvalSubjectsUrl, {
+    const url = forceRefresh
+      ? `${props.approvalSubjectsUrl}${props.approvalSubjectsUrl.includes('?') ? '&' : '?'}refresh=1`
+      : props.approvalSubjectsUrl;
+    const response = await fetch(url, {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
     });
@@ -845,6 +884,13 @@ async function loadApprovalSubjects() {
 function applyActivityApproval(subject) {
   const approval = approvalSubjects.value.find((item) => item.approvalSubject === subject);
   if (!approval) {
+    activityForm.vehicle_number = '';
+    activityForm.container_number = '';
+    activityForm.driver = '';
+    activityForm.loading_start = '';
+    activityForm.loading_finish = '';
+    activityForm.arrival_time = '';
+    activityForm.loading_status = 'belum_merapat';
     approvalSubjectNotice.value = '';
     return;
   }
@@ -878,6 +924,34 @@ function toTimeInput(value) {
     ? dateTime.split(/[ T]/)[1] || ''
     : dateTime;
   return time.slice(0, 5);
+}
+
+function clearActivityFields() {
+  activityForm.approval_subject = '';
+  activityForm.vehicle_number = '';
+  activityForm.container_number = '';
+  activityForm.driver = '';
+  activityForm.loading_start = '';
+  activityForm.loading_finish = '';
+  activityForm.arrival_time = '';
+  activityForm.destination = '';
+  activityForm.remarks = '';
+  approvalSubjectNotice.value = '';
+}
+
+function handleChangePlan() {
+  if (activityForm.change_plan === 'cancel') {
+    clearActivityFields();
+    activityForm.loading_status = 'cancel';
+  } else if (activityForm.change_plan === 'next_day') {
+    const base = activityForm.activity_date || dateFilter.value;
+    const [year, month, day] = String(base).split('-').map(Number);
+    const d = new Date(Date.UTC(year, month - 1, day + 1));
+    if (!Number.isNaN(d.getTime())) {
+      activityForm.activity_date = d.toISOString().slice(0, 10);
+    }
+    activityForm.loading_status = 'next_day';
+  }
 }
 
 function closeActivityModal() {
@@ -1030,6 +1104,8 @@ function loadingStatusClasses(status) {
     waiting_loading: 'bg-amber-100 text-amber-800',
     loading: 'bg-lime-100 text-lime-800',
     done: 'bg-emerald-600 text-white',
+    cancel: 'bg-red-600 text-white',
+    next_day: 'bg-sky-600 text-white',
   }[status] || 'bg-slate-100 text-slate-600';
 }
 

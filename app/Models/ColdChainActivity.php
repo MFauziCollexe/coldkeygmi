@@ -21,6 +21,7 @@ class ColdChainActivity extends Model
         'destination',
         'remarks',
         'approval_subject',
+        'change_plan',
         'loading_status',
         'doc_scan_status',
         'pallet_count',

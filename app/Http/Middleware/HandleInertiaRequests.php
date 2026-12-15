@@ -51,6 +51,9 @@ class HandleInertiaRequests extends Middleware
                     : [],
                 'impersonation' => fn () => $request->session()->get('impersonation'),
                 'hr_access' => fn () => $this->sharedHrAccess($user),
+                'hide_navbar' => fn () => $user
+                    ? app(AccessRuleService::class)->allows($user, 'cold_chain_dashboard', 'hide_navbar')
+                    : false,
                 'session_timeout_exempt' => fn () => $user
                     ? $user->hasModulePermission(\App\Models\User::SESSION_TIMEOUT_EXEMPT_PERMISSION)
                     : false,
