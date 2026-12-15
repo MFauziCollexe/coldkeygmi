@@ -6,10 +6,13 @@ use App\Models\Customer;
 use App\Models\ColdChainActivity;
 use App\Models\ColdChainRepackShift;
 use App\Models\User;
+use App\Services\OdooApprovalActivitySyncService;
+use App\Services\OdooXmlRpcService;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
+use Mockery;
 use Tests\TestCase;
 
 class ColdChainDashboardTest extends TestCase
@@ -28,6 +31,7 @@ class ColdChainDashboardTest extends TestCase
         Schema::create('customers', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->string('customers_id_odoo')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
@@ -61,6 +65,12 @@ class ColdChainDashboardTest extends TestCase
         $migration->up();
         $remarksMigration = require base_path('database/migrations/2026_12_11_000002_add_remarks_to_cold_chain_activities_table.php');
         $remarksMigration->up();
+        $approvalFieldsMigration = require base_path('database/migrations/2026_12_14_000001_add_approval_subject_to_cold_chain_tables.php');
+        $approvalFieldsMigration->up();
+        $odooFieldsMigration = require base_path('database/migrations/2026_12_14_000002_add_odoo_fields_to_cold_chain_activities.php');
+        $odooFieldsMigration->up();
+        $endProcessMigration = require base_path('database/migrations/2026_12_14_000003_add_end_process_to_cold_chain_activities.php');
+        $endProcessMigration->up();
 
         $this->withoutMiddleware(Authenticate::class);
         $admin = (new User())->forceFill([
@@ -89,6 +99,168 @@ class ColdChainDashboardTest extends TestCase
                 ->where('dashboardAccess.viewRepackSchedule', true)
                 ->where('dashboardAccess.manageActivities', true)
                 ->where('filters.date', '2026-12-03'));
+    }
+
+    public function test_activity_refresh_endpoint_returns_current_values_without_legacy_fallback_for_approval_records(): void
+    {
+        $customer = Customer::query()->create(['name' => 'Customer Approval', 'is_active' => true]);
+        ColdChainActivity::query()->create([
+            'activity_date' => '2026-12-03',
+            'activity_type' => 'inbound',
+            'customer_id' => $customer->id,
+            'customer_name' => $customer->name,
+            'approval_subject' => 'REQ/IN/00123',
+            'start_process' => '2026-12-03 09:00:00',
+            'end_process' => '2026-12-03 10:00:00',
+            'loading_status' => 'loading',
+            'doc_scan_status' => 'pending',
+            'pallet_count' => 1,
+            'net_weight_kg' => 100,
+        ]);
+
+        $this->getJson('/dashboard/cold-chain-activities/refresh?date=2026-12-03')
+            ->assertOk()
+            ->assertJsonPath('data.0.approvalSubject', 'REQ/IN/00123')
+            ->assertJsonPath('data.0.loadingStart', null)
+            ->assertJsonPath('data.0.loadingFinish', null)
+            ->assertJsonPath('data.0.loadingStatus', 'waiting_loading');
+    }
+
+    public function test_loading_status_comes_from_approval_subject_process_times(): void
+    {
+        $customer = Customer::query()->create(['name' => 'Customer Approval', 'is_active' => true]);
+        $approvalActivities = [
+            [
+                'approval_subject' => 'REQ/WAITING',
+                'loading_start' => null,
+                'loading_finish' => null,
+                'expected_status' => 'waiting_loading',
+            ],
+            [
+                'approval_subject' => 'REQ/LOADING',
+                'loading_start' => '09:00:00',
+                'loading_finish' => null,
+                'expected_status' => 'loading',
+            ],
+            [
+                'approval_subject' => 'REQ/DONE',
+                'loading_start' => '09:00:00',
+                'loading_finish' => '10:00:00',
+                'expected_status' => 'done',
+            ],
+        ];
+
+        foreach ($approvalActivities as $approvalActivity) {
+            ColdChainActivity::query()->create([
+                'activity_date' => '2026-12-03',
+                'activity_type' => 'inbound',
+                'customer_id' => $customer->id,
+                'customer_name' => $customer->name,
+                'approval_subject' => $approvalActivity['approval_subject'],
+                'loading_start' => $approvalActivity['loading_start'],
+                'loading_finish' => $approvalActivity['loading_finish'],
+                'loading_status' => 'belum_merapat',
+                'doc_scan_status' => 'pending',
+                'pallet_count' => 1,
+                'net_weight_kg' => 100,
+            ]);
+        }
+        ColdChainActivity::query()->create([
+            'activity_date' => '2026-12-03',
+            'activity_type' => 'inbound',
+            'customer_id' => $customer->id,
+            'customer_name' => $customer->name,
+            'approval_subject' => null,
+            'loading_status' => 'waiting_loading',
+            'doc_scan_status' => 'pending',
+            'pallet_count' => 1,
+            'net_weight_kg' => 100,
+        ]);
+
+        $response = $this->getJson('/dashboard/cold-chain-activities/refresh?date=2026-12-03')
+            ->assertOk();
+
+        foreach ($approvalActivities as $index => $approvalActivity) {
+            $response->assertJsonPath("data.{$index}.approvalSubject", $approvalActivity['approval_subject'])
+                ->assertJsonPath("data.{$index}.loadingStatus", $approvalActivity['expected_status']);
+        }
+        $response->assertJsonPath('data.3.approvalSubject', null)
+            ->assertJsonPath('data.3.loadingStatus', 'belum_merapat');
+    }
+
+    public function test_approval_activity_sync_updates_linked_fields_and_is_idempotent(): void
+    {
+        config(['app.timezone' => 'Asia/Jakarta']);
+        $oldCustomer = Customer::query()->create([
+            'name' => 'Old Customer',
+            'customers_id_odoo' => '7',
+            'is_active' => true,
+        ]);
+        $matchedCustomer = Customer::query()->create([
+            'name' => 'Current Customer',
+            'customers_id_odoo' => '42',
+            'is_active' => true,
+        ]);
+        $activity = ColdChainActivity::query()->create([
+            'activity_date' => '2026-12-14',
+            'activity_type' => 'inbound',
+            'customer_id' => $oldCustomer->id,
+            'customer_name' => $oldCustomer->name,
+            'vehicle_number' => 'OLD PLATE',
+            'container_number' => 'OLD CONTAINER',
+            'driver' => 'Old Driver',
+            'approval_subject' => 'REQ/IN/00123',
+            'loading_status' => 'loading',
+            'doc_scan_status' => 'pending',
+            'pallet_count' => 1,
+            'net_weight_kg' => 100,
+        ]);
+
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')
+            ->twice()
+            ->with(
+                'approval.request',
+                [
+                    'name',
+                    'partner_id',
+                    'x_studio_vehicle_plate_number',
+                    'ns_container_code',
+                    'x_studio_driver',
+                    'x_studio_arrival_departure_time',
+                    'x_studio_start_process_1',
+                    'x_studio_end_process',
+                ],
+                null,
+                [['name', 'in', ['REQ/IN/00123']]],
+            )
+            ->andReturn([
+                [
+                    'name' => 'REQ/IN/00123',
+                    'partner_id' => [42, 'Current Customer'],
+                    'x_studio_vehicle_plate_number' => 'B 1234 ABC',
+                    'ns_container_code' => 'CONT-001',
+                    'x_studio_driver' => 'Current Driver',
+                    'x_studio_arrival_departure_time' => '2026-12-13 19:40:11',
+                    'x_studio_start_process_1' => '2026-12-14 03:13:11',
+                    'x_studio_end_process' => '2026-12-14 06:11:13',
+                ],
+            ]);
+        $this->app->instance(OdooXmlRpcService::class, $odoo);
+
+        $sync = app(OdooApprovalActivitySyncService::class);
+        $this->assertSame(['matched' => 1, 'updated' => 1], $sync->sync());
+        $this->assertSame(['matched' => 1, 'updated' => 0], $sync->sync());
+
+        $activity->refresh();
+        $this->assertSame($matchedCustomer->id, $activity->customer_id);
+        $this->assertSame('Current Customer', $activity->customer_name);
+        $this->assertSame('B 1234 ABC', $activity->vehicle_number);
+        $this->assertSame('CONT-001', $activity->container_number);
+        $this->assertSame('Current Driver', $activity->driver);
+        $this->assertSame('2026-12-14 02:40:11', $activity->arrival_time->format('Y-m-d H:i:s'));
+        $this->assertSame('10:13:11', $activity->loading_start);
+        $this->assertSame('13:11:13', $activity->loading_finish);
     }
 
     public function test_inbound_outbound_activity_uses_master_customer_and_stores_manual_fields(): void

@@ -18,6 +18,9 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('aut
 Route::get('/dashboard/approval-subjects', [DashboardController::class, 'approvalSubjects'])
     ->middleware('auth')
     ->name('dashboard.approval-subjects');
+Route::get('/dashboard/cold-chain-activities/refresh', [DashboardController::class, 'refreshActivities'])
+    ->middleware('auth')
+    ->name('dashboard.cold-chain-activities.refresh');
 Route::post('/dashboard/cold-chain-activities', [DashboardController::class, 'storeActivity'])
     ->middleware('auth')
     ->name('dashboard.cold-chain-activities.store');
@@ -696,6 +699,9 @@ Route::get('control-panel/access-rules', [App\Http\Controllers\AccessRuleControl
 Route::post('control-panel/access-rules/save', [App\Http\Controllers\AccessRuleController::class, 'save'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':control.access_rules'])
     ->name('control.access-rules.save');
+Route::post('control-panel/access-rules/session-timeout-exemptions', [App\Http\Controllers\AccessRuleController::class, 'saveSessionTimeoutExemptions'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':control.access_rules'])
+    ->name('control.access-rules.session-timeout-exemptions');
 Route::post('control-panel/access-rules/rollback', [App\Http\Controllers\AccessRuleController::class, 'rollback'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':control.access_rules'])
     ->name('control.access-rules.rollback');
@@ -979,6 +985,10 @@ Route::get('/welcome', function () {
 });
 
 Route::get('/session-timeout', function (Request $request) {
+    if (Auth::check() && Auth::user()->hasModulePermission(\App\Models\User::SESSION_TIMEOUT_EXEMPT_PERMISSION)) {
+        return redirect()->route('dashboard');
+    }
+
     if (Auth::check()) {
         Auth::logout();
     }
@@ -988,6 +998,17 @@ Route::get('/session-timeout', function (Request $request) {
 
     return redirect('/');
 })->name('session-timeout');
+
+Route::post('/session-heartbeat', function (Request $request) {
+    $user = $request->user();
+    if (!$user->hasModulePermission(\App\Models\User::SESSION_TIMEOUT_EXEMPT_PERMISSION)) {
+        return response()->json(['exempt' => false]);
+    }
+
+    $request->session()->put('_session_timeout_heartbeat', now()->timestamp);
+
+    return response()->json(['exempt' => true]);
+})->middleware('auth')->name('session.heartbeat');
 
 Route::post('/logout', function (Request $request) {
     Auth::logout();

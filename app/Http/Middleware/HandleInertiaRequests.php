@@ -51,6 +51,10 @@ class HandleInertiaRequests extends Middleware
                     : [],
                 'impersonation' => fn () => $request->session()->get('impersonation'),
                 'hr_access' => fn () => $this->sharedHrAccess($user),
+                'session_timeout_exempt' => fn () => $user
+                    ? $user->hasModulePermission(\App\Models\User::SESSION_TIMEOUT_EXEMPT_PERMISSION)
+                    : false,
+                'session_heartbeat_url' => fn () => $user ? route('session.heartbeat') : null,
             ],
             'roster_config' => fn () => [
                 'schedules' => [

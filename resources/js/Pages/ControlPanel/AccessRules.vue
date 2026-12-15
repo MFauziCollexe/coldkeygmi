@@ -14,6 +14,65 @@
         </div>
       </div>
 
+      <section class="mb-4 rounded border border-slate-700 bg-slate-800 p-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h3 class="font-semibold text-white">Pengecualian Logout Otomatis</h3>
+            <p class="mt-1 max-w-3xl text-sm text-slate-400">
+              User terpilih tidak akan logout karena idle. Sesi mereka dijaga selama aplikasi terbuka. Berikan pengecualian hanya kepada akun yang dipercaya.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            :disabled="savingSessionTimeoutExemptions"
+            @click="saveSessionTimeoutExemptions"
+          >
+            {{ savingSessionTimeoutExemptions ? 'Menyimpan...' : 'Simpan Pengecualian' }}
+          </button>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <input
+            v-model="sessionTimeoutSearch"
+            type="search"
+            placeholder="Cari nama atau email user..."
+            class="w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white sm:max-w-sm"
+          />
+          <span class="text-xs text-slate-400">{{ sessionTimeoutExemptUserIds.length }} user dikecualikan</span>
+        </div>
+
+        <div v-if="filteredRegisteredUsers.length" class="mt-3 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+          <label
+            v-for="user in filteredRegisteredUsers"
+            :key="user.id"
+            class="flex cursor-pointer items-start gap-3 rounded border border-slate-700 bg-slate-900 px-3 py-2 hover:border-indigo-500"
+          >
+            <input
+              v-model="sessionTimeoutExemptUserIds"
+              type="checkbox"
+              :value="user.id"
+              class="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-950 text-indigo-600"
+            />
+            <span class="min-w-0">
+              <span class="flex items-center gap-2">
+                <span class="truncate text-sm font-medium text-slate-200">{{ user.name || `User #${user.id}` }}</span>
+                <span
+                  class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                  :class="user.status === 'active' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-400'"
+                >
+                  {{ user.status === 'active' ? 'Aktif' : 'Nonaktif' }}
+                </span>
+              </span>
+              <span class="block truncate text-xs text-slate-400">{{ user.email || 'Tanpa email' }}</span>
+            </span>
+          </label>
+        </div>
+        <p v-else class="mt-3 rounded border border-dashed border-slate-700 p-4 text-sm text-slate-400">
+          {{ registeredUsers.length ? 'User tidak ditemukan.' : 'Belum ada user terdaftar.' }}
+        </p>
+      </section>
+
       <div class="mb-4 grid gap-3 lg:grid-cols-3">
         <div class="rounded border border-slate-700 bg-slate-800 p-4">
           <p class="text-xs uppercase tracking-wide text-slate-400">Status Override</p>
@@ -923,7 +982,7 @@
 </template>
 
 <script setup>
-import { computed, defineComponent, h, ref } from 'vue';
+import { computed, defineComponent, h, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Swal from 'sweetalert2';
@@ -1001,9 +1060,14 @@ const props = defineProps({
   auditTrail: { type: Array, default: () => [] },
   departmentCodes: { type: Array, default: () => [] },
   positionCodes: { type: Array, default: () => [] },
+  registeredUsers: { type: Array, default: () => [] },
+  sessionTimeoutExemptUserIds: { type: Array, default: () => [] },
 });
 
 const search = ref('');
+const sessionTimeoutSearch = ref('');
+const sessionTimeoutExemptUserIds = ref(props.sessionTimeoutExemptUserIds.map(Number));
+const savingSessionTimeoutExemptions = ref(false);
 const states = ref(makeStates(props.modules));
 const defaultStates = makeStates(props.defaultModules);
 const selectedModuleKey = ref(Object.keys(states.value)[0] || '');
@@ -1021,6 +1085,13 @@ const filteredModuleKeys = computed(() => {
   const query = String(search.value || '').trim().toLowerCase();
   return Object.keys(states.value).filter((key) => !query || key.toLowerCase().includes(query));
 });
+const filteredRegisteredUsers = computed(() => {
+  const query = sessionTimeoutSearch.value.trim().toLocaleLowerCase();
+  return props.registeredUsers.filter((user) => !query || [
+    user.name,
+    user.email,
+  ].some((value) => String(value || '').toLocaleLowerCase().includes(query)));
+});
 const selected = computed(() => states.value[selectedModuleKey.value] || null);
 const base = computed(() => defaultStates[selectedModuleKey.value] || { scopes: [], abilities: [], settings: [], template_permissions: [] });
 const hasSelectedModule = computed(() => Boolean(selectedModuleKey.value && selected.value));
@@ -1034,6 +1105,10 @@ const canGoNext = computed(() => {
   }
 
   return true;
+});
+
+watch(() => props.sessionTimeoutExemptUserIds, (userIds) => {
+  sessionTimeoutExemptUserIds.value = userIds.map(Number);
 });
 const auditModuleOptions = computed(() => {
   const modules = new Set();
@@ -1731,6 +1806,36 @@ function saveRules() {
     return;
   }
   router.post('/control-panel/access-rules/save', { modules: serialize() }, { preserveScroll: true });
+}
+
+function saveSessionTimeoutExemptions() {
+  if (savingSessionTimeoutExemptions.value) return;
+
+  savingSessionTimeoutExemptions.value = true;
+  router.post('/control-panel/access-rules/session-timeout-exemptions', {
+    user_ids: sessionTimeoutExemptUserIds.value,
+  }, {
+    preserveScroll: true,
+    onSuccess: () => {
+      Swal.fire({
+        icon: 'success',
+        title: 'Pengecualian tersimpan',
+        timer: 1600,
+        showConfirmButton: false,
+      });
+    },
+    onError: (errors) => {
+      const message = Object.values(errors || {}).flat().join(' ') || 'Terjadi kesalahan saat menyimpan pengecualian.';
+      Swal.fire({
+        icon: 'error',
+        title: 'Gagal menyimpan pengecualian',
+        text: message,
+      });
+    },
+    onFinish: () => {
+      savingSessionTimeoutExemptions.value = false;
+    },
+  });
 }
 
 async function resetOverrides() {

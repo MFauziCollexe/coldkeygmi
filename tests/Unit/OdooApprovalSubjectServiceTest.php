@@ -31,6 +31,7 @@ class OdooApprovalSubjectServiceTest extends TestCase
                     'x_studio_end_process',
                 ],
                 null,
+                [],
             )
             ->andReturn([
                 [

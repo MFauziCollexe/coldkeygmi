@@ -22,45 +22,90 @@ class OdooApprovalSubjectService
     public function options(): array
     {
         return Cache::remember('dashboard:odoo-approval-subjects:v3', now()->addMinutes(5), function (): array {
-            $rows = app(OdooXmlRpcService::class)->searchRead(
-                'approval.request',
-                [
-                    'name',
-                    'partner_id',
-                    'x_studio_vehicle_plate_number',
-                    'ns_container_code',
-                    'x_studio_driver',
-                    'x_studio_arrival_departure_time',
-                    'x_studio_start_process_1',
-                    'x_studio_end_process',
-                ],
-                null,
-            );
+            return $this->fetchOptions();
+        });
+    }
 
-            $options = [];
+    /**
+     * @param  array<int, string>  $subjects
+     * @return array<int, array{
+     *     approvalSubject: string,
+     *     contactId: int|null,
+     *     contactName: string|null,
+     *     vehicleNumber: string|null,
+     *     containerNumber: string|null,
+     *     driver: string|null,
+     *     arrivalTime: string|null,
+     *     startProcess: string|null,
+     *     endProcess: string|null
+     * }>
+     */
+    public function optionsForSubjects(array $subjects): array
+    {
+        $subjects = array_values(array_unique(array_filter(array_map(
+            static fn ($subject): string => trim((string) $subject),
+            $subjects,
+        ))));
 
-            foreach ($rows as $row) {
-                $subject = trim((string) ($row['name'] ?? ''));
-                if ($subject === '' || strcasecmp($subject, 'New') === 0) {
-                    continue;
-                }
+        return $subjects === [] ? [] : $this->fetchOptions($subjects);
+    }
 
-                $partner = $row['partner_id'] ?? null;
-                $options[] = [
-                    'approvalSubject' => $subject,
-                    'contactId' => is_array($partner) && isset($partner[0]) ? (int) $partner[0] : null,
-                    'contactName' => is_array($partner) && isset($partner[1]) ? (string) $partner[1] : null,
-                    'vehicleNumber' => $this->stringValue($row['x_studio_vehicle_plate_number'] ?? null),
-                    'containerNumber' => $this->stringValue($row['ns_container_code'] ?? null),
-                    'driver' => $this->stringValue($row['x_studio_driver'] ?? null),
-                    'arrivalTime' => $this->localDateTimeValue($row['x_studio_arrival_departure_time'] ?? null),
-                    'startProcess' => $this->localDateTimeValue($row['x_studio_start_process_1'] ?? null),
-                    'endProcess' => $this->localDateTimeValue($row['x_studio_end_process'] ?? null),
-                ];
+    /**
+     * @param  array<int, string>|null  $subjects
+     * @return array<int, array{
+     *     approvalSubject: string,
+     *     contactId: int|null,
+     *     contactName: string|null,
+     *     vehicleNumber: string|null,
+     *     containerNumber: string|null,
+     *     driver: string|null,
+     *     arrivalTime: string|null,
+     *     startProcess: string|null,
+     *     endProcess: string|null
+     * }>
+     */
+    private function fetchOptions(?array $subjects = null): array
+    {
+        $domain = $subjects === null ? [] : [['name', 'in', $subjects]];
+        $rows = app(OdooXmlRpcService::class)->searchRead(
+            'approval.request',
+            [
+                'name',
+                'partner_id',
+                'x_studio_vehicle_plate_number',
+                'ns_container_code',
+                'x_studio_driver',
+                'x_studio_arrival_departure_time',
+                'x_studio_start_process_1',
+                'x_studio_end_process',
+            ],
+            null,
+            $domain,
+        );
+
+        $options = [];
+
+        foreach ($rows as $row) {
+            $subject = trim((string) ($row['name'] ?? ''));
+            if ($subject === '' || strcasecmp($subject, 'New') === 0) {
+                continue;
             }
 
-            return $options;
-        });
+            $partner = $row['partner_id'] ?? null;
+            $options[] = [
+                'approvalSubject' => $subject,
+                'contactId' => is_array($partner) && isset($partner[0]) ? (int) $partner[0] : null,
+                'contactName' => is_array($partner) && isset($partner[1]) ? (string) $partner[1] : null,
+                'vehicleNumber' => $this->stringValue($row['x_studio_vehicle_plate_number'] ?? null),
+                'containerNumber' => $this->stringValue($row['ns_container_code'] ?? null),
+                'driver' => $this->stringValue($row['x_studio_driver'] ?? null),
+                'arrivalTime' => $this->localDateTimeValue($row['x_studio_arrival_departure_time'] ?? null),
+                'startProcess' => $this->localDateTimeValue($row['x_studio_start_process_1'] ?? null),
+                'endProcess' => $this->localDateTimeValue($row['x_studio_end_process'] ?? null),
+            ];
+        }
+
+        return $options;
     }
 
     private function stringValue(mixed $value): ?string

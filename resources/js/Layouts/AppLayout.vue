@@ -23,16 +23,21 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { router, usePage } from '@inertiajs/vue3';
 import Sidebar from '@/Components/Sidebar.vue';
 import Topbar from '@/Components/Topbar.vue';
 
 const sidebarOpen = ref(true);
 const isMobile = ref(false);
+const page = usePage();
+const sessionTimeoutExempt = ref(Boolean(page.props.auth?.session_timeout_exempt));
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+const SESSION_HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000;
 let idleTimer = null;
+let sessionHeartbeatTimer = null;
+let sessionHeartbeatPending = false;
 let isLoggingOut = false;
 const LOGIN_PAGE_PATH = '/';
 
@@ -54,6 +59,7 @@ function clearIdleTimer() {
 }
 
 function triggerLogout() {
+  if (sessionTimeoutExempt.value) return;
   if (isLoggingOut) return;
   isLoggingOut = true;
   clearIdleTimer();
@@ -66,9 +72,68 @@ function stopImpersonation() {
 
 function resetIdleTimer() {
   clearIdleTimer();
+  if (sessionTimeoutExempt.value) return;
   idleTimer = setTimeout(() => {
     triggerLogout();
   }, IDLE_TIMEOUT_MS);
+}
+
+async function sendSessionHeartbeat() {
+  if (!sessionTimeoutExempt.value || sessionHeartbeatPending) return;
+
+  const heartbeatUrl = page.props.auth?.session_heartbeat_url;
+  if (!heartbeatUrl) {
+    console.error('Session heartbeat URL is not available.');
+    return;
+  }
+
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+  if (!csrfToken) {
+    console.error('Session heartbeat cannot be sent because the CSRF token is unavailable.');
+    return;
+  }
+
+  sessionHeartbeatPending = true;
+  try {
+    const response = await fetch(heartbeatUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-TOKEN': csrfToken,
+      },
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      throw new Error(`Session heartbeat failed with status ${response.status}.`);
+    }
+
+    const result = await response.json();
+    if (result.exempt === false) {
+      sessionTimeoutExempt.value = false;
+    }
+  } catch (error) {
+    console.error('Unable to keep the exempt user session active.', error);
+  } finally {
+    sessionHeartbeatPending = false;
+  }
+}
+
+function configureSessionTimeout() {
+  clearIdleTimer();
+  if (sessionHeartbeatTimer) {
+    clearInterval(sessionHeartbeatTimer);
+    sessionHeartbeatTimer = null;
+  }
+
+  if (!sessionTimeoutExempt.value) {
+    resetIdleTimer();
+    return;
+  }
+
+  sendSessionHeartbeat();
+  sessionHeartbeatTimer = setInterval(sendSessionHeartbeat, SESSION_HEARTBEAT_INTERVAL_MS);
 }
 
 function onActivity() {
@@ -80,9 +145,14 @@ function syncViewportState() {
   sidebarOpen.value = !isMobile.value;
 }
 
+watch(() => page.props.auth?.session_timeout_exempt, (isExempt) => {
+  sessionTimeoutExempt.value = Boolean(isExempt);
+});
+watch(sessionTimeoutExempt, configureSessionTimeout);
+
 onMounted(() => {
   syncViewportState();
-  resetIdleTimer();
+  configureSessionTimeout();
   window.addEventListener('resize', syncViewportState);
   activityEvents.forEach((eventName) => {
     window.addEventListener(eventName, onActivity, { passive: true });
@@ -91,6 +161,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearIdleTimer();
+  if (sessionHeartbeatTimer) {
+    clearInterval(sessionHeartbeatTimer);
+    sessionHeartbeatTimer = null;
+  }
   window.removeEventListener('resize', syncViewportState);
   activityEvents.forEach((eventName) => {
     window.removeEventListener(eventName, onActivity);

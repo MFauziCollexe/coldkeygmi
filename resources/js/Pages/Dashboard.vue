@@ -299,9 +299,12 @@
               </label>
               <label class="block text-sm font-medium text-slate-700">
                 Status Loading <span class="text-rose-500">*</span>
-                <select v-model="activityForm.loading_status" class="form-input mt-1">
-                  <option v-for="status in loadingStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
+                <select v-model="activityForm.loading_status" class="form-input mt-1" :disabled="hasActivityApprovalSubject">
+                  <option v-for="status in availableLoadingStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
                 </select>
+                <span v-if="hasActivityApprovalSubject" class="mt-1 block text-xs font-normal text-slate-500">
+                  Status otomatis mengikuti Loading Start dan Loading Finish dari approval.
+                </span>
                 <span v-if="activityForm.errors.loading_status" class="form-error">{{ activityForm.errors.loading_status }}</span>
               </label>
               <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
@@ -565,7 +568,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import {
   ArrowDownLeft,
@@ -588,6 +591,7 @@ const props = defineProps({
   activities: { type: Array, default: () => [] },
   repackShifts: { type: Array, default: () => [] },
   approvalSubjectsUrl: { type: String, default: '' },
+  activityRefreshUrl: { type: String, default: '' },
   filters: { type: Object, default: () => ({ date: '' }) },
   dashboardAccess: { type: Object, default: () => ({}) },
 });
@@ -603,6 +607,7 @@ const dashboardAccess = {
   ...props.dashboardAccess,
 };
 const dateFilter = ref(props.filters.date);
+const activities = ref(props.activities);
 const search = ref('');
 const activityFilter = ref('');
 const statusFilter = ref('');
@@ -645,6 +650,10 @@ const activityForm = useForm({
   pallet_count: 0,
   net_weight_kg: 0,
 });
+const hasActivityApprovalSubject = computed(() => String(activityForm.approval_subject || '').trim() !== '');
+const availableLoadingStatuses = computed(() => hasActivityApprovalSubject.value
+  ? loadingStatuses
+  : loadingStatuses.filter((status) => status.value !== 'waiting_loading'));
 
 const repackForm = useForm({
   shift_date: props.filters.date,
@@ -666,9 +675,26 @@ watch(() => props.filters.date, (date) => {
   repackForm.shift_date = date;
 });
 
+watch(() => props.activities, (nextActivities) => {
+  activities.value = nextActivities;
+});
+
+watch(
+  () => [activityForm.approval_subject, activityForm.loading_start, activityForm.loading_finish],
+  ([approvalSubject, loadingStart, loadingFinish]) => {
+    if (!String(approvalSubject || '').trim()) return;
+
+    activityForm.loading_status = loadingStart && loadingFinish
+      ? 'done'
+      : loadingStart
+        ? 'loading'
+        : 'waiting_loading';
+  },
+);
+
 const filteredActivities = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
-  return props.activities.filter((activity) => {
+  return activities.value.filter((activity) => {
     const matchesType = !activityFilter.value || activity.activityType === activityFilter.value;
     const matchesStatus = !statusFilter.value || activity.loadingStatus === statusFilter.value;
     const matchesSearch = !query || [
@@ -689,10 +715,53 @@ const activityGroups = computed(() => [
 ]);
 
 const visibleActivityCount = computed(() => filteredActivities.value.length);
-const inboundCount = computed(() => props.activities.filter((activity) => activity.activityType === 'inbound').length);
-const outboundCount = computed(() => props.activities.filter((activity) => activity.activityType === 'outbound').length);
-const completedCount = computed(() => props.activities.filter((activity) => activity.loadingStatus === 'done').length);
-const pendingCount = computed(() => props.activities.length - completedCount.value);
+const inboundCount = computed(() => activities.value.filter((activity) => activity.activityType === 'inbound').length);
+const outboundCount = computed(() => activities.value.filter((activity) => activity.activityType === 'outbound').length);
+const completedCount = computed(() => activities.value.filter((activity) => activity.loadingStatus === 'done').length);
+const pendingCount = computed(() => activities.value.length - completedCount.value);
+
+let activityRefreshTimer = null;
+let isRefreshingActivities = false;
+
+async function refreshActivitiesSilently() {
+  if (!props.activityRefreshUrl || isRefreshingActivities) return;
+
+  isRefreshingActivities = true;
+  try {
+    const url = new URL(props.activityRefreshUrl, window.location.origin);
+    url.searchParams.set('date', dateFilter.value);
+    const response = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(result?.message || 'Jadwal Dashboard tidak dapat diperbarui.');
+    }
+    if (!result || !Array.isArray(result.data)) {
+      throw new Error('Respons pembaruan Dashboard tidak valid.');
+    }
+
+    activities.value = result.data;
+  } catch (error) {
+    console.error('Background Dashboard activity refresh failed.', error);
+  } finally {
+    isRefreshingActivities = false;
+  }
+}
+
+onMounted(() => {
+  if (dashboardAccess.view && props.activityRefreshUrl) {
+    activityRefreshTimer = window.setInterval(refreshActivitiesSilently, 30_000);
+  }
+});
+
+onUnmounted(() => {
+  if (activityRefreshTimer !== null) {
+    window.clearInterval(activityRefreshTimer);
+  }
+});
 
 function handleActivityTypeChange() {
   if (activityForm.activity_type === 'inbound') {

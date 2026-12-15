@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Department;
+use App\Models\ModulePermission;
 use App\Models\Position;
+use App\Models\User;
 use App\Support\AccessRuleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,7 +43,54 @@ class AccessRuleController extends Controller
                 ])
                 ->values()
                 ->all(),
+            'registeredUsers' => User::query()
+                ->orderBy('name')
+                ->get(['id', 'name', 'email', 'status'])
+                ->map(fn (User $user) => [
+                    'id' => (int) $user->id,
+                    'name' => (string) $user->name,
+                    'email' => (string) $user->email,
+                    'status' => (string) $user->status,
+                ])
+                ->all(),
+            'sessionTimeoutExemptUserIds' => ModulePermission::query()
+                ->whereIn('module_key', [
+                    User::SESSION_TIMEOUT_EXEMPT_PERMISSION,
+                    str_replace('.', '_', User::SESSION_TIMEOUT_EXEMPT_PERMISSION),
+                ])
+                ->distinct()
+                ->pluck('user_id')
+                ->map(fn ($userId): int => (int) $userId)
+                ->values()
+                ->all(),
         ]);
+    }
+
+    public function saveSessionTimeoutExemptions(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'user_ids' => ['present', 'array'],
+            'user_ids.*' => ['required', 'integer', 'distinct', 'exists:users,id'],
+        ]);
+        $userIds = array_values(array_unique(array_map('intval', $data['user_ids'])));
+        $permissionKeys = [
+            User::SESSION_TIMEOUT_EXEMPT_PERMISSION,
+            str_replace('.', '_', User::SESSION_TIMEOUT_EXEMPT_PERMISSION),
+        ];
+
+        DB::transaction(function () use ($permissionKeys, $userIds): void {
+            ModulePermission::query()->whereIn('module_key', $permissionKeys)->delete();
+
+            foreach ($userIds as $userId) {
+                ModulePermission::query()->create([
+                    'user_id' => $userId,
+                    'module_key' => User::SESSION_TIMEOUT_EXEMPT_PERMISSION,
+                ]);
+            }
+        });
+
+        return redirect()->route('control.access-rules')
+            ->with('success', 'Pengecualian logout otomatis berhasil disimpan.');
     }
 
     public function save(Request $request, AccessRuleService $accessRules): RedirectResponse

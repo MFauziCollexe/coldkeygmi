@@ -33,6 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping()
             ->runInBackground();
 
+        $schedule->command('dashboard:sync-approval-activities')
+            ->everyMinute()
+            ->timezone('Asia/Jakarta')
+            ->withoutOverlapping()
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/dashboard-approval-sync.log'));
+
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(

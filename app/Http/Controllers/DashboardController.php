@@ -44,34 +44,11 @@ class DashboardController extends Controller
                 'dashboardAccess' => $dashboardAccess,
                 'filters' => ['date' => $date],
                 'approvalSubjectsUrl' => route('dashboard.approval-subjects'),
+                'activityRefreshUrl' => route('dashboard.cold-chain-activities.refresh'),
             ]);
         }
 
-        $activities = ColdChainActivity::query()
-            ->whereDate('activity_date', $date)
-            ->orderByRaw("CASE WHEN activity_type = 'outbound' THEN 0 ELSE 1 END")
-            ->orderBy('id')
-            ->get()
-            ->map(fn (ColdChainActivity $activity) => [
-                'id' => $activity->id,
-                'activityDate' => $activity->activity_date->toDateString(),
-                'activityType' => $activity->activity_type,
-                'customerId' => $activity->customer_id,
-                'customerName' => $activity->customer_name,
-                'vehicleNumber' => $activity->vehicle_number,
-                'containerNumber' => $activity->container_number,
-                'driver' => $activity->driver,
-                'loadingStart' => $this->formatTime($activity->loading_start) ?? $this->formatTime($activity->start_process),
-                'loadingFinish' => $this->formatTime($activity->loading_finish) ?? $this->formatTime($activity->end_process),
-                'arrivalTime' => $this->formatDateTime($activity->arrival_time),
-                'destination' => $activity->destination,
-                'remarks' => $activity->remarks,
-                'approvalSubject' => $activity->approval_subject,
-                'loadingStatus' => $activity->loading_status,
-                'docScanStatus' => $activity->doc_scan_status,
-                'palletCount' => $activity->pallet_count,
-                'netWeightKg' => (float) $activity->net_weight_kg,
-            ]);
+        $activities = $this->activitiesForDate($date);
 
         $repackShifts = $dashboardAccess['viewRepackSchedule']
             ? ColdChainRepackShift::query()
@@ -111,6 +88,20 @@ class DashboardController extends Controller
             'dashboardAccess' => $dashboardAccess,
             'filters' => ['date' => $date],
             'approvalSubjectsUrl' => route('dashboard.approval-subjects'),
+            'activityRefreshUrl' => route('dashboard.cold-chain-activities.refresh'),
+        ]);
+    }
+
+    public function refreshActivities(Request $request)
+    {
+        $this->ensureDashboardView($request);
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $date = $validated['date'] ?? now()->toDateString();
+
+        return response()->json([
+            'data' => $this->activitiesForDate($date),
         ]);
     }
 
@@ -184,7 +175,7 @@ class DashboardController extends Controller
 
     private function validateActivity(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'activity_date' => ['required', 'date_format:Y-m-d'],
             'activity_type' => ['required', Rule::in(['inbound', 'outbound'])],
             'loading_status' => ['required', Rule::in(['belum_merapat', 'waiting_loading', 'loading', 'done'])],
@@ -202,6 +193,72 @@ class DashboardController extends Controller
             'pallet_count' => ['required', 'integer', 'min:0'],
             'net_weight_kg' => ['required', 'numeric', 'min:0', 'max:99999999999'],
         ]);
+
+        $data['loading_status'] = $this->resolveLoadingStatus(
+            $data['approval_subject'] ?? null,
+            $data['loading_start'] ?? null,
+            $data['loading_finish'] ?? null,
+            $data['loading_status'],
+        );
+
+        return $data;
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function activitiesForDate(string $date): array
+    {
+        return ColdChainActivity::query()
+            ->whereDate('activity_date', $date)
+            ->orderByRaw("CASE WHEN activity_type = 'outbound' THEN 0 ELSE 1 END")
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ColdChainActivity $activity) => $this->activityData($activity))
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function activityData(ColdChainActivity $activity): array
+    {
+        $hasApprovalSubject = trim((string) $activity->approval_subject) !== '';
+        $loadingStart = $this->formatTime($activity->loading_start);
+        $loadingFinish = $this->formatTime($activity->loading_finish);
+
+        if (!$hasApprovalSubject) {
+            $loadingStart ??= $this->formatTime($activity->start_process);
+            $loadingFinish ??= $this->formatTime($activity->end_process);
+        }
+
+        $loadingStatus = $this->resolveLoadingStatus(
+            $activity->approval_subject,
+            $loadingStart,
+            $loadingFinish,
+            $activity->loading_status,
+        );
+
+        return [
+            'id' => $activity->id,
+            'activityDate' => $activity->activity_date->toDateString(),
+            'activityType' => $activity->activity_type,
+            'customerId' => $activity->customer_id,
+            'customerName' => $activity->customer_name,
+            'vehicleNumber' => $activity->vehicle_number,
+            'containerNumber' => $activity->container_number,
+            'driver' => $activity->driver,
+            'loadingStart' => $loadingStart,
+            'loadingFinish' => $loadingFinish,
+            'arrivalTime' => $this->formatDateTime($activity->arrival_time),
+            'destination' => $activity->destination,
+            'remarks' => $activity->remarks,
+            'approvalSubject' => $activity->approval_subject,
+            'loadingStatus' => $loadingStatus,
+            'docScanStatus' => $activity->doc_scan_status,
+            'palletCount' => $activity->pallet_count,
+            'netWeightKg' => (float) $activity->net_weight_kg,
+        ];
     }
 
     public function storeRepackShift(Request $request)
@@ -291,6 +348,19 @@ class DashboardController extends Controller
         }
 
         return is_string($value) && trim($value) !== '' ? substr($value, 0, 5) : null;
+    }
+
+    private function resolveLoadingStatus(?string $approvalSubject, ?string $loadingStart, ?string $loadingFinish, string $currentStatus): string
+    {
+        if (trim((string) $approvalSubject) === '') {
+            return $currentStatus === 'waiting_loading' ? 'belum_merapat' : $currentStatus;
+        }
+
+        if ($loadingStart !== null && $loadingFinish !== null) {
+            return 'done';
+        }
+
+        return $loadingStart !== null ? 'loading' : 'waiting_loading';
     }
 
     private function formatDateTime(mixed $value): ?string
