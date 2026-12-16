@@ -232,7 +232,6 @@
                 <tr>
                   <th class="px-5 py-4">No</th>
                   <th class="px-5 py-4">Customer</th>
-                  <th class="px-5 py-4">Approval Subject</th>
                   <th class="px-5 py-4">Job</th>
                   <th class="px-5 py-4">Item</th>
                   <th class="px-5 py-4">Shift &amp; Waktu</th>
@@ -244,12 +243,11 @@
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-if="repackShifts.length === 0">
-                  <td :colspan="dashboardAccess.manageRepackShifts ? 10 : 9" class="px-5 py-10 text-center text-sm text-slate-500">Belum ada jadwal Re-pack untuk tanggal ini.</td>
+                  <td :colspan="dashboardAccess.manageRepackShifts ? 9 : 8" class="px-5 py-10 text-center text-sm text-slate-500">Belum ada jadwal Re-pack untuk tanggal ini.</td>
                 </tr>
                 <tr v-for="(shift, index) in repackShifts" :key="shift.id" class="align-top transition hover:bg-orange-50/30">
                   <td class="px-5 py-4 text-slate-500">{{ index + 1 }}</td>
                   <td class="px-5 py-4 font-medium">{{ shift.customerName }}</td>
-                  <td class="max-w-[200px] px-5 py-4">{{ shift.approvalSubject || '-' }}</td>
                   <td class="px-5 py-4">{{ shift.job }}</td>
                   <td class="px-5 py-4 font-mono text-xs">{{ shift.item }}</td>
                   <td class="whitespace-nowrap px-5 py-4">Shift {{ shift.shiftNumber }} <span class="font-mono text-xs text-slate-500">({{ shift.startTime }} - {{ shift.endTime }})</span></td>
@@ -415,11 +413,6 @@
                 Customer <span class="text-rose-500">*</span>
                 <input type="text" :value="repackCustomerName" class="form-input mt-1 bg-slate-100 text-slate-600" readonly aria-readonly="true" />
                 <span v-if="repackForm.errors.customer_id" class="form-error">{{ repackForm.errors.customer_id }}</span>
-              </label>
-              <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
-                Approval Subject
-                <input v-model="repackForm.approval_subject" type="text" maxlength="255" class="form-input mt-1" placeholder="Subjek approval (opsional)" />
-                <span v-if="repackForm.errors.approval_subject" class="form-error">{{ repackForm.errors.approval_subject }}</span>
               </label>
               <label class="block text-sm font-medium text-slate-700">
                 Job <span class="text-rose-500">*</span>
@@ -639,7 +632,6 @@ const availableLoadingStatuses = computed(() => hasActivityApprovalSubject.value
 const repackForm = useForm({
   shift_date: props.filters.date,
   customer_id: '',
-  approval_subject: '',
   job: 'Re-pack',
   item: '',
   shift_number: '1',
@@ -1021,7 +1013,6 @@ function openEditRepack(shift) {
   repackForm.shift_date = shift.shiftDate;
   repackForm.customer_id = shift.customerId ? String(shift.customerId) : '';
   repackCustomerName.value = shift.customerName;
-  repackForm.approval_subject = shift.approvalSubject || '';
   repackForm.job = shift.job;
   repackForm.item = shift.item;
   repackForm.shift_number = String(shift.shiftNumber);

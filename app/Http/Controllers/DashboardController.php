@@ -301,6 +301,7 @@ class DashboardController extends Controller
             ->firstOrFail();
         $customer = $this->findAccessibleCustomer($request->user(), (int) $customer->id);
         $data['customer_id'] = $customer->id;
+        unset($data['approval_subject']);
 
         ColdChainRepackShift::query()->create([
             ...$data,
@@ -319,6 +320,7 @@ class DashboardController extends Controller
         $this->ensureCustomerRecordBelongsToUser($request->user(), $shift->customer_id);
         $data = $this->validateRepackShift($request);
         $data['customer_id'] = $shift->customer_id;
+        unset($data['approval_subject']);
 
         $shift->update([
             ...$data,
@@ -342,8 +344,7 @@ class DashboardController extends Controller
     {
         return $request->validate([
             'shift_date' => ['required', 'date_format:Y-m-d'],
-            'customer_id' => ['required', Rule::exists('customers', 'id')->where('is_active', true)],
-            'approval_subject' => ['nullable', 'string', 'max:255'],
+            'customer_id' => ['nullable', Rule::exists('customers', 'id')->where('is_active', true)],
             'job' => ['required', 'string', 'max:100'],
             'item' => ['required', 'string', 'max:255'],
             'shift_number' => ['required', 'integer', 'min:1', 'max:3'],
