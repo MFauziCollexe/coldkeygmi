@@ -1256,6 +1256,7 @@ class RosterController extends Controller
                 ['nrp' => '25111723', 'name' => 'HUSNI ANSORY'],
                 ['nrp' => '25101313', 'name' => 'ELRIES ARIF AFIFUDIN'],
                 ['nrp' => '26071343', 'name' => 'DJULIANTO'],
+                ['nrp' => '26121652', 'name' => 'RAFAEL APRIANO ADI PUTRA'],
             ];
         }
 
