@@ -619,11 +619,12 @@ class ColdChainDashboardTest extends TestCase
 
     public function test_repack_shift_uses_master_customer_and_saves_schedule(): void
     {
-        $customer = Customer::query()->create(['name' => 'PT Customer Repack', 'is_active' => true]);
+        $customer = Customer::query()->create(['name' => 'Citra Rasa Makmur Investindo', 'is_active' => true]);
+        $otherCustomer = Customer::query()->create(['name' => 'Customer Lain', 'is_active' => true]);
 
         $this->post('/dashboard/repack-shifts', [
             'shift_date' => '2026-12-03',
-            'customer_id' => $customer->id,
+            'customer_id' => $otherCustomer->id,
             'job' => 'Re-pack',
             'item' => 'LOADED CRUNCH',
             'shift_number' => 1,
@@ -639,7 +640,7 @@ class ColdChainDashboardTest extends TestCase
         $this->assertDatabaseHas('cold_chain_repack_shifts', [
             'shift_date' => '2026-12-03',
             'customer_id' => $customer->id,
-            'customer_name' => 'PT Customer Repack',
+            'customer_name' => 'Citra Rasa Makmur Investindo',
             'item' => 'LOADED CRUNCH',
             'shift_number' => 1,
             'status' => 'in_progress',
@@ -648,7 +649,7 @@ class ColdChainDashboardTest extends TestCase
         $this->get('/dashboard?date=2026-12-03')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('repackShifts', 1)
-                ->where('repackShifts.0.customerName', 'PT Customer Repack')
+                ->where('repackShifts.0.customerName', 'Citra Rasa Makmur Investindo')
                 ->where('repackShifts.0.startTime', '07:00')
                 ->where('repackShifts.0.status', 'in_progress'));
     }
@@ -688,8 +689,8 @@ class ColdChainDashboardTest extends TestCase
 
         $this->assertDatabaseHas('cold_chain_repack_shifts', [
             'id' => $shift->id,
-            'customer_id' => $updatedCustomer->id,
-            'customer_name' => $updatedCustomer->name,
+            'customer_id' => $originalCustomer->id,
+            'customer_name' => $originalCustomer->name,
             'shift_date' => '2026-12-04',
             'item' => 'Item Baru',
             'status' => 'in_progress',

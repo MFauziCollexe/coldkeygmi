@@ -295,7 +295,12 @@ class DashboardController extends Controller
         $this->ensureDashboardAbility($request, 'create_repack');
         $data = $this->validateRepackShift($request);
 
-        $customer = $this->findAccessibleCustomer($request->user(), (int) $data['customer_id']);
+        $customer = Customer::query()
+            ->where('is_active', true)
+            ->whereRaw('LOWER(name) = ?', ['citra rasa makmur investindo'])
+            ->firstOrFail();
+        $customer = $this->findAccessibleCustomer($request->user(), (int) $customer->id);
+        $data['customer_id'] = $customer->id;
 
         ColdChainRepackShift::query()->create([
             ...$data,
@@ -313,12 +318,11 @@ class DashboardController extends Controller
         $this->ensureDashboardAbility($request, 'manage_repack_shifts');
         $this->ensureCustomerRecordBelongsToUser($request->user(), $shift->customer_id);
         $data = $this->validateRepackShift($request);
-
-        $customer = $this->findAccessibleCustomer($request->user(), (int) $data['customer_id']);
+        $data['customer_id'] = $shift->customer_id;
 
         $shift->update([
             ...$data,
-            'customer_name' => $customer->name,
+            'customer_name' => $shift->customer_name,
         ]);
 
         return redirect()->route('dashboard', ['date' => $data['shift_date']]);

@@ -402,7 +402,7 @@
           <header class="flex items-start justify-between gap-4 rounded-t-2xl bg-[#203c4a] px-6 py-5 text-white">
             <div>
               <h2 class="text-lg font-bold">{{ editingRepackId ? 'Edit Jadwal Re-pack Shift' : 'Tambah Jadwal Re-pack Shift' }}</h2>
-              <p class="mt-1 text-sm text-slate-300">Data customer diambil dari master data customer aktif.</p>
+              <p class="mt-1 text-sm text-slate-300">{{ editingRepackId ? 'Customer jadwal ini tidak dapat diubah.' : 'Customer jadwal baru ditetapkan ke Citra Rasa Makmur Investindo.' }}</p>
             </div>
             <button type="button" aria-label="Tutup" class="rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white" @click="closeRepackModal">
               <X class="h-5 w-5" aria-hidden="true" />
@@ -413,10 +413,7 @@
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
                 Customer <span class="text-rose-500">*</span>
-                <select v-model="repackForm.customer_id" class="form-input mt-1" required :disabled="customers.length === 0">
-                  <option value="" disabled>Pilih customer dari master data</option>
-                  <option v-for="customer in customers" :key="customer.id" :value="String(customer.id)">{{ customer.name }}</option>
-                </select>
+                <input type="text" :value="repackCustomerName" class="form-input mt-1 bg-slate-100 text-slate-600" readonly aria-readonly="true" />
                 <span v-if="repackForm.errors.customer_id" class="form-error">{{ repackForm.errors.customer_id }}</span>
               </label>
               <label class="block text-sm font-medium text-slate-700 sm:col-span-2">
@@ -479,7 +476,7 @@
 
             <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
               <button type="button" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" @click="closeRepackModal">Batal</button>
-              <button type="submit" class="rounded-xl bg-orange-500 px-5 py-2 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60" :disabled="repackForm.processing || customers.length === 0">
+              <button type="submit" class="rounded-xl bg-orange-500 px-5 py-2 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60" :disabled="repackForm.processing || !repackForm.customer_id">
                 {{ repackForm.processing ? 'Menyimpan...' : (editingRepackId ? 'Simpan Perubahan' : 'Simpan Jadwal') }}
               </button>
             </div>
@@ -604,6 +601,7 @@ const pendingDeleteActivity = ref(null);
 const isDeletingActivity = ref(false);
 const pendingDeleteRepack = ref(null);
 const isDeletingRepack = ref(false);
+const repackCustomerName = ref('');
 
 const loadingStatuses = [
   { value: 'belum_merapat', label: 'BELUM MERAPAT' },
@@ -651,6 +649,8 @@ const repackForm = useForm({
   status: 'waiting',
   doc_scan_status: 'pending',
 });
+const fixedRepackCustomer = computed(() => props.customers.find((customer) =>
+  String(customer.name || '').trim().toLowerCase() === 'citra rasa makmur investindo'));
 
 watch(() => props.filters.date, (date) => {
   dateFilter.value = date;
@@ -1006,6 +1006,8 @@ function openRepackModal() {
   editingRepackId.value = null;
   repackForm.reset();
   repackForm.shift_date = dateFilter.value;
+  repackCustomerName.value = fixedRepackCustomer.value?.name || 'Citra Rasa Makmur Investindo';
+  repackForm.customer_id = fixedRepackCustomer.value ? String(fixedRepackCustomer.value.id) : '';
   repackForm.job = 'Re-pack';
   repackForm.shift_number = '1';
   repackForm.status = 'waiting';
@@ -1018,6 +1020,7 @@ function openEditRepack(shift) {
   editingRepackId.value = shift.id;
   repackForm.shift_date = shift.shiftDate;
   repackForm.customer_id = shift.customerId ? String(shift.customerId) : '';
+  repackCustomerName.value = shift.customerName;
   repackForm.approval_subject = shift.approvalSubject || '';
   repackForm.job = shift.job;
   repackForm.item = shift.item;
@@ -1043,6 +1046,7 @@ function submitRepack() {
     onSuccess: () => {
       showRepackModal.value = false;
       editingRepackId.value = null;
+      repackCustomerName.value = '';
       repackForm.reset();
     },
   };
