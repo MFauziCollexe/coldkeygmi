@@ -434,8 +434,8 @@ class PurchaseRequisitionController extends Controller
         $user = $request->user();
         $user?->loadMissing('department');
 
-        if (!$this->isOwnerDepartmentUser($user)) {
-            abort(403, 'Hanya department Owner yang dapat reject purchase requisition.');
+        if (!$this->isFatDepartmentUser($user) && !$this->isOwnerDepartmentUser($user)) {
+            abort(403, 'Hanya departemen FAT atau Owner yang dapat reject purchase requisition.');
         }
 
         if (strtolower(trim((string) $purchaseRequisition->status)) !== 'waiting') {
@@ -683,7 +683,7 @@ class PurchaseRequisitionController extends Controller
         $purchaseRequisition->load(['attachments.signer:id,name']);
 
         $canApprove = $this->canApprove($user, $purchaseRequisition);
-        $canReject = $canApprove; // same condition: owner dept + status waiting
+        $canReject = $this->canReject($user, $purchaseRequisition);
         $canViewInvoice = $this->accessRules()->allows($user, self::ACCESS_MODULE, 'view_invoice');
         $backUrl = $request->query('return_to');
 
@@ -802,6 +802,12 @@ class PurchaseRequisitionController extends Controller
         return $this->isOwnerDepartmentUser($user)
             && strtolower(trim((string) $purchaseRequisition->status)) === 'waiting'
             && $suppliersLoaded;
+    }
+
+    private function canReject(?User $user, PurchaseRequisition $purchaseRequisition): bool
+    {
+        return ($this->isFatDepartmentUser($user) || $this->isOwnerDepartmentUser($user))
+            && strtolower(trim((string) $purchaseRequisition->status)) === 'waiting';
     }
 
     private function canProcessVendor(?User $user, PurchaseRequisition $purchaseRequisition): bool

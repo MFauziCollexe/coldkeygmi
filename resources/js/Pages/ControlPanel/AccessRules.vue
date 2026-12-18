@@ -1,30 +1,37 @@
 <template>
   <AppLayout>
-    <div class="p-4 sm:p-6">
-      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 class="text-2xl font-bold">Access Rules</h2>
-          <p class="text-sm text-slate-400">Kelola override rule akses tanpa edit JSON manual.</p>
+    <div class="min-h-full bg-slate-50 text-slate-800" style="zoom: 0.8">
+      <header class="border-b border-slate-200 bg-slate-50">
+        <div class="mx-auto flex max-w-[1900px] flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-6">
+          <div class="flex min-w-0 items-center gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm">
+              <ShieldCheck class="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold tracking-tight sm:text-2xl">Control Panel - Access Rules</h1>
+              <p class="mt-0.5 text-sm text-slate-500">Kelola override rule akses tanpa edit JSON manual.</p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <button type="button" class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50" @click="resetDraft">Reset Draft</button>
+            <button type="button" class="inline-flex items-center justify-center rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600" @click="resetOverrides">Reset Override</button>
+            <button type="button" class="inline-flex items-center justify-center rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600" @click="saveRules">Simpan Override</button>
+          </div>
         </div>
+      </header>
+      <main class="mx-auto max-w-[1900px] space-y-5 px-4 py-6 lg:px-6">
 
-        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <button type="button" class="rounded bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-600" @click="resetDraft">Reset Draft</button>
-          <button type="button" class="rounded bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500" @click="resetOverrides">Reset Override</button>
-          <button type="button" class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500" @click="saveRules">Simpan Override</button>
-        </div>
-      </div>
-
-      <section class="mb-4 rounded border border-slate-700 bg-slate-800 p-4">
+      <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h3 class="font-semibold text-white">Pengecualian Logout Otomatis</h3>
-            <p class="mt-1 max-w-3xl text-sm text-slate-400">
+            <h3 class="font-semibold text-slate-800">Pengecualian Logout Otomatis</h3>
+            <p class="mt-1 max-w-3xl text-sm text-slate-500">
               User terpilih tidak akan logout karena idle. Sesi mereka dijaga selama aplikasi terbuka. Berikan pengecualian hanya kepada akun yang dipercaya.
             </p>
           </div>
           <button
             type="button"
-            class="shrink-0 rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            class="shrink-0 inline-flex items-center justify-center rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
             :disabled="savingSessionTimeoutExemptions"
             @click="saveSessionTimeoutExemptions"
           >
@@ -37,75 +44,75 @@
             v-model="sessionTimeoutSearch"
             type="search"
             placeholder="Cari nama atau email user..."
-            class="w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white sm:max-w-sm"
+            class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25 sm:max-w-sm"
           />
-          <span class="text-xs text-slate-400">{{ sessionTimeoutExemptUserIds.length }} user dikecualikan</span>
+          <span class="text-xs text-slate-500">{{ sessionTimeoutExemptUserIds.length }} user dikecualikan</span>
         </div>
 
         <div v-if="filteredRegisteredUsers.length" class="mt-3 grid max-h-64 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
           <label
             v-for="user in filteredRegisteredUsers"
             :key="user.id"
-            class="flex cursor-pointer items-start gap-3 rounded border border-slate-700 bg-slate-900 px-3 py-2 hover:border-indigo-500"
+            class="flex cursor-pointer items-start gap-3 rounded border border-slate-200 bg-white px-3 py-2 hover:border-orange-400"
           >
             <input
               v-model="sessionTimeoutExemptUserIds"
               type="checkbox"
               :value="user.id"
-              class="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-950 text-indigo-600"
+              class="mt-1 h-4 w-4 rounded border-slate-300 bg-slate-950 text-indigo-600"
             />
             <span class="min-w-0">
               <span class="flex items-center gap-2">
-                <span class="truncate text-sm font-medium text-slate-200">{{ user.name || `User #${user.id}` }}</span>
+                <span class="truncate text-sm font-medium text-slate-700">{{ user.name || `User #${user.id}` }}</span>
                 <span
                   class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase"
-                  :class="user.status === 'active' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-400'"
+                  :class="user.status === 'active' ? 'bg-emerald-1000/15 text-emerald-800' : 'bg-slate-700 text-slate-500'"
                 >
                   {{ user.status === 'active' ? 'Aktif' : 'Nonaktif' }}
                 </span>
               </span>
-              <span class="block truncate text-xs text-slate-400">{{ user.email || 'Tanpa email' }}</span>
+              <span class="block truncate text-xs text-slate-500">{{ user.email || 'Tanpa email' }}</span>
             </span>
           </label>
         </div>
-        <p v-else class="mt-3 rounded border border-dashed border-slate-700 p-4 text-sm text-slate-400">
+        <p v-else class="mt-3 rounded border border-dashed border-slate-200 p-4 text-sm text-slate-500">
           {{ registeredUsers.length ? 'User tidak ditemukan.' : 'Belum ada user terdaftar.' }}
         </p>
       </section>
 
-      <div class="mb-4 grid gap-3 lg:grid-cols-3">
-        <div class="rounded border border-slate-700 bg-slate-800 p-4">
-          <p class="text-xs uppercase tracking-wide text-slate-400">Status Override</p>
-          <p class="mt-1 text-sm font-semibold text-white">{{ overrideMeta?.exists ? 'Active' : 'Default Only' }}</p>
+      <div class="grid gap-3 lg:grid-cols-3">
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p class="text-xs uppercase tracking-wide text-slate-500">Status Override</p>
+          <p class="mt-1 text-sm font-semibold text-slate-800">{{ overrideMeta?.exists ? 'Active' : 'Default Only' }}</p>
         </div>
-        <div class="rounded border border-slate-700 bg-slate-800 p-4">
-          <p class="text-xs uppercase tracking-wide text-slate-400">Lokasi File</p>
-          <p class="mt-1 break-all text-sm text-slate-200">{{ overrideMeta?.path || '-' }}</p>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p class="text-xs uppercase tracking-wide text-slate-500">Lokasi File</p>
+          <p class="mt-1 break-all text-sm text-slate-700">{{ overrideMeta?.path || '-' }}</p>
         </div>
-        <div class="rounded border border-slate-700 bg-slate-800 p-4">
-          <p class="text-xs uppercase tracking-wide text-slate-400">Updated At</p>
-          <p class="mt-1 text-sm text-slate-200">{{ overrideMeta?.updated_at || '-' }}</p>
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <p class="text-xs uppercase tracking-wide text-slate-500">Updated At</p>
+          <p class="mt-1 text-sm text-slate-700">{{ overrideMeta?.updated_at || '-' }}</p>
         </div>
       </div>
 
-      <div class="rounded border border-slate-700 bg-slate-800 p-4">
-        <div class="mb-4 rounded border border-slate-700 bg-slate-900 p-4">
+      <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="mb-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
           <div>
-            <p class="text-xs uppercase tracking-wide text-slate-400">Wizard</p>
-            <h3 class="mt-1 text-lg font-semibold text-white">{{ wizardSteps[currentStep - 1]?.title }}</h3>
-            <p class="text-sm text-slate-400">{{ wizardSteps[currentStep - 1]?.description }}</p>
+            <p class="text-xs uppercase tracking-wide text-slate-500">Wizard</p>
+            <h3 class="mt-1 text-lg font-semibold text-slate-800">{{ wizardSteps[currentStep - 1]?.title }}</h3>
+            <p class="text-sm text-slate-500">{{ wizardSteps[currentStep - 1]?.description }}</p>
           </div>
 
-          <div class="mt-4 flex flex-col gap-2 border-t border-slate-700 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <div class="text-xs text-slate-400">
-              <span class="font-semibold text-slate-200">Module aktif:</span>
+          <div class="mt-4 flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="text-xs text-slate-500">
+              <span class="font-semibold text-slate-700">Module aktif:</span>
               {{ selectedModuleKey || '-' }}
             </div>
 
             <div class="flex gap-2">
               <button
                 type="button"
-                class="rounded bg-slate-700 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="currentStep === 1"
                 @click="prevStep"
               >
@@ -113,7 +120,7 @@
               </button>
               <button
                 type="button"
-                class="rounded bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                class="rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="!canGoNext"
                 @click="nextStep"
               >
@@ -125,21 +132,21 @@
 
         <div class="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
           <div>
-            <label class="mb-2 block text-sm text-slate-300">Cari Module</label>
-            <input v-model="search" type="text" placeholder="Cari module..." class="w-full rounded border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white" />
+            <label class="mb-2 block text-sm text-slate-700">Cari Module</label>
+            <input v-model="search" type="text" placeholder="Cari module..." class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25" />
 
             <div class="mt-3 max-h-[560px] space-y-2 overflow-auto pr-1">
               <button
                 v-for="moduleKey in filteredModuleKeys"
                 :key="moduleKey"
                 type="button"
-                class="w-full rounded border px-3 py-2 text-left text-sm transition"
-                :class="selectedModuleKey === moduleKey ? 'border-indigo-500 bg-indigo-600/20 text-white' : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600'"
+                class="w-full rounded-xl border px-3 py-2.5 text-left text-sm transition"
+                :class="selectedModuleKey === moduleKey ? 'border-orange-300 bg-orange-50 text-orange-800 ring-1 ring-orange-200' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'"
                 @click="selectedModuleKey = moduleKey"
               >
                 <div class="flex items-center justify-between gap-2">
                   <span>{{ moduleKey }}</span>
-                  <span class="rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" :class="isChanged(moduleKey) ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'">
+                  <span class="rounded px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide" :class="isChanged(moduleKey) ? 'bg-amber-500/20 text-amber-600' : 'bg-emerald-1000/20 text-emerald-800'">
                     {{ isChanged(moduleKey) ? 'Override' : 'Default' }}
                   </span>
                 </div>
@@ -148,17 +155,17 @@
           </div>
 
           <div v-if="selectedModuleKey && selected" class="space-y-4">
-            <div v-if="currentStep === 1" class="rounded border border-indigo-500/40 bg-indigo-600/10 p-6">
-              <h3 class="text-lg font-semibold text-white">Step 1: Pilih Module</h3>
-              <p class="mt-1 text-sm text-slate-300">
+            <div v-if="currentStep === 1" class="rounded border border-orange-200 bg-orange-50 p-6">
+              <h3 class="text-lg font-semibold text-slate-800">Step 1: Pilih Module</h3>
+              <p class="mt-1 text-sm text-slate-700">
                 Pilih module di panel kiri. Setelah itu Anda bisa lanjut ke compare, edit scope, edit ability, cek akses template spesifik bila ada, lalu audit.
               </p>
-              <div class="mt-4 rounded border border-slate-700 bg-slate-900 p-4">
-                <p class="text-xs uppercase tracking-wide text-slate-400">Module Terpilih</p>
-                <p class="mt-1 text-base font-semibold text-white">{{ selectedModuleKey }}</p>
-                <p class="mt-1 text-sm text-slate-400">
+              <div class="mt-4 rounded border border-slate-200 bg-white p-4">
+                <p class="text-xs uppercase tracking-wide text-slate-500">Module Terpilih</p>
+                <p class="mt-1 text-base font-semibold text-slate-800">{{ selectedModuleKey }}</p>
+                <p class="mt-1 text-sm text-slate-500">
                   Status:
-                  <span :class="isChanged(selectedModuleKey) ? 'text-amber-300' : 'text-emerald-300'" class="font-semibold">
+                  <span  :class="isChanged(selectedModuleKey) ? 'text-amber-600' : 'text-emerald-800'" class="font-semibold">
                     {{ isChanged(selectedModuleKey) ? 'Override Aktif' : 'Masih Default' }}
                   </span>
                 </p>
@@ -166,33 +173,33 @@
             </div>
 
             <div v-if="currentStep === 2" class="grid gap-4">
-              <div class="rounded border border-slate-700 bg-slate-900 p-4">
+              <div class="rounded border border-slate-200 bg-white p-4">
                 <div class="mb-3 flex items-center justify-between">
-                  <h4 class="text-sm font-semibold text-slate-200">Scopes</h4>
-                  <span class="text-xs text-slate-400">{{ selected.scopes.length }} item</span>
+                  <h4 class="text-sm font-semibold text-slate-700">Scopes</h4>
+                  <span class="text-xs text-slate-500">{{ selected.scopes.length }} item</span>
                 </div>
 
                 <div class="mb-3 flex flex-wrap gap-2">
-                  <button type="button" class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600" @click="addScope">Add Scope</button>
-                  <button type="button" class="rounded bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500" @click="currentStep = 3">Ke Abilities</button>
+                  <button type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" @click="addScope">Add Scope</button>
+                  <button type="button" class="rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600" @click="currentStep = 3">Ke Abilities</button>
                 </div>
 
                 <div class="space-y-3">
-                  <div v-for="(scope, scopeIndex) in selected.scopes" :key="`scope-${scopeIndex}`" class="rounded border border-slate-700 bg-slate-800 p-3">
+                  <div v-for="(scope, scopeIndex) in selected.scopes" :key="`scope-${scopeIndex}`" class="rounded border border-slate-200 bg-white p-3">
                     <div class="flex gap-2">
-                      <select v-model="scope.key" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                      <select v-model="scope.key" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                         <option value="">Pilih scope key</option>
                         <option v-for="option in scopeKeyOptions(scope.key)" :key="`scope-key-${option}`" :value="option">{{ option }}</option>
                       </select>
-                      <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="selected.scopes.splice(scopeIndex, 1)">Remove</button>
+                      <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="selected.scopes.splice(scopeIndex, 1)">Remove</button>
                     </div>
 
                     <p class="mt-2 text-xs text-slate-500">Default: {{ describeDefaultScope(scope.key) }}</p>
 
-                    <div class="mt-3 rounded border border-slate-700 bg-slate-950/50 p-3">
+                    <div class="mt-3 rounded border border-slate-200 bg-slate-50/50 p-3">
                       <div class="mb-2 flex items-center justify-between">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">all_if</p>
-                        <button type="button" class="rounded bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-600" @click="scope.all_if.push(makeCondition())">Add Condition</button>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">all_if</p>
+                        <button type="button" class="inline-flex items-center rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold text-orange-700 transition hover:bg-orange-100" @click="scope.all_if.push(makeCondition())">Add Condition</button>
                       </div>
                       <p class="mb-3 text-[11px] text-slate-500">
                         Untuk menentukan siapa yang boleh akses semua data pada scope ini.
@@ -200,24 +207,24 @@
 
                       <div class="space-y-2">
                         <div v-for="(rule, ruleIndex) in scope.all_if" :key="`scope-rule-${scopeIndex}-${ruleIndex}`" class="grid gap-2 md:grid-cols-[170px_minmax(0,1fr)_auto]">
-                          <select v-model="rule.type" class="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                          <select v-model="rule.type" class="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                             <option v-for="option in typeOptions(rule.type)" :key="option.value" :value="option.value">{{ option.label }}</option>
                           </select>
                           <div>
                             <select
                               v-if="usesDropdownValue(rule.type)"
                               v-model="rule.value"
-                              class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                              class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
                             >
                               <option value="">Pilih value</option>
                               <option v-for="option in valueOptionsForType(rule.type)" :key="`scope-single-${rule.type}-${option.value}`" :value="option.value">
                                 {{ option.label }}
                               </option>
                             </select>
-                            <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                            <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
                             <div v-else-if="needsValues(rule.type)" class="space-y-2">
                               <div class="flex gap-2">
-                                <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                                <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                                   <option value="">Pilih value</option>
                                   <option v-for="option in valueOptionsForType(rule.type, rule.values)" :key="`scope-multi-${rule.type}-${option.value}`" :value="option.value">
                                     {{ option.label }}
@@ -225,7 +232,7 @@
                                 </select>
                                 <button
                                   type="button"
-                                  class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                                  class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
                                   :disabled="!rule.pendingValue"
                                   @click="addRuleValue(rule)"
                                 >
@@ -236,29 +243,29 @@
                                 <span
                                   v-for="(item, itemIndex) in rule.values"
                                   :key="`scope-multi-tag-${rule.type}-${item}`"
-                                  class="inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200"
+                                  class="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700"
                                 >
                                   {{ item }}
-                                  <button type="button" class="text-indigo-100 hover:text-white" @click="rule.values.splice(itemIndex, 1)">x</button>
+                                  <button type="button" class="text-indigo-100 hover:text-slate-800" @click="rule.values.splice(itemIndex, 1)">x</button>
                                 </span>
                               </div>
                             </div>
-                            <p v-else class="rounded border border-dashed border-slate-700 px-3 py-2 text-xs text-slate-400">Tanpa value.</p>
+                            <p v-else class="rounded border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500">Tanpa value.</p>
                           </div>
-                          <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="scope.all_if.splice(ruleIndex, 1)">Remove</button>
+                          <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="scope.all_if.splice(ruleIndex, 1)">Remove</button>
                         </div>
                         <p v-if="scope.all_if.length === 0" class="text-xs text-slate-500">Belum ada condition.</p>
                       </div>
                     </div>
 
-                    <div class="mt-3 rounded border border-slate-700 bg-slate-950/50 p-3">
-                      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">ids_from</p>
+                    <div class="mt-3 rounded border border-slate-200 bg-slate-50/50 p-3">
+                      <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">ids_from</p>
                       <p class="mb-3 text-[11px] text-slate-500">
                         Untuk menentukan akses dasar diambil dari mana, misalnya departemen sendiri atau departemen yang dikelola.
                       </p>
                       <div class="space-y-2">
                         <div class="flex gap-2">
-                          <select v-model="scope.pendingIdsFrom" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                          <select v-model="scope.pendingIdsFrom" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                             <option value="">Pilih ids_from</option>
                             <option v-for="option in availableIdsFromOptions(scope.ids_from)" :key="`ids-from-${option.value}`" :value="option.value">
                               {{ option.label }}
@@ -266,7 +273,7 @@
                           </select>
                           <button
                             type="button"
-                            class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                            class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
                             :disabled="!scope.pendingIdsFrom"
                             @click="addIdsFrom(scope)"
                           >
@@ -277,58 +284,58 @@
                           <span
                             v-for="(item, itemIndex) in scope.ids_from"
                             :key="`ids-from-tag-${item}`"
-                            class="inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200"
+                            class="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700"
                           >
                             {{ item }}
-                            <button type="button" class="text-indigo-100 hover:text-white" @click="scope.ids_from.splice(itemIndex, 1)">x</button>
+                            <button type="button" class="text-indigo-100 hover:text-slate-800" @click="scope.ids_from.splice(itemIndex, 1)">x</button>
                           </span>
                         </div>
                       </div>
-                      <div v-if="humanReadableIdsFrom(scope.ids_from)" class="mt-3 rounded border border-emerald-500/20 bg-emerald-500/10 p-2 text-[11px] text-emerald-200">
+                      <div v-if="humanReadableIdsFrom(scope.ids_from)" class="mt-3 rounded border border-emerald-500/20 bg-emerald-1000/10 p-2 text-[11px] text-emerald-800">
                         {{ humanReadableIdsFrom(scope.ids_from) }}
                       </div>
                     </div>
 
-                    <div class="mt-3 rounded border border-slate-700 bg-slate-950/50 p-3">
+                    <div class="mt-3 rounded border border-slate-200 bg-slate-50/50 p-3">
                       <div class="mb-2 flex items-center justify-between">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">append_ids_if</p>
-                        <button type="button" class="rounded bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-600" @click="scope.append_ids_if.push(makeAppendRule())">Add Append</button>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">append_ids_if</p>
+                        <button type="button" class="inline-flex items-center rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold text-orange-700 transition hover:bg-orange-100" @click="scope.append_ids_if.push(makeAppendRule())">Add Append</button>
                       </div>
                       <p class="mb-3 text-[11px] text-slate-500">
                         Untuk menambahkan akses departemen tertentu di luar akses dasar, jika kondisi tertentu terpenuhi.
                       </p>
 
                       <div class="space-y-3">
-                        <div v-for="(appendRule, appendIndex) in scope.append_ids_if" :key="`append-${scopeIndex}-${appendIndex}`" class="rounded border border-slate-700 bg-slate-900 p-3">
+                        <div v-for="(appendRule, appendIndex) in scope.append_ids_if" :key="`append-${scopeIndex}-${appendIndex}`" class="rounded border border-slate-200 bg-white p-3">
                           <div class="flex items-center justify-between">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Append {{ appendIndex + 1 }}</p>
-                            <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="scope.append_ids_if.splice(appendIndex, 1)">Remove</button>
+                            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Append {{ appendIndex + 1 }}</p>
+                            <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="scope.append_ids_if.splice(appendIndex, 1)">Remove</button>
                           </div>
 
                           <div class="mt-3 space-y-2">
                             <div class="mb-2 flex items-center justify-between">
-                              <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">if</p>
-                              <button type="button" class="rounded bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-600" @click="appendRule.if.push(makeCondition())">Add Condition</button>
+                              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">if</p>
+                              <button type="button" class="inline-flex items-center rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold text-orange-700 transition hover:bg-orange-100" @click="appendRule.if.push(makeCondition())">Add Condition</button>
                             </div>
                             <div v-for="(rule, ruleIndex) in appendRule.if" :key="`append-rule-${scopeIndex}-${appendIndex}-${ruleIndex}`" class="grid gap-2 md:grid-cols-[170px_minmax(0,1fr)_auto]">
-                              <select v-model="rule.type" class="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                              <select v-model="rule.type" class="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                                 <option v-for="option in typeOptions(rule.type)" :key="option.value" :value="option.value">{{ option.label }}</option>
                               </select>
                               <div>
                                 <select
                                   v-if="usesDropdownValue(rule.type)"
                                   v-model="rule.value"
-                                  class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                                  class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
                                 >
                                   <option value="">Pilih value</option>
                                   <option v-for="option in valueOptionsForType(rule.type)" :key="`append-single-${rule.type}-${option.value}`" :value="option.value">
                                     {{ option.label }}
                                   </option>
                                 </select>
-                                <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                                <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
                                 <div v-else-if="needsValues(rule.type)" class="space-y-2">
                                   <div class="flex gap-2">
-                                    <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                                    <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                                       <option value="">Pilih value</option>
                                       <option v-for="option in valueOptionsForType(rule.type, rule.values)" :key="`append-multi-${rule.type}-${option.value}`" :value="option.value">
                                         {{ option.label }}
@@ -336,7 +343,7 @@
                                     </select>
                                     <button
                                       type="button"
-                                      class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                                      class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
                                       :disabled="!rule.pendingValue"
                                       @click="addRuleValue(rule)"
                                     >
@@ -347,24 +354,24 @@
                                     <span
                                       v-for="(item, itemIndex) in rule.values"
                                       :key="`append-multi-tag-${rule.type}-${item}`"
-                                      class="inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200"
+                                      class="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700"
                                     >
                                       {{ item }}
-                                      <button type="button" class="text-indigo-100 hover:text-white" @click="rule.values.splice(itemIndex, 1)">x</button>
+                                      <button type="button" class="text-indigo-100 hover:text-slate-800" @click="rule.values.splice(itemIndex, 1)">x</button>
                                     </span>
                                   </div>
                                 </div>
-                                <p v-else class="rounded border border-dashed border-slate-700 px-3 py-2 text-xs text-slate-400">Tanpa value.</p>
+                                <p v-else class="rounded border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500">Tanpa value.</p>
                               </div>
-                              <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="appendRule.if.splice(ruleIndex, 1)">Remove</button>
+                              <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="appendRule.if.splice(ruleIndex, 1)">Remove</button>
                             </div>
                           </div>
 
                           <div class="mt-3">
-                            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">department_codes</p>
+                            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">department_codes</p>
                             <div class="space-y-2">
                               <div class="flex gap-2">
-                                <select v-model="appendRule.pendingDepartmentCode" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                                <select v-model="appendRule.pendingDepartmentCode" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                                   <option value="">Pilih department code</option>
                                   <option
                                     v-for="department in availableDepartmentCodeOptions(appendRule.department_codes)"
@@ -376,7 +383,7 @@
                                 </select>
                                 <button
                                   type="button"
-                                  class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                                  class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
                                   :disabled="!appendRule.pendingDepartmentCode"
                                   @click="addDepartmentCode(appendRule)"
                                 >
@@ -387,12 +394,12 @@
                                 <span
                                   v-for="(departmentCode, departmentIndex) in appendRule.department_codes"
                                   :key="`selected-dept-${scopeIndex}-${appendIndex}-${departmentCode}`"
-                                  class="inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200"
+                                  class="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700"
                                 >
                                   {{ departmentCode }}
                                   <button
                                     type="button"
-                                    class="text-indigo-100 hover:text-white"
+                                    class="text-indigo-100 hover:text-slate-800"
                                     @click="appendRule.department_codes.splice(departmentIndex, 1)"
                                   >
                                     x
@@ -408,7 +415,7 @@
                         <div
                           v-for="(message, messageIndex) in humanReadableAppendRules(scope.append_ids_if)"
                           :key="`append-helper-${scopeIndex}-${messageIndex}`"
-                          class="rounded border border-sky-500/20 bg-sky-500/10 p-2 text-[11px] text-sky-200"
+                          class="rounded border border-blue-300 bg-blue-100 p-2 text-[11px] text-blue-900"
                         >
                           {{ message }}
                         </div>
@@ -420,44 +427,44 @@
             </div>
 
             <div v-if="currentStep === 3" class="grid gap-4">
-              <div v-if="selected.settings.length || base.settings.length || selectedModuleKey === 'attendance_log'" class="rounded border border-slate-700 bg-slate-900 p-4">
+              <div v-if="selected.settings.length || base.settings.length || selectedModuleKey === 'attendance_log'" class="rounded border border-slate-200 bg-white p-4">
                 <div class="mb-3 flex items-center justify-between">
                   <div>
-                    <h4 class="text-sm font-semibold text-slate-200">Settings</h4>
-                    <p class="text-xs text-slate-400">Atur parameter module yang tidak berbentuk scope atau ability.</p>
+                    <h4 class="text-sm font-semibold text-slate-700">Settings</h4>
+                    <p class="text-xs text-slate-500">Atur parameter module yang tidak berbentuk scope atau ability.</p>
                   </div>
-                  <span class="text-xs text-slate-400">{{ selected.settings.length }} item</span>
+                  <span class="text-xs text-slate-500">{{ selected.settings.length }} item</span>
                 </div>
 
                 <div class="mb-3 flex flex-wrap gap-2">
-                  <button type="button" class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600" @click="addSetting">Add Setting</button>
+                  <button type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" @click="addSetting">Add Setting</button>
                 </div>
 
                 <div class="space-y-3">
                   <div
                     v-for="(setting, settingIndex) in selected.settings"
                     :key="`setting-${settingIndex}`"
-                    class="rounded border border-slate-700 bg-slate-800 p-3"
+                    class="rounded border border-slate-200 bg-white p-3"
                   >
                     <div class="flex gap-2">
-                      <select v-model="setting.key" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                      <select v-model="setting.key" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                         <option value="">Pilih setting key</option>
                         <option v-for="option in settingKeyOptions(setting.key)" :key="`setting-key-${option}`" :value="option">{{ option }}</option>
                       </select>
-                      <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="selected.settings.splice(settingIndex, 1)">Remove</button>
+                      <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="selected.settings.splice(settingIndex, 1)">Remove</button>
                     </div>
 
                     <p class="mt-2 text-xs text-slate-500">Default: {{ describeDefaultSetting(setting.key) }}</p>
 
                     <div class="mt-3">
-                      <label class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-400">
+                      <label class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         {{ settingLabel(setting.key) }}
                       </label>
                       <input
                         v-if="isBooleanSetting(setting)"
                         v-model="setting.value"
                         type="checkbox"
-                        class="h-4 w-4 rounded border border-slate-700 bg-slate-950 text-indigo-600"
+                        class="h-4 w-4 rounded border border-slate-200 bg-slate-50 text-indigo-600"
                       />
                       <input
                         v-else-if="isNumberSetting(setting)"
@@ -465,74 +472,74 @@
                         type="number"
                         min="0"
                         step="1"
-                        class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                        class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
                       />
                       <input
                         v-else
                         v-model="setting.value"
                         type="text"
-                        class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                        class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
                       />
-                      <p v-if="setting.key === 'late_tolerance_minutes'" class="mt-2 text-[11px] text-sky-300">
+                      <p v-if="setting.key === 'late_tolerance_minutes'" class="mt-2 text-[11px] text-blue-800">
                         Jumlah menit toleransi sebelum scan masuk dihitung sebagai terlambat.
                       </p>
                     </div>
                   </div>
 
-                  <div v-if="selected.settings.length === 0" class="rounded border border-dashed border-slate-700 bg-slate-800 p-4 text-xs text-slate-400">
+                  <div v-if="selected.settings.length === 0" class="rounded border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">
                     Module ini belum punya setting di draft.
                   </div>
                 </div>
               </div>
 
-              <div class="rounded border border-slate-700 bg-slate-900 p-4">
+              <div class="rounded border border-slate-200 bg-white p-4">
                 <div class="mb-3 flex items-center justify-between">
-                  <h4 class="text-sm font-semibold text-slate-200">Abilities</h4>
-                  <span class="text-xs text-slate-400">{{ selected.abilities.length }} item</span>
+                  <h4 class="text-sm font-semibold text-slate-700">Abilities</h4>
+                  <span class="text-xs text-slate-500">{{ selected.abilities.length }} item</span>
                 </div>
 
                 <div class="mb-3 flex flex-wrap gap-2">
-                  <button type="button" class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600" @click="addAbility">Add Ability</button>
-                  <button type="button" class="rounded bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500" @click="currentStep = 4">Ke Audit Trail</button>
+                  <button type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" @click="addAbility">Add Ability</button>
+                  <button type="button" class="rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600" @click="currentStep = 4">Ke Audit Trail</button>
                 </div>
 
                 <div class="space-y-3">
-                  <div v-for="(ability, abilityIndex) in selected.abilities" :key="`ability-${abilityIndex}`" class="rounded border border-slate-700 bg-slate-800 p-3">
+                  <div v-for="(ability, abilityIndex) in selected.abilities" :key="`ability-${abilityIndex}`" class="rounded border border-slate-200 bg-white p-3">
                     <div class="flex gap-2">
-                      <select v-model="ability.key" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                      <select v-model="ability.key" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                         <option value="">Pilih ability key</option>
                         <option v-for="option in abilityKeyOptions(ability.key)" :key="`ability-key-${option}`" :value="option">{{ option }}</option>
                       </select>
-                      <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="selected.abilities.splice(abilityIndex, 1)">Remove</button>
+                      <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="selected.abilities.splice(abilityIndex, 1)">Remove</button>
                     </div>
 
                     <p class="mt-2 text-xs text-slate-500">Default: {{ describeDefaultAbility(ability.key) }}</p>
 
                     <div class="mt-3 space-y-2">
                       <div class="mb-2 flex items-center justify-between">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">conditions</p>
-                        <button type="button" class="rounded bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-600" @click="ability.conditions.push(makeCondition())">Add Condition</button>
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">conditions</p>
+                        <button type="button" class="inline-flex items-center rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold text-orange-700 transition hover:bg-orange-100" @click="ability.conditions.push(makeCondition())">Add Condition</button>
                       </div>
 
                       <div v-for="(rule, ruleIndex) in ability.conditions" :key="`ability-rule-${abilityIndex}-${ruleIndex}`" class="grid gap-2 md:grid-cols-[170px_minmax(0,1fr)_auto]">
-                        <select v-model="rule.type" class="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                        <select v-model="rule.type" class="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                           <option v-for="option in typeOptions(rule.type)" :key="option.value" :value="option.value">{{ option.label }}</option>
                         </select>
                         <div>
                           <select
                             v-if="usesDropdownValue(rule.type)"
                             v-model="rule.value"
-                            class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                            class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
                           >
                             <option value="">Pilih value</option>
                             <option v-for="option in valueOptionsForType(rule.type)" :key="`ability-single-${rule.type}-${option.value}`" :value="option.value">
                               {{ option.label }}
                             </option>
                           </select>
-                          <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                          <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
                           <div v-else-if="needsValues(rule.type)" class="space-y-2">
                             <div class="flex gap-2">
-                              <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                              <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                                 <option value="">Pilih value</option>
                                 <option v-for="option in valueOptionsForType(rule.type, rule.values)" :key="`ability-multi-${rule.type}-${option.value}`" :value="option.value">
                                   {{ option.label }}
@@ -540,7 +547,7 @@
                               </select>
                               <button
                                 type="button"
-                                class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                                class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
                                 :disabled="!rule.pendingValue"
                                 @click="addRuleValue(rule)"
                               >
@@ -551,16 +558,16 @@
                               <span
                                 v-for="(item, itemIndex) in rule.values"
                                 :key="`ability-multi-tag-${rule.type}-${item}`"
-                                class="inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200"
+                                class="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700"
                               >
                                 {{ item }}
-                                <button type="button" class="text-indigo-100 hover:text-white" @click="rule.values.splice(itemIndex, 1)">x</button>
+                                <button type="button" class="text-indigo-100 hover:text-slate-800" @click="rule.values.splice(itemIndex, 1)">x</button>
                               </span>
                             </div>
                           </div>
-                          <p v-else class="rounded border border-dashed border-slate-700 px-3 py-2 text-xs text-slate-400">Tanpa value.</p>
+                          <p v-else class="rounded border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500">Tanpa value.</p>
                         </div>
-                        <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="ability.conditions.splice(ruleIndex, 1)">Remove</button>
+                        <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="ability.conditions.splice(ruleIndex, 1)">Remove</button>
                       </div>
                       <p v-if="ability.conditions.length === 0" class="text-xs text-slate-500">Belum ada condition.</p>
                     </div>
@@ -568,41 +575,41 @@
                 </div>
               </div>
 
-              <div v-if="selected.template_permissions.length || base.template_permissions.length" class="rounded border border-slate-700 bg-slate-900 p-4">
+              <div v-if="selected.template_permissions.length || base.template_permissions.length" class="rounded border border-slate-200 bg-white p-4">
                 <div class="mb-3 flex items-center justify-between">
                   <div>
-                    <h4 class="text-sm font-semibold text-slate-200">Template Permissions</h4>
-                    <p class="text-xs text-slate-400">Atur akses `view` dan `approve` untuk template spesifik dalam module ini.</p>
+                    <h4 class="text-sm font-semibold text-slate-700">Template Permissions</h4>
+                    <p class="text-xs text-slate-500">Atur akses `view` dan `approve` untuk template spesifik dalam module ini.</p>
                   </div>
-                  <span class="text-xs text-slate-400">{{ selected.template_permissions.length }} item</span>
+                  <span class="text-xs text-slate-500">{{ selected.template_permissions.length }} item</span>
                 </div>
 
                 <div class="mb-3 flex flex-wrap gap-2">
-                  <button type="button" class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600" @click="addTemplatePermission">Add Template</button>
+                  <button type="button" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" @click="addTemplatePermission">Add Template</button>
                 </div>
 
                 <div class="space-y-3">
                   <div
                     v-for="(templatePermission, templateIndex) in selected.template_permissions"
                     :key="`template-permission-${templateIndex}`"
-                    class="rounded border border-slate-700 bg-slate-800 p-3"
+                    class="rounded border border-slate-200 bg-white p-3"
                   >
                     <div class="flex gap-2">
-                      <select v-model="templatePermission.key" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                      <select v-model="templatePermission.key" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                         <option value="">Pilih template key</option>
                         <option v-for="option in templatePermissionKeyOptions(templatePermission.key)" :key="`template-key-${option}`" :value="option">{{ option }}</option>
                       </select>
-                      <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="selected.template_permissions.splice(templateIndex, 1)">Remove</button>
+                      <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="selected.template_permissions.splice(templateIndex, 1)">Remove</button>
                     </div>
 
                     <p class="mt-2 text-xs text-slate-500">Default view: {{ describeDefaultTemplatePermission(templatePermission.key, 'view') }}</p>
                     <p class="mt-1 text-xs text-slate-500">Default approve: {{ describeDefaultTemplatePermission(templatePermission.key, 'approve') }}</p>
 
                     <div class="mt-3 grid gap-3 xl:grid-cols-2">
-                      <div class="rounded border border-slate-700 bg-slate-950/50 p-3">
+                      <div class="rounded border border-slate-200 bg-slate-50/50 p-3">
                         <div class="mb-2 flex items-center justify-between">
-                          <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">view</p>
-                          <button type="button" class="rounded bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-600" @click="templatePermission.view_conditions.push(makeCondition())">Add Condition</button>
+                          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">view</p>
+                          <button type="button" class="inline-flex items-center rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold text-orange-700 transition hover:bg-orange-100" @click="templatePermission.view_conditions.push(makeCondition())">Add Condition</button>
                         </div>
 
                         <div class="space-y-2">
@@ -611,24 +618,24 @@
                             :key="`template-view-${templateIndex}-${ruleIndex}`"
                             class="grid gap-2 md:grid-cols-[170px_minmax(0,1fr)_auto]"
                           >
-                            <select v-model="rule.type" class="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                            <select v-model="rule.type" class="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                               <option v-for="option in typeOptions(rule.type)" :key="option.value" :value="option.value">{{ option.label }}</option>
                             </select>
                             <div>
                               <select
                                 v-if="usesDropdownValue(rule.type)"
                                 v-model="rule.value"
-                                class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                                class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
                               >
                                 <option value="">Pilih value</option>
                                 <option v-for="option in valueOptionsForType(rule.type)" :key="`template-view-single-${rule.type}-${option.value}`" :value="option.value">
                                   {{ option.label }}
                                 </option>
                               </select>
-                              <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                              <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
                               <div v-else-if="needsValues(rule.type)" class="space-y-2">
                                 <div class="flex gap-2">
-                                  <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                                  <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                                     <option value="">Pilih value</option>
                                     <option v-for="option in valueOptionsForType(rule.type, rule.values)" :key="`template-view-multi-${rule.type}-${option.value}`" :value="option.value">
                                       {{ option.label }}
@@ -636,7 +643,7 @@
                                   </select>
                                   <button
                                     type="button"
-                                    class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                                    class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
                                     :disabled="!rule.pendingValue"
                                     @click="addRuleValue(rule)"
                                   >
@@ -647,25 +654,25 @@
                                   <span
                                     v-for="(item, itemIndex) in rule.values"
                                     :key="`template-view-multi-tag-${rule.type}-${item}`"
-                                    class="inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200"
+                                    class="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700"
                                   >
                                     {{ item }}
-                                    <button type="button" class="text-indigo-100 hover:text-white" @click="rule.values.splice(itemIndex, 1)">x</button>
+                                    <button type="button" class="text-indigo-100 hover:text-slate-800" @click="rule.values.splice(itemIndex, 1)">x</button>
                                   </span>
                                 </div>
                               </div>
-                              <p v-else class="rounded border border-dashed border-slate-700 px-3 py-2 text-xs text-slate-400">Tanpa value.</p>
+                              <p v-else class="rounded border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500">Tanpa value.</p>
                             </div>
-                            <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="templatePermission.view_conditions.splice(ruleIndex, 1)">Remove</button>
+                            <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="templatePermission.view_conditions.splice(ruleIndex, 1)">Remove</button>
                           </div>
                           <p v-if="templatePermission.view_conditions.length === 0" class="text-xs text-slate-500">Belum ada condition untuk view.</p>
                         </div>
                       </div>
 
-                      <div class="rounded border border-slate-700 bg-slate-950/50 p-3">
+                      <div class="rounded border border-slate-200 bg-slate-50/50 p-3">
                         <div class="mb-2 flex items-center justify-between">
-                          <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">approve</p>
-                          <button type="button" class="rounded bg-slate-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-slate-600" @click="templatePermission.approve_conditions.push(makeCondition())">Add Condition</button>
+                          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">approve</p>
+                          <button type="button" class="inline-flex items-center rounded-lg border border-orange-300 bg-orange-50 px-2.5 py-1.5 text-[11px] font-semibold text-orange-700 transition hover:bg-orange-100" @click="templatePermission.approve_conditions.push(makeCondition())">Add Condition</button>
                         </div>
 
                         <div class="space-y-2">
@@ -674,24 +681,24 @@
                             :key="`template-approve-${templateIndex}-${ruleIndex}`"
                             class="grid gap-2 md:grid-cols-[170px_minmax(0,1fr)_auto]"
                           >
-                            <select v-model="rule.type" class="rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                            <select v-model="rule.type" class="rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                               <option v-for="option in typeOptions(rule.type)" :key="option.value" :value="option.value">{{ option.label }}</option>
                             </select>
                             <div>
                               <select
                                 v-if="usesDropdownValue(rule.type)"
                                 v-model="rule.value"
-                                class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                                class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
                               >
                                 <option value="">Pilih value</option>
                                 <option v-for="option in valueOptionsForType(rule.type)" :key="`template-approve-single-${rule.type}-${option.value}`" :value="option.value">
                                   {{ option.label }}
                                 </option>
                               </select>
-                              <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white" />
+                              <input v-else-if="needsValue(rule.type)" v-model="rule.value" type="text" placeholder="value" class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800" />
                               <div v-else-if="needsValues(rule.type)" class="space-y-2">
                                 <div class="flex gap-2">
-                                  <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                                  <select v-model="rule.pendingValue" class="flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                                     <option value="">Pilih value</option>
                                     <option v-for="option in valueOptionsForType(rule.type, rule.values)" :key="`template-approve-multi-${rule.type}-${option.value}`" :value="option.value">
                                       {{ option.label }}
@@ -699,7 +706,7 @@
                                   </select>
                                   <button
                                     type="button"
-                                    class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                                    class="rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600 disabled:cursor-not-allowed disabled:bg-white disabled:text-slate-500"
                                     :disabled="!rule.pendingValue"
                                     @click="addRuleValue(rule)"
                                   >
@@ -710,16 +717,16 @@
                                   <span
                                     v-for="(item, itemIndex) in rule.values"
                                     :key="`template-approve-multi-tag-${rule.type}-${item}`"
-                                    class="inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200"
+                                    class="inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700"
                                   >
                                     {{ item }}
-                                    <button type="button" class="text-indigo-100 hover:text-white" @click="rule.values.splice(itemIndex, 1)">x</button>
+                                    <button type="button" class="text-indigo-100 hover:text-slate-800" @click="rule.values.splice(itemIndex, 1)">x</button>
                                   </span>
                                 </div>
                               </div>
-                              <p v-else class="rounded border border-dashed border-slate-700 px-3 py-2 text-xs text-slate-400">Tanpa value.</p>
+                              <p v-else class="rounded border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500">Tanpa value.</p>
                             </div>
-                            <button type="button" class="rounded bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-500" @click="templatePermission.approve_conditions.splice(ruleIndex, 1)">Remove</button>
+                            <button type="button" class="rounded-lg bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-600" @click="templatePermission.approve_conditions.splice(ruleIndex, 1)">Remove</button>
                           </div>
                           <p v-if="templatePermission.approve_conditions.length === 0" class="text-xs text-slate-500">Belum ada condition untuk approve.</p>
                         </div>
@@ -727,59 +734,59 @@
                     </div>
                   </div>
 
-                  <div v-if="selected.template_permissions.length === 0" class="rounded border border-dashed border-slate-700 bg-slate-800 p-4 text-xs text-slate-400">
+                  <div v-if="selected.template_permissions.length === 0" class="rounded border border-dashed border-slate-200 bg-white p-4 text-xs text-slate-500">
                     Module ini belum punya template permission di draft.
                   </div>
                 </div>
               </div>
             </div>
 
-            <div v-if="currentStep === 4" class="rounded border border-slate-700 bg-slate-900 p-4">
+            <div v-if="currentStep === 4" class="rounded border border-slate-200 bg-white p-4">
               <div class="mb-3 flex items-center justify-between gap-3">
                 <div>
-                  <h4 class="text-sm font-semibold text-slate-200">Audit Trail</h4>
-                  <p class="text-xs text-slate-400">Riwayat save dan reset access rule.</p>
+                  <h4 class="text-sm font-semibold text-slate-700">Audit Trail</h4>
+                  <p class="text-xs text-slate-500">Riwayat save dan reset access rule.</p>
                 </div>
                 <span class="text-xs text-slate-500">{{ filteredAuditTrail.length }} / {{ auditTrail.length }} entry</span>
               </div>
 
               <div class="mb-3 grid gap-3 md:grid-cols-[220px_minmax(0,1fr)]">
                 <div>
-                  <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-400">Filter Module</label>
-                  <select v-model="auditModuleFilter" class="w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white">
+                  <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">Filter Module</label>
+                  <select v-model="auditModuleFilter" class="w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800">
                     <option value="">Semua Module</option>
                     <option v-for="moduleKey in auditModuleOptions" :key="`audit-${moduleKey}`" :value="moduleKey">
                       {{ moduleKey }}
                     </option>
                   </select>
                 </div>
-                <div class="rounded border border-slate-700 bg-slate-800 p-3 text-xs text-slate-400">
+                <div class="rounded border border-slate-200 bg-white p-3 text-xs text-slate-500">
                   Filter ini menampilkan hanya audit yang menyentuh module terkait, lalu detail diff akan fokus ke rule di module itu.
                 </div>
               </div>
 
               <div class="space-y-3">
-                <div v-for="entry in filteredAuditTrail" :key="entry.id" class="rounded border border-slate-700 bg-slate-800 p-3">
+                <div v-for="entry in filteredAuditTrail" :key="entry.id" class="rounded border border-slate-200 bg-white p-3">
                   <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                     <div>
                       <div class="flex items-center gap-2">
                         <span class="rounded px-2 py-1 text-[10px] font-semibold uppercase tracking-wide" :class="auditActionBadgeClass(entry.action)">
                           {{ auditActionLabel(entry.action) }}
                         </span>
-                        <p class="text-sm font-semibold text-white">
+                        <p class="text-sm font-semibold text-slate-800">
                           {{ auditActionTitle(entry.action) }}
                         </p>
                       </div>
-                      <p class="text-xs text-slate-400">
+                      <p class="text-xs text-slate-500">
                         {{ entry.performed_at }} • {{ entry.user?.name || 'System' }}{{ entry.user?.email ? ` (${entry.user.email})` : '' }}
                       </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-[11px]">
-                      <span class="rounded bg-slate-700 px-2 py-1 text-slate-200">Before: {{ entry.summary?.total_modules_before ?? 0 }}</span>
-                      <span class="rounded bg-slate-700 px-2 py-1 text-slate-200">After: {{ entry.summary?.total_modules_after ?? 0 }}</span>
+                      <span class="inline-flex items-center rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Before: {{ entry.summary?.total_modules_before ?? 0 }}</span>
+                      <span class="inline-flex items-center rounded-full border border-blue-200 bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-800">After: {{ entry.summary?.total_modules_after ?? 0 }}</span>
                       <button
                         type="button"
-                        class="rounded bg-sky-600 px-3 py-1 text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-300"
+                        class="inline-flex items-center rounded-lg bg-blue-800 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
                         :disabled="!canRollbackEntry(entry)"
                         @click="previewRollback(entry)"
                       >
@@ -787,7 +794,7 @@
                       </button>
                       <button
                         type="button"
-                        class="rounded bg-amber-600 px-3 py-1 text-white hover:bg-amber-500 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-300"
+                        class="rounded bg-amber-600 px-3 py-1 text-slate-800 hover:bg-amber-500 disabled:cursor-not-allowed disabled:bg-slate-600 disabled:text-slate-700"
                         :disabled="!canRollbackEntry(entry)"
                         @click="rollbackAudit(entry)"
                       >
@@ -800,17 +807,17 @@
                   </div>
 
                   <div class="mt-3 grid gap-3 md:grid-cols-3">
-                    <div class="rounded border border-slate-700 bg-slate-900 p-2">
+                    <div class="rounded border border-slate-200 bg-white p-2">
                       <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Added Modules</p>
-                      <p class="mt-1 text-xs text-slate-300">{{ formatAuditList(entry.summary?.added_modules) }}</p>
+                      <p class="mt-1 text-xs text-slate-700">{{ formatAuditList(entry.summary?.added_modules) }}</p>
                     </div>
-                    <div class="rounded border border-slate-700 bg-slate-900 p-2">
+                    <div class="rounded border border-slate-200 bg-white p-2">
                       <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Removed Modules</p>
-                      <p class="mt-1 text-xs text-slate-300">{{ formatAuditList(entry.summary?.removed_modules) }}</p>
+                      <p class="mt-1 text-xs text-slate-700">{{ formatAuditList(entry.summary?.removed_modules) }}</p>
                     </div>
-                    <div class="rounded border border-slate-700 bg-slate-900 p-2">
+                    <div class="rounded border border-slate-200 bg-white p-2">
                       <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Changed Modules</p>
-                      <p class="mt-1 text-xs text-slate-300">{{ formatChangedModules(entry.summary?.changed_modules) }}</p>
+                      <p class="mt-1 text-xs text-slate-700">{{ formatChangedModules(entry.summary?.changed_modules) }}</p>
                     </div>
                   </div>
 
@@ -818,42 +825,42 @@
                     <div
                       v-for="moduleChange in filteredChangedModules(entry.summary)"
                       :key="`${entry.id}-${moduleChange.module}`"
-                      class="rounded border border-slate-700 bg-slate-900 p-3"
+                      class="rounded border border-slate-200 bg-white p-3"
                     >
                       <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                         <div>
-                          <p class="text-sm font-semibold text-white">{{ moduleChange.module }}</p>
-                          <p class="text-xs text-slate-400">{{ detailHeader(moduleChange) }}</p>
+                          <p class="text-sm font-semibold text-slate-800">{{ moduleChange.module }}</p>
+                          <p class="text-xs text-slate-500">{{ detailHeader(moduleChange) }}</p>
                         </div>
-                        <span class="rounded bg-indigo-600/20 px-2 py-1 text-[11px] font-semibold text-indigo-200">
+                        <span class="rounded bg-orange-100 px-2 py-1 text-[11px] font-semibold text-orange-700">
                           {{ moduleChangeCount(moduleChange) }} perubahan
                         </span>
                       </div>
 
                       <div class="mt-3 grid gap-3 xl:grid-cols-3">
-                        <div class="rounded border border-slate-700 bg-slate-800 p-3">
+                        <div class="rounded border border-slate-200 bg-white p-3">
                           <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Scopes</p>
                           <div class="mt-2 space-y-3">
-                            <div v-if="moduleChange.scopes_added?.length" class="text-xs text-slate-300">
-                              <span class="font-semibold text-emerald-300">Added:</span> {{ moduleChange.scopes_added.join(', ') }}
+                            <div v-if="moduleChange.scopes_added?.length" class="text-xs text-slate-700">
+                              <span class="font-semibold text-emerald-800">Added:</span> {{ moduleChange.scopes_added.join(', ') }}
                             </div>
-                            <div v-if="moduleChange.scopes_removed?.length" class="text-xs text-slate-300">
+                            <div v-if="moduleChange.scopes_removed?.length" class="text-xs text-slate-700">
                               <span class="font-semibold text-rose-300">Removed:</span> {{ moduleChange.scopes_removed.join(', ') }}
                             </div>
                             <div
                               v-for="ruleDiff in moduleChange.scopes_changed || []"
                               :key="`${entry.id}-${moduleChange.module}-scope-${ruleDiff.key}`"
-                              class="rounded border border-slate-700 bg-slate-900 p-3"
+                              class="rounded border border-slate-200 bg-white p-3"
                             >
-                              <p class="text-sm font-semibold text-white">{{ ruleDiff.key }}</p>
+                              <p class="text-sm font-semibold text-slate-800">{{ ruleDiff.key }}</p>
                               <div class="mt-2 grid gap-3 lg:grid-cols-2">
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Before</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.before) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.before) }}</pre>
                                 </div>
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">After</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.after) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.after) }}</pre>
                                 </div>
                               </div>
                             </div>
@@ -863,29 +870,29 @@
                           </div>
                         </div>
 
-                        <div class="rounded border border-slate-700 bg-slate-800 p-3">
+                        <div class="rounded border border-slate-200 bg-white p-3">
                           <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Abilities</p>
                           <div class="mt-2 space-y-3">
-                            <div v-if="moduleChange.abilities_added?.length" class="text-xs text-slate-300">
-                              <span class="font-semibold text-emerald-300">Added:</span> {{ moduleChange.abilities_added.join(', ') }}
+                            <div v-if="moduleChange.abilities_added?.length" class="text-xs text-slate-700">
+                              <span class="font-semibold text-emerald-800">Added:</span> {{ moduleChange.abilities_added.join(', ') }}
                             </div>
-                            <div v-if="moduleChange.abilities_removed?.length" class="text-xs text-slate-300">
+                            <div v-if="moduleChange.abilities_removed?.length" class="text-xs text-slate-700">
                               <span class="font-semibold text-rose-300">Removed:</span> {{ moduleChange.abilities_removed.join(', ') }}
                             </div>
                             <div
                               v-for="ruleDiff in moduleChange.abilities_changed || []"
                               :key="`${entry.id}-${moduleChange.module}-ability-${ruleDiff.key}`"
-                              class="rounded border border-slate-700 bg-slate-900 p-3"
+                              class="rounded border border-slate-200 bg-white p-3"
                             >
-                              <p class="text-sm font-semibold text-white">{{ ruleDiff.key }}</p>
+                              <p class="text-sm font-semibold text-slate-800">{{ ruleDiff.key }}</p>
                               <div class="mt-2 grid gap-3 lg:grid-cols-2">
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Before</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.before) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.before) }}</pre>
                                 </div>
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">After</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.after) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.after) }}</pre>
                                 </div>
                               </div>
                             </div>
@@ -895,29 +902,29 @@
                           </div>
                         </div>
 
-                        <div class="rounded border border-slate-700 bg-slate-800 p-3">
+                        <div class="rounded border border-slate-200 bg-white p-3">
                           <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Settings</p>
                           <div class="mt-2 space-y-3">
-                            <div v-if="moduleChange.settings_added?.length" class="text-xs text-slate-300">
-                              <span class="font-semibold text-emerald-300">Added:</span> {{ moduleChange.settings_added.join(', ') }}
+                            <div v-if="moduleChange.settings_added?.length" class="text-xs text-slate-700">
+                              <span class="font-semibold text-emerald-800">Added:</span> {{ moduleChange.settings_added.join(', ') }}
                             </div>
-                            <div v-if="moduleChange.settings_removed?.length" class="text-xs text-slate-300">
+                            <div v-if="moduleChange.settings_removed?.length" class="text-xs text-slate-700">
                               <span class="font-semibold text-rose-300">Removed:</span> {{ moduleChange.settings_removed.join(', ') }}
                             </div>
                             <div
                               v-for="ruleDiff in moduleChange.settings_changed || []"
                               :key="`${entry.id}-${moduleChange.module}-setting-${ruleDiff.key}`"
-                              class="rounded border border-slate-700 bg-slate-900 p-3"
+                              class="rounded border border-slate-200 bg-white p-3"
                             >
-                              <p class="text-sm font-semibold text-white">{{ ruleDiff.key }}</p>
+                              <p class="text-sm font-semibold text-slate-800">{{ ruleDiff.key }}</p>
                               <div class="mt-2 grid gap-3 lg:grid-cols-2">
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Before</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.before) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.before) }}</pre>
                                 </div>
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">After</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.after) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.after) }}</pre>
                                 </div>
                               </div>
                             </div>
@@ -927,29 +934,29 @@
                           </div>
                         </div>
 
-                        <div class="rounded border border-slate-700 bg-slate-800 p-3">
+                        <div class="rounded border border-slate-200 bg-white p-3">
                           <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Template Permissions</p>
                           <div class="mt-2 space-y-3">
-                            <div v-if="moduleChange.template_permissions_added?.length" class="text-xs text-slate-300">
-                              <span class="font-semibold text-emerald-300">Added:</span> {{ moduleChange.template_permissions_added.join(', ') }}
+                            <div v-if="moduleChange.template_permissions_added?.length" class="text-xs text-slate-700">
+                              <span class="font-semibold text-emerald-800">Added:</span> {{ moduleChange.template_permissions_added.join(', ') }}
                             </div>
-                            <div v-if="moduleChange.template_permissions_removed?.length" class="text-xs text-slate-300">
+                            <div v-if="moduleChange.template_permissions_removed?.length" class="text-xs text-slate-700">
                               <span class="font-semibold text-rose-300">Removed:</span> {{ moduleChange.template_permissions_removed.join(', ') }}
                             </div>
                             <div
                               v-for="ruleDiff in moduleChange.template_permissions_changed || []"
                               :key="`${entry.id}-${moduleChange.module}-template-${ruleDiff.key}`"
-                              class="rounded border border-slate-700 bg-slate-900 p-3"
+                              class="rounded border border-slate-200 bg-white p-3"
                             >
-                              <p class="text-sm font-semibold text-white">{{ ruleDiff.key }}</p>
+                              <p class="text-sm font-semibold text-slate-800">{{ ruleDiff.key }}</p>
                               <div class="mt-2 grid gap-3 lg:grid-cols-2">
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Before</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.before) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.before) }}</pre>
                                 </div>
                                 <div>
                                   <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">After</p>
-                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-300">{{ formatRuleValue(ruleDiff.after) }}</pre>
+                                  <pre class="overflow-auto rounded bg-slate-950 p-2 text-[11px] text-slate-700">{{ formatRuleValue(ruleDiff.after) }}</pre>
                                 </div>
                               </div>
                             </div>
@@ -961,22 +968,23 @@
                       </div>
                     </div>
 
-                    <div v-if="filteredChangedModules(entry.summary).length === 0" class="rounded border border-dashed border-slate-700 bg-slate-800 p-3 text-xs text-slate-400">
+                    <div v-if="filteredChangedModules(entry.summary).length === 0" class="rounded border border-dashed border-slate-200 bg-white p-3 text-xs text-slate-500">
                       Tidak ada detail perubahan untuk filter module yang dipilih.
                     </div>
                   </div>
                 </div>
 
-                <div v-if="filteredAuditTrail.length === 0" class="rounded border border-dashed border-slate-700 bg-slate-800 p-4 text-sm text-slate-400">
+                <div v-if="filteredAuditTrail.length === 0" class="rounded border border-dashed border-slate-200 bg-white p-4 text-sm text-slate-500">
                   Belum ada audit trail perubahan access rule.
                 </div>
               </div>
             </div>
           </div>
 
-          <div v-else class="rounded border border-dashed border-slate-700 bg-slate-900 p-8 text-center text-slate-400">Pilih module di sebelah kiri untuk mulai edit access rule.</div>
+          <div v-else class="rounded border border-dashed border-slate-200 bg-white p-8 text-center text-slate-500">Pilih module di sebelah kiri untuk mulai edit access rule.</div>
         </div>
       </div>
+      </main>
     </div>
   </AppLayout>
 </template>
@@ -987,6 +995,7 @@ import { router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Swal from 'sweetalert2';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { ShieldCheck } from 'lucide-vue-next';
 
 const types = [
   ['admin', 'Admin'],
@@ -1033,9 +1042,9 @@ const TagEditor = defineComponent({
     const remove = (index) => emit('update:items', props.items.filter((_, i) => i !== index));
     return () => h('div', { class: 'space-y-2' }, [
       h('div', { class: 'flex flex-wrap gap-2' }, props.items.map((item, index) =>
-        h('span', { class: 'inline-flex items-center gap-1 rounded bg-indigo-600/20 px-2 py-1 text-xs text-indigo-200' }, [
+        h('span', { class: 'inline-flex items-center gap-1 rounded bg-orange-100 px-2 py-1 text-xs text-orange-700' }, [
           item,
-          h('button', { type: 'button', class: 'text-indigo-100 hover:text-white', onClick: () => remove(index) }, 'x'),
+          h('button', { type: 'button', class: 'text-indigo-100 hover:text-slate-800', onClick: () => remove(index) }, 'x'),
         ])
       )),
       h('div', { class: 'flex gap-2' }, [
@@ -1043,11 +1052,11 @@ const TagEditor = defineComponent({
           value: props.pending,
           type: 'text',
           placeholder: props.placeholder,
-          class: 'flex-1 rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white',
+          class: 'flex-1 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800',
           onInput: (event) => emit('update:pending', event.target.value),
           onKeydown: (event) => { if (event.key === 'Enter') { event.preventDefault(); add(); } },
         }),
-        h('button', { type: 'button', class: 'rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-600', onClick: add }, 'Add'),
+        h('button', { type: 'button', class: 'rounded bg-slate-700 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-600', onClick: add }, 'Add'),
       ]),
     ]);
   },
@@ -1778,14 +1787,14 @@ function prevStep() {
 
 function stepButtonClass(stepNumber) {
   if (currentStep.value === stepNumber) {
-    return 'border-indigo-500 bg-indigo-600/20 text-white';
+    return 'border-orange-400 bg-orange-100 text-slate-800';
   }
 
   if (stepNumber > 1 && !hasSelectedModule.value) {
     return 'border-slate-800 bg-slate-950 text-slate-500 cursor-not-allowed';
   }
 
-  return 'border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-600';
+  return 'border-slate-200 bg-white text-slate-700 hover:border-slate-300';
 }
 
 function resetDraft() {
@@ -1867,14 +1876,14 @@ function auditActionTitle(action) {
 
 function auditActionBadgeClass(action) {
   if (action === 'rollback') {
-    return 'bg-amber-500/20 text-amber-300';
+    return 'bg-amber-500/20 text-amber-600';
   }
 
   if (action === 'reset') {
     return 'bg-rose-500/20 text-rose-300';
   }
 
-  return 'bg-emerald-500/20 text-emerald-300';
+  return 'bg-emerald-1000/20 text-emerald-800';
 }
 
 function previewModuleSnapshot(entry) {

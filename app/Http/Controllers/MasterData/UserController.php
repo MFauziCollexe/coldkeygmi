@@ -49,7 +49,7 @@ class UserController extends Controller
             $query->where('department_id', $departmentId);
         }
 
-        $users = $query->orderBy('created_date', 'desc')->paginate(15)->withQueryString();
+        $users = $query->orderBy('created_date', 'desc')->get();
 
         // Get departments for filter
         $departments = Department::where('is_active', true)->orderBy('name')->get(['id', 'name']);

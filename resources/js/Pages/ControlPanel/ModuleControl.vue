@@ -1,59 +1,123 @@
 <template>
   <AppLayout>
-    <div class="p-4 sm:p-6">
-      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 class="text-2xl font-bold">Modul Control</h2>
-          <p class="mt-1 text-sm text-slate-400 sm:hidden">Atur permission user langsung dari Control Panel.</p>
-        </div>
-        <div class="w-full lg:w-auto">
-          <button @click="save" class="bg-indigo-600 px-4 py-2 rounded text-white">Simpan Perubahan</button>
-        </div>
-      </div>
-
-      <div class="bg-slate-800 rounded p-4 flex flex-col gap-6 lg:flex-row">
-        <div class="w-full lg:w-1/4">
-          <h3 class="text-sm text-slate-300 mb-2">Pilih User</h3>
-          <input v-model="userFilter" placeholder="Cari user..." class="w-full px-3 py-2 rounded bg-slate-700 mb-3 text-sm" />
-          <div class="space-y-2 max-h-[320px] overflow-auto lg:max-h-[420px]">
-            <button v-for="u in pagedUsers" :key="u.id" @click="selectUser(u)" :class="['w-full text-left px-4 py-3 rounded', selectedUser && selectedUser.id===u.id ? 'bg-indigo-600 text-white' : 'bg-slate-700 text-slate-300']">
-              <div class="font-semibold">{{ u.name || '-' }}</div>
-              <div class="text-xs text-slate-400">{{ u.email }}</div>
-            </button>
+    <div class="min-h-full bg-slate-50 text-slate-800" style="zoom: 0.8">
+      <header class="border-b border-slate-200 bg-slate-50">
+        <div class="mx-auto flex max-w-[1900px] flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-6">
+          <div class="flex min-w-0 items-center gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm">
+              <SlidersHorizontal class="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold tracking-tight sm:text-2xl">Control Panel - Modul Control</h1>
+              <p class="mt-0.5 text-sm text-slate-500">Atur permission modul per user.</p>
+            </div>
           </div>
-          <div class="mt-2">
-            <Pagination :paginator="userPaginator" :onPageChange="setUserPage" />
-          </div>
+          <button
+            type="button"
+            @click="save"
+            :disabled="saving"
+            class="inline-flex items-center justify-center rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {{ saving ? 'Menyimpan...' : 'Simpan Perubahan' }}
+          </button>
         </div>
+      </header>
 
-        <div class="flex-1 border-t border-slate-700 pt-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
-          <h3 class="text-sm text-slate-300 mb-4">Permission untuk <span class="text-indigo-300">{{ selectedUser ? (selectedUser.name || '-') : '-' }}</span></h3>
+      <main class="mx-auto max-w-[1900px] px-4 py-6 lg:px-6">
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-4">
+            <div class="border-b border-slate-200 px-4 py-4">
+              <h3 class="text-sm font-bold text-slate-800">Pilih User</h3>
+              <p class="mt-0.5 text-xs text-slate-500">Pilih user untuk mengatur permission.</p>
+              <div class="relative mt-3">
+                <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input
+                  v-model="userFilter"
+                  type="search"
+                  placeholder="Cari nama atau email..."
+                  class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+                />
+              </div>
+            </div>
+            <div class="max-h-[560px] space-y-2 overflow-auto p-3">
+              <button
+                v-for="u in pagedUsers"
+                :key="u.id"
+                type="button"
+                @click="selectUser(u)"
+                :class="[
+                  'w-full rounded-xl border px-4 py-3 text-left transition',
+                  selectedUser && selectedUser.id === u.id
+                    ? 'border-orange-300 bg-orange-50 ring-1 ring-orange-200'
+                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                ]"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="truncate text-sm font-semibold" :class="selectedUser && selectedUser.id === u.id ? 'text-orange-800' : 'text-slate-800'">{{ u.name || '-' }}</div>
+                    <div class="mt-0.5 truncate text-xs text-slate-500">{{ u.email || '-' }}</div>
+                  </div>
+                  <span v-if="selectedUser && selectedUser.id === u.id" class="shrink-0 rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white">Dipilih</span>
+                </div>
+              </button>
+              <div v-if="pagedUsers.length === 0" class="px-3 py-10 text-center text-sm text-slate-500">User tidak ditemukan.</div>
+            </div>
+            <div class="border-t border-slate-200 px-4 py-3">
+              <Pagination :paginator="userPaginator" :onPageChange="setUserPage" />
+            </div>
+          </section>
 
-          <div class="space-y-4 max-h-[480px] overflow-auto pr-0 lg:pr-4">
-            <div v-for="group in modulesList" :key="group.key" class="p-4 border border-slate-700 rounded">
-              <label class="flex items-center gap-3">
-                <input type="checkbox" :checked="hasPermission(group.key)" @change="onToggle(group, $event.target.checked)" />
-                <span class="font-semibold">{{ group.label }}</span>
-              </label>
+          <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-8">
+            <div class="border-b border-slate-200 px-4 py-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-800">Permission Modul</h3>
+                  <p class="mt-0.5 text-xs text-slate-500">
+                    User: <span class="font-semibold text-orange-700">{{ selectedUser ? (selectedUser.name || '-') : 'Belum dipilih' }}</span>
+                  </p>
+                </div>
+                <div class="text-xs text-slate-500">
+                  <span class="font-semibold text-slate-700">{{ selectedPermissions.length }}</span> permission aktif
+                </div>
+              </div>
+            </div>
 
-              <div v-if="group.children && group.children.length" class="pl-6 mt-3 space-y-2">
-                <div v-for="child in group.children" :key="child.key">
-                  <label class="flex items-center gap-3">
-                    <input type="checkbox" :checked="hasPermission(child.key)" @change="onToggle(child, $event.target.checked)" />
-                    <span>{{ child.label }}</span>
-                  </label>
-                  <div v-if="child.children" class="pl-6 mt-1">
-                    <div v-for="sub in child.children" :key="sub.key">
-                      <label class="flex items-center gap-3">
-                        <input type="checkbox" :checked="hasPermission(sub.key)" @change="onToggle(sub, $event.target.checked)" />
-                        <span>{{ sub.label }}</span>
-                      </label>
-                      <div v-if="sub.children && sub.children.length" class="pl-6 mt-1">
-                        <div v-for="leaf in sub.children" :key="leaf.key">
-                          <label class="flex items-center gap-3">
-                            <input type="checkbox" :checked="hasPermission(leaf.key)" @change="onToggle(leaf, $event.target.checked)" />
-                            <span>{{ leaf.label }}</span>
-                          </label>
+            <div v-if="!selectedUser" class="px-6 py-16 text-center text-sm text-slate-500">
+              Pilih user terlebih dahulu untuk mengatur permission.
+            </div>
+
+            <div v-else class="max-h-[640px] space-y-3 overflow-auto p-4">
+              <div v-if="loadingPermissions" class="px-3 py-10 text-center text-sm text-slate-500">Memuat permission...</div>
+              <div
+                v-for="group in modulesList"
+                v-else
+                :key="group.key"
+                class="rounded-xl border border-slate-200 bg-slate-50/40 p-4"
+              >
+                <label class="flex cursor-pointer items-center gap-3">
+                  <input type="checkbox" :checked="hasPermission(group.key)" @change="onToggle(group, $event.target.checked)" class="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500/30" />
+                  <span class="text-sm font-bold text-slate-800">{{ group.label }}</span>
+                </label>
+
+                <div v-if="group.children && group.children.length" class="mt-3 space-y-2 pl-7">
+                  <div v-for="child in group.children" :key="child.key">
+                    <label class="flex cursor-pointer items-center gap-3">
+                      <input type="checkbox" :checked="hasPermission(child.key)" @change="onToggle(child, $event.target.checked)" class="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500/30" />
+                      <span class="text-sm font-medium text-slate-700">{{ child.label }}</span>
+                    </label>
+                    <div v-if="child.children" class="mt-2 space-y-2 pl-7">
+                      <div v-for="sub in child.children" :key="sub.key">
+                        <label class="flex cursor-pointer items-center gap-3">
+                          <input type="checkbox" :checked="hasPermission(sub.key)" @change="onToggle(sub, $event.target.checked)" class="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500/30" />
+                          <span class="text-sm text-slate-700">{{ sub.label }}</span>
+                        </label>
+                        <div v-if="sub.children && sub.children.length" class="mt-2 space-y-2 pl-7">
+                          <div v-for="leaf in sub.children" :key="leaf.key">
+                            <label class="flex cursor-pointer items-center gap-3">
+                              <input type="checkbox" :checked="hasPermission(leaf.key)" @change="onToggle(leaf, $event.target.checked)" class="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500/30" />
+                              <span class="text-sm text-slate-600">{{ leaf.label }}</span>
+                            </label>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -61,9 +125,9 @@
                 </div>
               </div>
             </div>
-          </div>
+          </section>
         </div>
-      </div>
+      </main>
     </div>
   </AppLayout>
 </template>
@@ -74,15 +138,17 @@ import AppLayout from '@/Layouts/AppLayout.vue';
 import modules from '@/Config/modules.js';
 import Pagination from '@/Components/Pagination.vue';
 import Swal from 'sweetalert2';
+import { Search, SlidersHorizontal } from 'lucide-vue-next';
 
 const props = defineProps({ users: Array, modules: Object });
 const users = props.users || [];
 
-// allow server-provided modules or fallback to client modules
 const modulesList = props.modules || modules;
 
 const selectedUser = ref(null);
 const selectedPermissions = ref([]);
+const loadingPermissions = ref(false);
+const saving = ref(false);
 
 const userFilter = ref('');
 const userPage = ref(1);
@@ -108,11 +174,10 @@ function setUserPage(page) {
 
 async function selectUser(u) {
   selectedUser.value = u;
-  // fetch current permissions for user (JSON)
+  loadingPermissions.value = true;
   try {
     const res = await fetch(`/control-panel/module-control/user/${u.id}`);
     if (!res.ok) {
-      const text = await res.text();
       Swal.fire({
         icon: 'error',
         title: 'Error',
@@ -124,10 +189,11 @@ async function selectUser(u) {
     }
 
     const data = await res.json();
-    // normalize loaded permissions to underscore format
     selectedPermissions.value = Array.isArray(data.permissions) ? data.permissions.map(p => p.replace(/\./g, '_')) : [];
   } catch (e) {
     selectedPermissions.value = [];
+  } finally {
+    loadingPermissions.value = false;
   }
 }
 
@@ -137,13 +203,12 @@ async function save() {
       icon: 'warning',
       title: 'Alert',
       text: 'Pilih user terlebih dahulu',
-      confirmButtonColor: '#4f46e5'
+      confirmButtonColor: '#f97316'
     });
     return;
   }
-  // normalize keys (convert dot-separated keys to underscore format)
   const normalized = selectedPermissions.value.map(k => k.replace(/\./g, '_'));
-
+  saving.value = true;
   try {
     const response = await fetch('/control-panel/module-control/save', {
       method: 'POST',
@@ -179,19 +244,17 @@ async function save() {
       text: error.message || 'Terjadi kesalahan saat menyimpan permission.',
       confirmButtonColor: '#dc2626',
     });
+  } finally {
+    saving.value = false;
   }
 }
 
 function hasPermission(key) {
-  // normalize key to match stored format (dots -> underscores)
   const normKey = key.replace(/\./g, '_');
-  // check exact key
   if (selectedPermissions.value.includes(normKey)) return true;
-  // check if any descendant of this key is present
   const node = findNodeByKey(key, modulesList);
   if (!node) return false;
   const descendants = collectDescendants(node);
-  // normalize descendant keys when checking
   return descendants.some(k => selectedPermissions.value.includes(k.replace(/\./g, '_')));
 }
 
@@ -221,17 +284,11 @@ function onToggle(node, checked) {
   const keys = [node.key].concat(collectDescendants(node));
   const normalizedKeys = keys.map(k => k.replace(/\./g, '_'));
   if (checked) {
-    // add normalized keys
     for (const k of normalizedKeys) {
       if (!selectedPermissions.value.includes(k)) selectedPermissions.value.push(k);
     }
   } else {
-    // remove normalized keys
     selectedPermissions.value = selectedPermissions.value.filter(x => !normalizedKeys.includes(x));
   }
 }
 </script>
-
-<style scoped>
-.dropdown-item { display: block; }
-</style>

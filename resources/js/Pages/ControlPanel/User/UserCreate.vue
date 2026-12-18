@@ -1,198 +1,146 @@
-<template>
+﻿<template>
   <AppLayout>
-    <div class="max-w-2xl p-4 sm:p-6">
-      <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 class="text-2xl font-bold">Create User</h2>
-          <p class="mt-1 text-sm text-slate-400 sm:hidden">Buat akun user baru dari Control Panel.</p>
-        </div>
-        <Link href="/control-panel/user" class="text-sm text-indigo-400 hover:underline">Back to List</Link>
-      </div>
-
-      <form @submit.prevent="submit" class="space-y-4 rounded bg-slate-800 p-4">
-        <div class="relative">
-          <input
-            v-model="form.name"
-            placeholder=" "
-            class="peer w-full rounded-lg border border-slate-700 bg-slate-800 px-3 pb-2 pt-5 text-slate-100"
-            required
-          />
-          <label
-            class="pointer-events-none absolute left-3 top-0 z-10 -translate-y-1/2 bg-slate-800 px-1 text-xs text-slate-300 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:bg-slate-800 peer-focus:px-1 peer-focus:text-xs peer-focus:text-slate-200"
-          >
-            Name *
-          </label>
-          <div v-if="errors.name" class="mt-1 text-sm text-red-400">{{ errors.name }}</div>
-        </div>
-
-        <div class="relative">
-          <input
-            v-model="form.account"
-            placeholder=" "
-            class="peer w-full rounded-lg border border-slate-700 bg-slate-800 px-3 pb-2 pt-5 text-slate-100"
-            required
-          />
-          <label
-            class="pointer-events-none absolute left-3 top-0 z-10 -translate-y-1/2 bg-slate-800 px-1 text-xs text-slate-300 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:bg-slate-800 peer-focus:px-1 peer-focus:text-xs peer-focus:text-slate-200"
-          >
-            Account *
-          </label>
-          <div v-if="errors.account" class="mt-1 text-sm text-red-400">{{ errors.account }}</div>
-        </div>
-
-        <div class="relative">
-          <input
-            v-model="form.email"
-            type="email"
-            placeholder=" "
-            class="peer w-full rounded-lg border border-slate-700 bg-slate-800 px-3 pb-2 pt-5 text-slate-100"
-            required
-          />
-          <label
-            class="pointer-events-none absolute left-3 top-0 z-10 -translate-y-1/2 bg-slate-800 px-1 text-xs text-slate-300 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:bg-slate-800 peer-focus:px-1 peer-focus:text-xs peer-focus:text-slate-200"
-          >
-            Email *
-          </label>
-          <div v-if="errors.email" class="mt-1 text-sm text-red-400">{{ errors.email }}</div>
-        </div>
-
-        <div class="relative">
-          <input
-            v-model="form.password"
-            type="password"
-            placeholder=" "
-            class="peer w-full rounded-lg border border-slate-700 bg-slate-800 px-3 pb-2 pt-5 text-slate-100"
-            required
-          />
-          <label
-            class="pointer-events-none absolute left-3 top-0 z-10 -translate-y-1/2 bg-slate-800 px-1 text-xs text-slate-300 transition-all peer-placeholder-shown:top-1/2 peer-placeholder-shown:-translate-y-1/2 peer-placeholder-shown:bg-transparent peer-placeholder-shown:px-0 peer-placeholder-shown:text-base peer-placeholder-shown:text-slate-400 peer-focus:top-0 peer-focus:-translate-y-1/2 peer-focus:bg-slate-800 peer-focus:px-1 peer-focus:text-xs peer-focus:text-slate-200"
-          >
-            Password *
-          </label>
-          <div v-if="errors.password" class="mt-1 text-sm text-red-400">{{ errors.password }}</div>
-        </div>
-
-        <div class="relative group">
-          <select
-            v-model="form.status"
-            class="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 pb-2 pt-5 text-slate-100"
-            required
-          >
-            <option value="active">Active</option>
-            <option value="deactivated">Deactivated</option>
-          </select>
-          <label
-            :class="[
-              'pointer-events-none absolute left-3 z-10 transition-all',
-              (form.status
-                ? 'top-0 -translate-y-1/2 bg-slate-800 px-1 text-xs text-slate-300'
-                : 'top-1/2 -translate-y-1/2 bg-transparent px-0 text-base text-slate-400'),
-              'group-focus-within:top-0 group-focus-within:-translate-y-1/2 group-focus-within:bg-slate-800 group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200',
-            ]"
-          >
-            Status *
-          </label>
-          <div v-if="errors.status" class="mt-1 text-sm text-red-400">{{ errors.status }}</div>
-        </div>
-
-        <div class="relative group">
-          <SearchableSelect
-            v-model="form.department_id"
-            :options="departments"
-            option-value="id"
-            option-label="name"
-            placeholder=" "
-            empty-label="Select Department"
-            input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-            button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
-            @update:modelValue="onDepartmentChange"
-          />
-          <label
-            :class="[
-              'pointer-events-none absolute left-3 z-10 transition-all',
-              (form.department_id
-                ? 'top-0 -translate-y-1/2 bg-slate-800 px-1 text-xs text-slate-300'
-                : 'top-1/2 -translate-y-1/2 bg-transparent px-0 text-base text-slate-400'),
-              'group-focus-within:top-0 group-focus-within:-translate-y-1/2 group-focus-within:bg-slate-800 group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200',
-            ]"
-          >
-            Department
-          </label>
-          <div v-if="errors.department_id" class="mt-1 text-sm text-red-400">{{ errors.department_id }}</div>
-        </div>
-
-        <div class="relative group">
-          <SearchableSelect
-            v-model="form.position_id"
-            :options="filteredPositions"
-            option-value="id"
-            option-label="name"
-            placeholder=" "
-            empty-label="Select Position"
-            input-class="w-full pl-3 pr-10 pt-5 pb-2 !bg-slate-800 !border-slate-700 rounded-lg text-slate-100"
-            button-class="border-0 border-l !border-slate-700 rounded-r-lg !bg-slate-800 text-slate-100"
-          />
-          <label
-            :class="[
-              'pointer-events-none absolute left-3 z-10 transition-all',
-              (form.position_id
-                ? 'top-0 -translate-y-1/2 bg-slate-800 px-1 text-xs text-slate-300'
-                : 'top-1/2 -translate-y-1/2 bg-transparent px-0 text-base text-slate-400'),
-              'group-focus-within:top-0 group-focus-within:-translate-y-1/2 group-focus-within:bg-slate-800 group-focus-within:px-1 group-focus-within:text-xs group-focus-within:text-slate-200',
-            ]"
-          >
-            Position
-          </label>
-          <div v-if="errors.position_id" class="mt-1 text-sm text-red-400">{{ errors.position_id }}</div>
-        </div>
-
-        <div class="rounded-lg border border-slate-700 p-3">
-          <label class="flex cursor-pointer items-start gap-2">
-            <input v-model="form.is_customer_user" type="checkbox" class="mt-1 h-4 w-4 rounded bg-slate-700 text-indigo-600" />
-            <span>
-              <span class="text-sm text-slate-200">Akun customer</span>
-              <span class="mt-1 block text-xs text-slate-400">
-                Centang untuk membatasi akses ke customer yang ditugaskan. Jika tidak dicentang, user internal dapat mengakses semua customer.
-              </span>
-            </span>
-          </label>
-        </div>
-
-        <div v-if="form.is_customer_user">
-          <CustomerMultiSelect
-            v-model="form.customer_ids"
-            :options="customers"
-            :error="customerSelectionError"
-          />
-          <p v-if="form.customer_ids.length === 0" class="mt-2 text-sm text-amber-300">
-            Belum ada customer ditugaskan. User ini tidak akan dapat mengakses customer sampai assignment ditambahkan.
-          </p>
-        </div>
-
-        <div class="pt-2">
-          <label class="flex cursor-pointer items-center gap-2">
-            <input v-model="form.is_admin" type="checkbox" class="h-4 w-4 rounded bg-slate-700 text-indigo-600" />
-            <span class="text-sm text-slate-300">Is Admin</span>
-          </label>
-        </div>
-
-        <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-          <Link href="/control-panel/user" class="rounded bg-slate-700 px-4 py-2 text-center text-slate-300 hover:bg-slate-600">
-            Cancel
+    <div class="min-h-full bg-slate-50 text-slate-800" style="zoom: 0.8">
+      <header class="border-b border-slate-200 bg-slate-50">
+        <div class="mx-auto flex max-w-[1900px] flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-6">
+          <div class="flex min-w-0 items-center gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm">
+              <UserPlus class="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold tracking-tight sm:text-2xl">Control Panel - Create User</h1>
+              <p class="mt-0.5 text-sm text-slate-500">Buat akun user baru.</p>
+            </div>
+          </div>
+          <Link href="/control-panel/user" class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100">
+            Back to List
           </Link>
-          <button type="submit" class="rounded bg-indigo-600 px-4 py-2 text-white hover:bg-indigo-700">
-            Create User
-          </button>
         </div>
-      </form>
+      </header>
+
+      <main class="mx-auto max-w-4xl px-4 py-6 lg:px-6">
+        <form @submit.prevent="submit" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="border-b border-slate-200 px-5 py-4 sm:px-6">
+            <h2 class="font-bold text-slate-800">Informasi User</h2>
+            <p class="mt-1 text-sm text-slate-500">Lengkapi data akun di bawah ini.</p>
+          </div>
+
+          <div class="space-y-5 p-5 sm:p-6">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label class="block text-sm font-medium text-slate-700">
+                Name <span class="text-rose-500">*</span>
+                <input v-model="form.name" type="text" class="form-input mt-1" required />
+                <span v-if="errors?.name" class="form-error">{{ errors.name }}</span>
+              </label>
+
+              <label class="block text-sm font-medium text-slate-700">
+                Account <span class="text-rose-500">*</span>
+                <input v-model="form.account" type="text" class="form-input mt-1" required />
+                <span v-if="errors?.account" class="form-error">{{ errors.account }}</span>
+              </label>
+
+              <label class="block text-sm font-medium text-slate-700">
+                Email <span class="text-rose-500">*</span>
+                <input v-model="form.email" type="email" class="form-input mt-1" required />
+                <span v-if="errors?.email" class="form-error">{{ errors.email }}</span>
+              </label>
+
+              <label class="block text-sm font-medium text-slate-700">
+                Password <span class="text-rose-500">*</span>
+                <input v-model="form.password" type="password" class="form-input mt-1" required />
+                <span v-if="errors?.password" class="form-error">{{ errors.password }}</span>
+              </label>
+
+              <label class="block text-sm font-medium text-slate-700">
+                Status <span class="text-rose-500">*</span>
+                <select v-model="form.status" class="form-input mt-1" required>
+                  <option value="active">Active</option>
+                  <option value="deactivated">Deactivated</option>
+                </select>
+                <span v-if="errors?.status" class="form-error">{{ errors.status }}</span>
+              </label>
+
+              <div class="block text-sm font-medium text-slate-700">
+                <span class="mb-1 block">Department</span>
+                <SearchableSelect
+                  v-model="form.department_id"
+                  variant="light"
+                  :options="departments"
+                  option-value="id"
+                  option-label="name"
+                  placeholder="Select Department"
+                  empty-label="Select Department"
+                  input-class="h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/25"
+                  button-class="border-slate-300"
+                  menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+                  option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+                  @update:modelValue="onDepartmentChange"
+                />
+                <span v-if="errors?.department_id" class="form-error">{{ errors.department_id }}</span>
+              </div>
+
+              <div class="block text-sm font-medium text-slate-700 sm:col-span-2">
+                <span class="mb-1 block">Position</span>
+                <SearchableSelect
+                  v-model="form.position_id"
+                  variant="light"
+                  :options="filteredPositions"
+                  option-value="id"
+                  option-label="name"
+                  placeholder="Select Position"
+                  empty-label="Select Position"
+                  input-class="h-[42px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/25"
+                  button-class="border-slate-300"
+                  menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+                  option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-sm hover:bg-slate-50"
+                />
+                <span v-if="errors?.position_id" class="form-error">{{ errors.position_id }}</span>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <label class="flex cursor-pointer items-start gap-3">
+                <input v-model="form.is_customer_user" type="checkbox" class="mt-1 h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500/30" />
+                <span>
+                  <span class="text-sm font-semibold text-slate-800">Akun customer</span>
+                  <span class="mt-1 block text-xs leading-5 text-slate-500">
+                    Centang untuk membatasi akses ke customer yang ditugaskan. Jika tidak dicentang, user internal dapat mengakses semua customer.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            <div v-if="form.is_customer_user">
+              <CustomerMultiSelect v-model="form.customer_ids" :options="customers" :error="customerSelectionError" />
+              <p v-if="form.customer_ids.length === 0" class="mt-2 text-sm text-amber-700">
+                Belum ada customer ditugaskan. User ini tidak akan dapat mengakses customer sampai assignment ditambahkan.
+              </p>
+            </div>
+
+            <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+              <input v-model="form.is_admin" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500/30" />
+              <span class="text-sm font-medium text-slate-700">Is Admin</span>
+            </label>
+          </div>
+
+          <div class="flex flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
+            <Link href="/control-panel/user" class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">
+              Cancel
+            </Link>
+            <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600">
+              Create User
+            </button>
+          </div>
+        </form>
+      </main>
     </div>
   </AppLayout>
 </template>
 
 <script setup>
 import { reactive, computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
+import { UserPlus } from 'lucide-vue-next';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import CustomerMultiSelect from '@/Components/CustomerMultiSelect.vue';
@@ -227,7 +175,7 @@ const customerSelectionError = computed(() => {
 
 const filteredPositions = computed(() => {
   if (!form.department_id) return positions;
-  return positions.filter(p => p.department_id === form.department_id);
+  return positions.filter((p) => p.department_id === form.department_id);
 });
 
 function onDepartmentChange() {
@@ -235,9 +183,6 @@ function onDepartmentChange() {
 }
 
 function submit() {
-  router.post('/control-panel/user', form, {
-    onError: () => {
-    },
-  });
+  router.post('/control-panel/user', form);
 }
 </script>

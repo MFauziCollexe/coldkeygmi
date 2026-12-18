@@ -1,201 +1,200 @@
-<template>
+﻿<template>
   <AppLayout>
-    <div class="p-4 sm:p-6">
-      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 class="text-2xl font-bold">Users</h2>
-          <p class="mt-1 text-sm text-slate-400 sm:hidden">
-            Kelola akun user dari Control Panel.
-          </p>
+    <div class="min-h-full bg-slate-50 text-slate-800" style="zoom: 0.8">
+      <header class="border-b border-slate-200 bg-slate-50">
+        <div class="mx-auto flex max-w-[1900px] flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-6">
+          <div class="flex min-w-0 items-center gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm">
+              <Users class="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold tracking-tight sm:text-2xl">Control Panel - Users</h1>
+              <p class="mt-0.5 text-sm text-slate-500">Kelola akun dan akses pengguna.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="text-sm text-slate-500">
+              Total: <span class="font-semibold text-slate-800">{{ filteredUsers.length }}</span> / {{ users.length }} user
+            </div>
+            <Link href="/control-panel/user/create" class="inline-flex items-center justify-center rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600">
+              Add User
+            </Link>
+          </div>
         </div>
-        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <input
-            v-model="filters.search"
-            @input="onSearchInput"
-            placeholder="Search users..."
-            class="w-full rounded bg-slate-800 px-3 py-2 text-sm sm:w-56"
-          />
-          <select v-model="filters.status" @change="fetch" class="w-full rounded bg-slate-800 px-3 py-2 text-sm sm:w-40">
-            <option value="">All Status</option>
-            <option value="active">Active</option>
-            <option value="deactivated">Deactivated</option>
-          </select>
-          <div class="w-full sm:w-48">
+      </header>
+
+      <main class="mx-auto max-w-[1900px] space-y-5 px-4 py-6 lg:px-6">
+        <div v-if="$page.props.flash?.success" class="rounded-xl border border-emerald-300 bg-emerald-100 px-4 py-3 text-sm text-emerald-700">
+          {{ $page.props.flash.success }}
+        </div>
+        <div v-if="$page.props.errors?.error" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
+          {{ $page.props.errors.error }}
+        </div>
+
+        <section class="grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-sm md:grid-cols-12">
+          <div class="min-w-0 md:col-span-6">
+            <label for="user-search" class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Search</label>
+            <div class="relative">
+              <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                id="user-search"
+                v-model="searchInput"
+                type="search"
+                placeholder="Cari nama, email, atau account..."
+                class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+              />
+            </div>
+          </div>
+          <div class="min-w-0 md:col-span-2">
+            <label for="user-status" class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Status</label>
+            <select id="user-status" v-model="statusFilter" class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25">
+              <option value="">All Status</option>
+              <option value="active">Active</option>
+              <option value="deactivated">Deactivated</option>
+            </select>
+          </div>
+          <div class="min-w-0 md:col-span-4">
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Department</label>
             <SearchableSelect
-              v-model="filters.department_id"
+              v-model="departmentFilter"
+              variant="light"
               :options="departments"
               option-value="id"
               option-label="name"
               placeholder="All Departments"
               empty-label="All Departments"
-              input-class="bg-slate-800 text-sm"
-              @update:modelValue="fetch"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
             />
           </div>
-          <Link href="/control-panel/user/create" class="inline-flex items-center justify-center rounded bg-indigo-600 px-4 py-2 text-white">
-            Add User
-          </Link>
-        </div>
-      </div>
+        </section>
 
-      <div v-if="$page.props.flash?.success" class="bg-green-600/20 border border-green-600 text-green-400 px-4 py-2 rounded mb-4">
-        {{ $page.props.flash.success }}
-      </div>
-
-      <div v-if="$page.props.errors?.error" class="bg-red-600/20 border border-red-600 text-red-400 px-4 py-2 rounded mb-4">
-        {{ $page.props.errors.error }}
-      </div>
-
-      <div class="rounded bg-slate-800 p-4">
-        <div class="space-y-3 lg:hidden">
-          <div
-            v-for="(user, index) in users.data"
-            :key="user.id"
-            class="rounded-lg border border-slate-700 bg-slate-900/40 p-4"
-          >
-            <div class="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <div class="text-xs text-slate-400">
-                  #{{ (users.current_page - 1) * users.per_page + index + 1 }}
+        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div class="space-y-3 p-4 lg:hidden">
+            <div v-for="(user, index) in visibleUsers" :key="user.id" class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <div class="mb-3 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs text-slate-400">#{{ (userPage - 1) * PAGE_SIZE + index + 1 }}</div>
+                  <div class="truncate text-base font-semibold text-slate-800">{{ user.account }}</div>
+                  <div class="mt-1 break-all text-sm text-slate-600">{{ user.email }}</div>
                 </div>
-                <div class="text-base font-semibold text-slate-100">{{ user.account }}</div>
-                <div class="mt-1 break-all text-sm text-slate-300">{{ user.email }}</div>
-              </div>
-              <div class="shrink-0 rounded-full px-2 py-1 text-xs font-semibold" :class="user.status === 'active' ? 'bg-green-600/15 text-green-400' : 'bg-red-600/15 text-red-400'">
-                {{ user.status }}
-              </div>
-            </div>
-
-            <div class="space-y-2 text-sm">
-              <div class="flex justify-between gap-4">
-                <span class="text-slate-400">Department</span>
-                <span class="text-right text-slate-200">{{ user.department?.name || '-' }}</span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-slate-400">Position</span>
-                <span class="text-right text-slate-200">{{ user.position?.name || '-' }}</span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-slate-400">Admin</span>
-                <span :class="user.is_admin ? 'text-yellow-400' : 'text-slate-300'">
-                  {{ user.is_admin ? 'Yes' : 'No' }}
-                </span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-slate-400">Created</span>
-                <span class="text-right text-slate-200">{{ formatDate(user.created_date) }}</span>
-              </div>
-            </div>
-
-            <div class="mt-4 flex gap-2">
-              <button
-                v-if="canCreateLoginLink"
-                @click="createLoginLink(user)"
-                :disabled="creatingLinkFor === user.id || user.status !== 'active'"
-                class="flex-1 rounded bg-amber-500 px-3 py-2 text-sm font-medium text-slate-950 hover:bg-amber-400 disabled:opacity-50"
-              >
-                {{ creatingLinkFor === user.id ? 'Creating...' : 'Login as' }}
-              </button>
-              <Link
-                :href="`/control-panel/user/${user.id}/edit`"
-                class="flex-1 rounded bg-indigo-600 px-3 py-2 text-center text-sm font-medium text-white hover:bg-indigo-500"
-              >
-                Edit
-              </Link>
-              <button
-                @click="deleteUser(user)"
-                class="flex-1 rounded bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-500"
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-
-          <div v-if="users.data.length === 0" class="rounded-lg border border-dashed border-slate-700 px-4 py-8 text-center text-slate-400">
-            No users found.
-          </div>
-        </div>
-
-        <div class="hidden lg:block overflow-x-auto">
-        <table class="w-full table-auto">
-          <thead>
-            <tr class="text-left text-slate-400">
-              <th class="py-2">#</th>
-              <th>Account</th>
-              <th>Email</th>
-              <th>Department</th>
-              <th>Position</th>
-              <th>Status</th>
-              <th>Admin</th>
-              <th>Created</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(user, index) in users.data" :key="user.id" class="border-t border-slate-700">
-              <td class="py-3">{{ (users.current_page - 1) * users.per_page + index + 1 }}</td>
-              <td>
-                <div class="flex min-w-36 items-center justify-between gap-3">
-                  <span>{{ user.account }}</span>
-                  <button
-                    v-if="canCreateLoginLink"
-                    type="button"
-                    :disabled="creatingLinkFor === user.id || user.status !== 'active'"
-                    class="shrink-0 font-semibold text-amber-300 hover:text-amber-200 disabled:opacity-50"
-                    :title="user.status === 'active' ? `Create temporary login link for ${user.account}` : 'Only active users can be selected'"
-                    @click="createLoginLink(user)"
-                  >
-                    {{ creatingLinkFor === user.id ? 'Creating...' : 'Login as' }}
-                  </button>
-                </div>
-              </td>
-              <td>{{ user.email }}</td>
-              <td>{{ user.department?.name || '-' }}</td>
-              <td>{{ user.position?.name || '-' }}</td>
-              <td>
-                <span :class="user.status === 'active' ? 'text-green-400' : 'text-red-400'">
+                <span :class="user.status === 'active' ? 'bg-emerald-200 text-emerald-800' : 'bg-rose-100 text-rose-700'" class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold">
                   {{ user.status }}
                 </span>
-              </td>
-              <td>
-                <span :class="user.is_admin ? 'text-yellow-400' : 'text-slate-400'">
-                  {{ user.is_admin ? 'Yes' : 'No' }}
-                </span>
-              </td>
-              <td>{{ formatDate(user.created_date) }}</td>
-              <td class="flex gap-2">
-                <Link :href="`/control-panel/user/${user.id}/edit`" class="text-indigo-400 hover:text-indigo-300">Edit</Link>
-                <button @click="deleteUser(user)" class="text-red-400 hover:text-red-300">Delete</button>
-              </td>
-            </tr>
-            <tr v-if="users.data.length === 0">
-              <td colspan="9" class="py-4 text-center text-slate-400">No users found.</td>
-            </tr>
-          </tbody>
-        </table>
-        </div>
+              </div>
+              <dl class="space-y-1.5 text-sm">
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Department</dt><dd class="text-right text-slate-800">{{ user.department?.name || '-' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Position</dt><dd class="text-right text-slate-800">{{ user.position?.name || '-' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Admin</dt><dd :class="user.is_admin ? 'font-semibold text-amber-600' : 'text-slate-700'">{{ user.is_admin ? 'Yes' : 'No' }}</dd></div>
+                <div class="flex justify-between gap-4"><dt class="text-slate-500">Created</dt><dd class="text-right text-slate-800">{{ formatDate(user.created_date) }}</dd></div>
+              </dl>
+              <div class="mt-4 flex flex-wrap gap-2">
+                <button v-if="canCreateLoginLink" @click="createLoginLink(user)" :disabled="creatingLinkFor === user.id || user.status !== 'active'" class="inline-flex items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50">
+                  {{ creatingLinkFor === user.id ? 'Creating...' : 'Login as' }}
+                </button>
+                <Link :href="`/control-panel/user/${user.id}/edit`" class="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">Edit</Link>
+                <button @click="deleteUser(user)" class="inline-flex items-center justify-center rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 transition hover:bg-rose-50">Delete</button>
+              </div>
+            </div>
+            <div v-if="filteredUsers.length === 0" class="rounded-lg border border-dashed border-slate-300 px-4 py-10 text-center text-sm text-slate-500">No users found.</div>
+          </div>
 
-        <div class="mt-4">
-          <Pagination :paginator="users" :onPageChange="goToPage" />
+          <div class="hidden overflow-x-auto lg:block">
+            <table class="w-full border-collapse text-sm">
+              <thead>
+                <tr class="bg-blue-800 text-left text-xs font-bold uppercase tracking-wider text-white">
+                  <th class="border-b border-slate-200 px-4 py-3">#</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Account</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Email</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Department</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Position</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Status</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Admin</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Created</th>
+                  <th class="border-b border-slate-200 px-4 py-3">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr v-for="(user, index) in visibleUsers" :key="user.id" class="transition hover:bg-slate-50/80">
+                  <td class="px-4 py-3 text-slate-500">{{ (userPage - 1) * PAGE_SIZE + index + 1 }}</td>
+                  <td class="px-4 py-3">
+                    <div class="flex min-w-36 items-center justify-between gap-3">
+                      <span class="font-medium text-slate-800">{{ user.account }}</span>
+                      <button
+                        v-if="canCreateLoginLink"
+                        type="button"
+                        :disabled="creatingLinkFor === user.id || user.status !== 'active'"
+                        class="shrink-0 text-xs font-semibold text-amber-700 underline decoration-amber-300 underline-offset-2 hover:text-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
+                        :title="user.status === 'active' ? `Create temporary login link for ${user.account}` : 'Only active users can be selected'"
+                        @click="createLoginLink(user)"
+                      >
+                        {{ creatingLinkFor === user.id ? 'Creating...' : 'Login as' }}
+                      </button>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3 text-slate-700">{{ user.email }}</td>
+                  <td class="px-4 py-3 text-slate-700">{{ user.department?.name || '-' }}</td>
+                  <td class="px-4 py-3 text-slate-700">{{ user.position?.name || '-' }}</td>
+                  <td class="px-4 py-3">
+                    <span :class="user.status === 'active' ? 'bg-emerald-200 text-emerald-800' : 'bg-rose-100 text-rose-700'" class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold">
+                      {{ user.status }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3">
+                    <span :class="user.is_admin ? 'font-semibold text-amber-700' : 'text-slate-500'">{{ user.is_admin ? 'Yes' : 'No' }}</span>
+                  </td>
+                  <td class="px-4 py-3 text-slate-600">{{ formatDate(user.created_date) }}</td>
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                      <Link :href="`/control-panel/user/${user.id}/edit`" class="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-700 transition hover:bg-slate-100" title="Edit" :aria-label="`Edit ${user.account}`">
+                        <Pencil class="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                      <button @click="deleteUser(user)" class="inline-flex items-center justify-center rounded-lg border border-rose-200 p-2 text-rose-700 transition hover:bg-rose-50" title="Delete" :aria-label="`Delete ${user.account}`">
+                        <Trash2 class="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="filteredUsers.length === 0">
+                  <td colspan="9" class="px-4 py-10 text-center text-sm text-slate-500">No users found.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+            <span>Menampilkan {{ visibleUsers.length }} dari {{ filteredUsers.length }} hasil · {{ users.length }} user tersimpan.</span>
+            <div v-if="userPageCount > 1" class="flex items-center gap-2">
+              <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="userPage === 1" @click="userPage--">Sebelumnya</button>
+              <span>Halaman {{ userPage }} / {{ userPageCount }}</span>
+              <button type="button" class="rounded border border-slate-200 px-2.5 py-1.5 disabled:opacity-40" :disabled="userPage === userPageCount" @click="userPage++">Berikutnya</button>
+            </div>
+          </div>
         </div>
-      </div>
+      </main>
     </div>
 
-    <div v-if="loginAsUrl" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" @click.self="closeLoginLink">
-      <section role="dialog" aria-modal="true" aria-labelledby="login-as-title" class="w-full max-w-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-6">
-        <div class="flex items-start justify-between gap-4">
+    <div v-if="loginAsUrl" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" @click.self="closeLoginLink">
+      <section role="dialog" aria-modal="true" aria-labelledby="login-as-title" class="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div class="flex items-start justify-between gap-4 bg-[#203c4a] px-6 py-5 text-white">
           <div>
-            <h2 id="login-as-title" class="text-lg font-semibold text-white">Temporary login link created</h2>
-            <p class="mt-1 text-sm text-slate-400">One-time use · expires in 5 minutes</p>
+            <h2 id="login-as-title" class="text-lg font-bold">Temporary login link created</h2>
+            <p class="mt-1 text-sm text-slate-300">One-time use - expires in 5 minutes</p>
           </div>
-          <button type="button" aria-label="Close" class="rounded border border-slate-700 px-2 py-1 text-slate-300 hover:bg-slate-800" @click="closeLoginLink">Close</button>
-        </div>
-        <p class="mt-4 text-sm leading-6 text-slate-300">Copy this link, open an Incognito window, and paste it there. The link shows a confirmation page before signing in.</p>
-        <input ref="loginLinkInput" :value="loginAsUrl" readonly class="mt-3 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-200" @focus="$event.target.select()" />
-        <div class="mt-4 flex justify-end">
-          <button type="button" class="rounded bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-400" @click="copyLoginLink">
-            {{ copied ? 'Copied' : 'Copy link' }}
+          <button type="button" aria-label="Close" class="rounded-lg p-2 text-slate-300 transition hover:bg-white/10 hover:text-white" @click="closeLoginLink">
+            <X class="h-5 w-5" aria-hidden="true" />
           </button>
+        </div>
+        <div class="p-5 sm:p-6">
+          <p class="text-sm leading-6 text-slate-600">Copy this link, open an Incognito window, and paste it there. The link shows a confirmation page before signing in.</p>
+          <input ref="loginLinkInput" :value="loginAsUrl" readonly class="mt-3 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/25" @focus="$event.target.select()" />
+          <div class="mt-4 flex justify-end">
+            <button type="button" class="rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600" @click="copyLoginLink">
+              {{ copied ? 'Copied' : 'Copy link' }}
+            </button>
+          </div>
         </div>
       </section>
     </div>
@@ -203,65 +202,59 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
-import { router } from '@inertiajs/vue3';
+import { ref, computed, watch } from 'vue';
+import { Link, usePage, router } from '@inertiajs/vue3';
+import { Pencil, Search, Trash2, Users, X } from 'lucide-vue-next';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
-import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { useDebouncedValue } from '@/Composables/useDebouncedValue.js';
 
 const props = defineProps({
-  users: Object,
-  filters: Object,
-  departments: Array,
+  users: { type: [Array, Object], default: () => [] },
+  filters: { type: Object, default: () => ({}) },
+  departments: { type: Array, default: () => [] },
   canCreateLoginLink: { type: Boolean, default: false },
 });
 
-const users = computed(() => props.users);
+const PAGE_SIZE = 15;
+const users = computed(() => Array.isArray(props.users) ? props.users : (props.users?.data || []));
 const page = usePage();
 const creatingLinkFor = ref(null);
 const loginAsUrl = ref('');
 const copied = ref(false);
 const loginLinkInput = ref(null);
 
-const filters = reactive({
-  search: props.filters.search || '',
-  status: props.filters.status || '',
-  department_id: props.filters.department_id || '',
-});
+const searchInput = ref(props.filters?.search || '');
+const debouncedSearch = useDebouncedValue(searchInput, 250);
+const statusFilter = ref(props.filters?.status || '');
+const departmentFilter = ref(props.filters?.department_id || '');
+const userPage = ref(1);
 
 const departments = props.departments || [];
 
-let searchTimer = null;
-function onSearchInput() {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => fetch(), 350);
-}
+const filteredUsers = computed(() => {
+  const search = String(debouncedSearch.value || '').trim().toLowerCase();
+  return users.value.filter((user) => {
+    const matchesSearch = !search || [
+      user.name,
+      user.account,
+      user.email,
+      user.department?.name,
+      user.position?.name,
+    ].some((value) => String(value || '').toLowerCase().includes(search));
+    return matchesSearch
+      && (!statusFilter.value || user.status === statusFilter.value)
+      && (!departmentFilter.value || String(user.department_id || user.department?.id || '') === String(departmentFilter.value));
+  });
+});
 
-function fetch() {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.department_id) params.department_id = filters.department_id;
-  router.get('/control-panel/user', params, { preserveState: true, preserveScroll: true });
-}
+const userPageCount = computed(() => Math.max(1, Math.ceil(filteredUsers.value.length / PAGE_SIZE)));
+const visibleUsers = computed(() => filteredUsers.value.slice((userPage.value - 1) * PAGE_SIZE, userPage.value * PAGE_SIZE));
 
-function goToPage(pageNum) {
-  const params = { page: pageNum };
-  if (filters.search) params.search = filters.search;
-  if (filters.status) params.status = filters.status;
-  if (filters.department_id) params.department_id = filters.department_id;
-  router.get('/control-panel/user', params, { preserveState: true, preserveScroll: true });
-}
-
-function next() {
-  if (users.value.next_page_url) goToPage(users.value.current_page + 1);
-}
-
-function prev() {
-  if (users.value.prev_page_url) goToPage(users.value.current_page - 1);
-}
+watch([debouncedSearch, statusFilter, departmentFilter], () => {
+  userPage.value = 1;
+});
 
 function createLoginLink(user) {
   creatingLinkFor.value = user.id;
@@ -304,16 +297,12 @@ function formatDate(date) {
 async function deleteUser(user) {
   const ok = await swalConfirm({
     title: 'Delete User',
-    text: `Are you sure you want to delete ${user.first_name} ${user.last_name}?`,
+    text: `Are you sure you want to delete ${user.name || user.account}?`,
     confirmButtonText: 'Delete',
     confirmButtonColor: '#dc2626',
   });
   if (!ok) return;
 
-  router.delete(`/control-panel/user/${user.id}`, {
-    onSuccess: () => {
-      // Reload to get updated list
-    },
-  });
+  router.delete(`/control-panel/user/${user.id}`);
 }
 </script>

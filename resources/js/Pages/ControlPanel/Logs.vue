@@ -1,183 +1,216 @@
 <template>
   <AppLayout>
-    <div class="p-4 sm:p-6">
-      <div class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h2 class="text-2xl font-bold">Activity Logs</h2>
-          <p class="mt-1 text-sm text-slate-400 sm:hidden">Pantau aktivitas penting sistem dari Control Panel.</p>
-        </div>
-        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+    <div class="min-h-full bg-slate-50 text-slate-800" style="zoom: 0.8">
+      <header class="border-b border-slate-200 bg-slate-50">
+        <div class="mx-auto flex max-w-[1900px] flex-wrap items-center justify-between gap-4 px-4 py-4 lg:px-6">
+          <div class="flex min-w-0 items-center gap-4">
+            <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-sm">
+              <ScrollText class="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-xl font-bold tracking-tight sm:text-2xl">Control Panel - Activity Logs</h1>
+              <p class="mt-0.5 text-sm text-slate-500">Pantau aktivitas penting sistem.</p>
+            </div>
+          </div>
           <button
             type="button"
-            class="px-3 py-2 rounded bg-rose-600 text-sm font-semibold text-white hover:bg-rose-500"
+            class="inline-flex items-center justify-center rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-rose-600"
             @click="clearLogs"
           >
             Hapus Semua Log
           </button>
-          <input v-model="filters.search" @input="onSearchInput" placeholder="Search logs..." class="w-full px-3 py-2 rounded bg-slate-800 text-sm sm:w-48" />
-          <div class="w-full sm:w-44">
+        </div>
+      </header>
+
+      <main class="mx-auto max-w-[1900px] space-y-5 px-4 py-6 lg:px-6">
+        <section class="grid grid-cols-1 items-end gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-sm md:grid-cols-12">
+          <div class="min-w-0 md:col-span-4">
+            <label for="log-search" class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Search</label>
+            <div class="relative">
+              <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                id="log-search"
+                v-model="filters.search"
+                @input="onSearchInput"
+                type="search"
+                placeholder="Cari deskripsi, user, tabel..."
+                class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 py-2 pl-9 pr-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/25"
+              />
+            </div>
+          </div>
+          <div class="min-w-0 md:col-span-2">
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Table</label>
             <SearchableSelect
               v-model="filters.table_name"
+              variant="light"
               :options="tableNames"
               placeholder="All Tables"
               empty-label="All Tables"
-              input-class="bg-slate-800 text-sm"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
               @update:modelValue="fetch"
             />
           </div>
-          <div class="w-full sm:w-44">
+          <div class="min-w-0 md:col-span-2">
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Action</label>
             <SearchableSelect
               v-model="filters.action"
+              variant="light"
               :options="actions"
               placeholder="All Actions"
               empty-label="All Actions"
-              input-class="bg-slate-800 text-sm"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
               @update:modelValue="fetch"
             />
           </div>
-          <div class="w-full sm:w-52">
+          <div class="min-w-0 md:col-span-4">
+            <label class="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">User</label>
             <SearchableSelect
               v-model="filters.user_id"
+              variant="light"
               :options="users"
               option-value="user_id"
               option-label="user_email"
               placeholder="All Users"
               empty-label="All Users"
-              input-class="bg-slate-800 text-sm"
+              input-class="h-[38px] w-full rounded-lg border border-slate-300 bg-slate-50/70 px-3 text-xs font-medium text-slate-800 transition hover:bg-white focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/25"
+              button-class="border-slate-300"
+              menu-class="z-40 mt-1.5 max-h-60 rounded-xl border-slate-200 shadow-xl"
+              option-class="cursor-pointer border-slate-100 px-3 py-2.5 text-xs hover:bg-slate-50"
               @update:modelValue="fetch"
             />
           </div>
-        </div>
-      </div>
+        </section>
 
-      <div class="bg-slate-800 rounded p-4">
-        <div class="space-y-3 lg:hidden">
-          <div v-for="log in logs.data" :key="log.id" class="rounded-lg border border-slate-700 bg-slate-900/40 p-4">
-            <div class="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <div class="text-xs text-slate-400">#{{ log.id }}</div>
-                <div class="mt-1 text-sm font-semibold text-slate-100">{{ log.table_name }}</div>
-                <div class="mt-1 text-xs text-slate-400">{{ log.user_email || '-' }}</div>
-              </div>
-              <span :class="actionClass(log.action)" class="px-2 py-1 rounded text-xs font-semibold">
-                {{ log.action }}
-              </span>
-            </div>
-            <div class="space-y-2 text-sm">
-              <div class="flex justify-between gap-4">
-                <span class="text-slate-400">IP Address</span>
-                <span class="text-right text-slate-200">{{ log.ip_address || '-' }}</span>
-              </div>
-              <div class="flex justify-between gap-4">
-                <span class="text-slate-400">Created</span>
-                <span class="text-right text-slate-200">{{ log.created_date ? new Date(log.created_date).toLocaleString() : '-' }}</span>
-              </div>
-              <div>
-                <div class="text-slate-400">Description</div>
-                <div class="mt-1 text-slate-200">{{ log.description || '-' }}</div>
-              </div>
-            </div>
-            <button @click="viewDetails(log)" class="mt-4 w-full rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500">
-              View Details
-            </button>
-          </div>
-        </div>
-
-        <div class="hidden lg:block overflow-x-auto">
-        <table class="w-full table-auto">
-          <thead>
-            <tr class="text-left text-slate-400">
-              <th class="py-2">#</th>
-              <th>Table</th>
-              <th>Action</th>
-              <th>User</th>
-              <th>Description</th>
-              <th>IP Address</th>
-              <th>Created</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="log in logs.data" :key="log.id" class="border-t border-slate-700">
-              <td class="py-3">{{ log.id }}</td>
-              <td>{{ log.table_name }}</td>
-              <td>
-                <span :class="actionClass(log.action)" class="px-2 py-1 rounded text-xs font-semibold">
+        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div class="space-y-3 p-4 lg:hidden">
+            <div v-for="log in logs.data" :key="log.id" class="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <div class="mb-3 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs text-slate-400">#{{ log.id }}</div>
+                  <div class="mt-1 text-sm font-semibold text-slate-800">{{ log.table_name }}</div>
+                  <div class="mt-1 break-all text-xs text-slate-500">{{ log.user_email || '-' }}</div>
+                </div>
+                <span :class="actionClass(log.action)" class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold">
                   {{ log.action }}
                 </span>
-              </td>
-              <td>{{ log.user_email || '-' }}</td>
-              <td class="max-w-xs truncate" :title="log.description">{{ log.description || '-' }}</td>
-              <td>{{ log.ip_address || '-' }}</td>
-              <td>{{ log.created_date ? new Date(log.created_date).toLocaleString() : '-' }}</td>
-              <td class="text-right">
-                <button @click="viewDetails(log)" class="text-indigo-400">View</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        </div>
-
-        <!-- Details Modal -->
-        <div v-if="selectedLog" class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" @click="selectedLog = null">
-          <div class="bg-slate-800 rounded-lg p-4 sm:p-6 max-w-2xl w-full max-h-[80vh] overflow-auto" @click.stop>
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-xl font-bold">Log Details</h3>
-              <button @click="selectedLog = null" class="text-slate-400 hover:text-white">&times;</button>
-            </div>
-            
-            <div class="space-y-4">
-              <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label class="text-slate-400 text-sm">ID</label>
-                  <div class="font-semibold">{{ selectedLog.id }}</div>
-                </div>
-                <div>
-                  <label class="text-slate-400 text-sm">Action</label>
-                  <div><span :class="actionClass(selectedLog.action)" class="px-2 py-1 rounded text-xs font-semibold">{{ selectedLog.action }}</span></div>
-                </div>
-                <div>
-                  <label class="text-slate-400 text-sm">Table</label>
-                  <div class="font-semibold">{{ selectedLog.table_name }}</div>
-                </div>
-                <div>
-                  <label class="text-slate-400 text-sm">Record ID</label>
-                  <div class="font-semibold">{{ selectedLog.record_id }}</div>
-                </div>
-                <div>
-                  <label class="text-slate-400 text-sm">User</label>
-                  <div class="font-semibold">{{ selectedLog.user_email || '-' }}</div>
-                </div>
-                <div>
-                  <label class="text-slate-400 text-sm">IP Address</label>
-                  <div class="font-semibold">{{ selectedLog.ip_address || '-' }}</div>
-                </div>
-                <div class="col-span-2">
-                  <label class="text-slate-400 text-sm">Description</label>
-                  <div class="font-semibold">{{ selectedLog.description || '-' }}</div>
-                </div>
-                <div class="col-span-2">
-                  <label class="text-slate-400 text-sm">Created</label>
-                  <div class="font-semibold">{{ selectedLog.created_date ? new Date(selectedLog.created_date).toLocaleString() : '-' }}</div>
-                </div>
-                <div v-if="selectedLog.old_values" class="col-span-2">
-                  <label class="text-slate-400 text-sm">Old Values</label>
-                  <pre class="bg-slate-900 p-3 rounded text-xs overflow-auto max-h-40">{{ JSON.stringify(selectedLog.old_values, null, 2) }}</pre>
-                </div>
-                <div v-if="selectedLog.new_values" class="col-span-2">
-                  <label class="text-slate-400 text-sm">New Values</label>
-                  <pre class="bg-slate-900 p-3 rounded text-xs overflow-auto max-h-40">{{ JSON.stringify(selectedLog.new_values, null, 2) }}</pre>
-                </div>
               </div>
+              <div class="space-y-1.5 text-sm">
+                <div class="flex justify-between gap-4"><span class="text-slate-500">IP Address</span><span class="text-right text-slate-800">{{ log.ip_address || '-' }}</span></div>
+                <div class="flex justify-between gap-4"><span class="text-slate-500">Created</span><span class="text-right text-slate-800">{{ formatDate(log.created_date) }}</span></div>
+                <div><div class="text-slate-500">Description</div><div class="mt-1 text-slate-800">{{ log.description || '-' }}</div></div>
+              </div>
+              <button @click="viewDetails(log)" class="mt-4 w-full rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-600">
+                View Details
+              </button>
             </div>
+            <div v-if="!logs.data?.length" class="py-10 text-center text-sm text-slate-500">Belum ada log.</div>
+          </div>
+
+          <div class="hidden overflow-x-auto lg:block">
+            <table class="w-full min-w-[980px] table-auto text-sm">
+              <thead class="border-b border-slate-200 bg-slate-50 text-left text-slate-500">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">#</th>
+                  <th class="px-4 py-3 font-semibold">Table</th>
+                  <th class="px-4 py-3 font-semibold">Action</th>
+                  <th class="px-4 py-3 font-semibold">User</th>
+                  <th class="px-4 py-3 font-semibold">Description</th>
+                  <th class="px-4 py-3 font-semibold">IP Address</th>
+                  <th class="px-4 py-3 font-semibold">Created</th>
+                  <th class="px-4 py-3 font-semibold text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="log in logs.data" :key="log.id" class="border-t border-slate-100 align-top hover:bg-slate-50/70">
+                  <td class="px-4 py-3 text-slate-500">{{ log.id }}</td>
+                  <td class="px-4 py-3 font-medium text-slate-800">{{ log.table_name }}</td>
+                  <td class="px-4 py-3">
+                    <span :class="actionClass(log.action)" class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold">
+                      {{ log.action }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 text-slate-700">{{ log.user_email || '-' }}</td>
+                  <td class="max-w-xs truncate px-4 py-3 text-slate-700" :title="log.description">{{ log.description || '-' }}</td>
+                  <td class="px-4 py-3 text-slate-700">{{ log.ip_address || '-' }}</td>
+                  <td class="px-4 py-3 text-slate-700 whitespace-nowrap">{{ formatDate(log.created_date) }}</td>
+                  <td class="px-4 py-3 text-right">
+                    <button @click="viewDetails(log)" class="text-sm font-semibold text-orange-600 hover:text-orange-700">View</button>
+                  </td>
+                </tr>
+                <tr v-if="!logs.data?.length">
+                  <td colspan="8" class="px-4 py-10 text-center text-sm text-slate-500">Belum ada log.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="flex flex-col gap-3 border-t border-slate-200 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="text-sm text-slate-500">
+              Showing {{ logs.from || 0 }} to {{ logs.to || 0 }} of {{ logs.total || 0 }} entries
+            </div>
+            <Pagination :paginator="logs" :onPageChange="goToPage" />
           </div>
         </div>
+      </main>
 
-        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="text-sm text-slate-400">
-            Showing {{ logs.from || 0 }} to {{ logs.to || 0 }} of {{ logs.total || 0 }} entries
+      <div v-if="selectedLog" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4" @click="selectedLog = null">
+        <div class="max-h-[85vh] w-full max-w-3xl overflow-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-6" @click.stop>
+          <div class="mb-4 flex items-center justify-between gap-3 border-b border-slate-200 pb-4">
+            <div>
+              <h3 class="text-lg font-bold text-slate-800">Log Details</h3>
+              <p class="mt-0.5 text-sm text-slate-500">Detail aktivitas #{{ selectedLog.id }}</p>
+            </div>
+            <button @click="selectedLog = null" class="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">&times;</button>
           </div>
-          <Pagination :paginator="logs" :onPageChange="goToPage" />
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">ID</label>
+              <div class="mt-1 font-semibold text-slate-800">{{ selectedLog.id }}</div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Action</label>
+              <div class="mt-1"><span :class="actionClass(selectedLog.action)" class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold">{{ selectedLog.action }}</span></div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Table</label>
+              <div class="mt-1 font-semibold text-slate-800">{{ selectedLog.table_name || '-' }}</div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Record ID</label>
+              <div class="mt-1 font-semibold text-slate-800">{{ selectedLog.record_id ?? '-' }}</div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">User</label>
+              <div class="mt-1 font-semibold text-slate-800 break-all">{{ selectedLog.user_email || '-' }}</div>
+            </div>
+            <div>
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">IP Address</label>
+              <div class="mt-1 font-semibold text-slate-800">{{ selectedLog.ip_address || '-' }}</div>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Description</label>
+              <div class="mt-1 whitespace-pre-wrap font-medium text-slate-800">{{ selectedLog.description || '-' }}</div>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Created</label>
+              <div class="mt-1 font-semibold text-slate-800">{{ formatDate(selectedLog.created_date) }}</div>
+            </div>
+            <div v-if="selectedLog.old_values" class="sm:col-span-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">Old Values</label>
+              <pre class="mt-1 max-h-52 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800">{{ JSON.stringify(selectedLog.old_values, null, 2) }}</pre>
+            </div>
+            <div v-if="selectedLog.new_values" class="sm:col-span-2">
+              <label class="text-xs font-semibold uppercase tracking-wider text-slate-500">New Values</label>
+              <pre class="mt-1 max-h-52 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800">{{ JSON.stringify(selectedLog.new_values, null, 2) }}</pre>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -191,6 +224,7 @@ import { router } from '@inertiajs/vue3';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 import Pagination from '@/Components/Pagination.vue';
 import { swalConfirm } from '@/Utils/swalConfirm';
+import { Search, ScrollText } from 'lucide-vue-next';
 
 const props = defineProps({
   logs: Object,
@@ -206,10 +240,10 @@ const actions = props.actions || [];
 const users = props.users || [];
 
 const filters = reactive({
-  search: props.filters.search || '',
-  table_name: props.filters.table_name || '',
-  action: props.filters.action || '',
-  user_id: props.filters.user_id || '',
+  search: props.filters?.search || '',
+  table_name: props.filters?.table_name || '',
+  action: props.filters?.action || '',
+  user_id: props.filters?.user_id || '',
 });
 
 const selectedLog = ref(null);
@@ -220,30 +254,35 @@ function onSearchInput() {
   searchTimer = setTimeout(() => fetch(), 350);
 }
 
-function fetch() {
+function buildParams() {
   const params = {};
   if (filters.search) params.search = filters.search;
   if (filters.table_name) params.table_name = filters.table_name;
   if (filters.action) params.action = filters.action;
   if (filters.user_id) params.user_id = filters.user_id;
-  router.get('/control-panel/logs', params, { preserveState: true, preserveScroll: true });
+  return params;
 }
 
-function goToPage(pageNum) {
-  const params = {};
-  if (filters.search) params.search = filters.search;
-  if (filters.table_name) params.table_name = filters.table_name;
-  if (filters.action) params.action = filters.action;
-  if (filters.user_id) params.user_id = filters.user_id;
-  router.get('/control-panel/logs', { ...params, page: pageNum }, { preserveState: true, preserveScroll: true });
+function fetch(page) {
+  router.get('/control-panel/logs', { ...buildParams(), page }, { preserveState: true, replace: true });
 }
 
-function next() {
-  if (logs.value.next_page_url) goToPage(logs.value.current_page + 1);
+function goToPage(page) {
+  fetch(page);
 }
 
-function prev() {
-  if (logs.value.prev_page_url) goToPage(logs.value.current_page - 1);
+function actionClass(action) {
+  if (action === 'CREATE') return 'bg-emerald-200 text-emerald-800';
+  if (action === 'UPDATE') return 'bg-amber-100 text-amber-700';
+  if (action === 'DELETE') return 'bg-rose-100 text-rose-700';
+  return 'bg-slate-100 text-slate-700';
+}
+
+function formatDate(value) {
+  if (!value) return '-';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleString();
 }
 
 function viewDetails(log) {
@@ -251,33 +290,18 @@ function viewDetails(log) {
 }
 
 async function clearLogs() {
-  const ok = await swalConfirm({
-    title: 'Hapus Semua Log?',
-    text: 'Yakin ingin menghapus semua activity log?',
-    confirmButtonText: 'Hapus',
-    confirmButtonColor: '#dc2626',
+  const confirmed = await swalConfirm({
+    title: 'Hapus semua log?',
+    text: 'Semua activity log akan dihapus permanen dan tidak bisa dikembalikan.',
+    icon: 'warning',
+    confirmButtonText: 'Ya, hapus semua',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: '#e11d48',
   });
-
-  if (!ok) {
-    return;
-  }
-
-  router.delete('/control-panel/logs/clear', {
-    preserveScroll: true,
+  if (!confirmed) return;
+  router.delete('/control-panel/logs', {
+    preserveState: false,
+    replace: true,
   });
-}
-
-function actionClass(action) {
-  const classes = {
-    'created': 'bg-green-900 text-green-300',
-    'insert': 'bg-green-900 text-green-300',
-    'updated': 'bg-blue-900 text-blue-300',
-    'update': 'bg-blue-900 text-blue-300',
-    'deleted': 'bg-red-900 text-red-300',
-    'delete': 'bg-red-900 text-red-300',
-    'login': 'bg-purple-900 text-purple-300',
-    'logout': 'bg-yellow-900 text-yellow-300',
-  };
-  return classes[action?.toLowerCase()] || 'bg-slate-700 text-slate-300';
 }
 </script>
