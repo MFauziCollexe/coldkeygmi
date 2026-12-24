@@ -90,6 +90,13 @@ export const sidebarMenuConfig = [
                         module_key: "gmisl.cross_odoo.rekap_inbound",
                     },
                     {
+                        id: "cross-odoo-external-warehouse-integration",
+                        label: "External Warehouse Integration",
+                        icon: "Download",
+                        route: "/gmisl/cross-odoo/external-warehouse-integration",
+                        module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                    },
+                    {
                         id: "cross-odoo-rekap-outbound",
                         label: "Rekap Outbound",
                         icon: "Upload",

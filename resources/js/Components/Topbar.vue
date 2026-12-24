@@ -26,8 +26,52 @@
     </div>
 
     <div class="flex shrink-0 items-center gap-3">
-      <div role="img" aria-label="Notifikasi" class="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600">
-        <Bell class="h-4 w-4" aria-hidden="true" />
+      <div ref="notificationMenuRoot" class="relative">
+        <button
+          type="button"
+          class="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50"
+          aria-label="Notifikasi"
+          :aria-expanded="notificationOpen"
+          aria-haspopup="menu"
+          @click="notificationOpen = !notificationOpen"
+        >
+          <Bell class="h-4 w-4" aria-hidden="true" />
+          <span
+            v-if="unreadNotificationCount > 0"
+            class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-white"
+          >
+            {{ unreadNotificationCount > 99 ? '99+' : unreadNotificationCount }}
+          </span>
+        </button>
+
+        <div
+          v-if="notificationOpen"
+          role="menu"
+          class="absolute right-0 z-50 mt-2 w-[22rem] overflow-hidden rounded-xl border border-slate-200 bg-white text-sm shadow-xl"
+        >
+          <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
+            <div class="text-xs font-bold text-slate-900">Notifikasi</div>
+            <div class="mt-0.5 text-[11px] text-slate-500">{{ unreadNotificationCount }} belum dibaca</div>
+          </div>
+          <div class="max-h-96 overflow-y-auto">
+            <button
+              v-for="notification in notifications"
+              :key="notification.id"
+              type="button"
+              role="menuitem"
+              class="block w-full border-b border-slate-100 px-4 py-3 text-left transition hover:bg-slate-50"
+              :class="notification.read_at ? 'bg-white' : 'bg-orange-50/60'"
+              @click="openNotification(notification)"
+            >
+              <div class="text-xs font-semibold text-slate-800">{{ notification.data?.message || 'Notifikasi baru' }}</div>
+              <div v-if="notification.data?.title" class="mt-1 truncate text-[11px] text-slate-500">{{ notification.data.title }}</div>
+              <div class="mt-1 text-[10px] text-slate-400">{{ formatNotificationTime(notification.created_at) }}</div>
+            </button>
+            <div v-if="notifications.length === 0" class="px-4 py-8 text-center text-xs text-slate-400">
+              Belum ada notifikasi.
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="h-6 w-px bg-slate-200" aria-hidden="true"></div>
@@ -216,9 +260,11 @@ import PasswordInput from '@/Components/PasswordInput.vue';
 defineEmits(['toggle-sidebar']);
 
 const profileOpen = ref(false);
+const notificationOpen = ref(false);
 const passwordModalOpen = ref(false);
 const profileModalOpen = ref(false);
 const profileMenuRoot = ref(null);
+const notificationMenuRoot = ref(null);
 const passwordForm = useForm({
   current_password: '',
   password: '',
@@ -244,6 +290,8 @@ const userInitials = computed(() => {
 });
 const userEmail = computed(() => page.props.auth?.user?.email || '');
 const userRole = computed(() => page.props.auth?.is_admin || page.props.is_admin ? 'Administrator' : 'User');
+const notifications = computed(() => page.props.auth?.notifications?.items || []);
+const unreadNotificationCount = computed(() => page.props.auth?.notifications?.unread_count || 0);
 
 const breadcrumbModule = computed(() => {
   const component = String(page.component || '');
@@ -273,6 +321,26 @@ function handleDocumentClick(event) {
   if (profileMenuRoot.value && !profileMenuRoot.value.contains(event.target)) {
     profileOpen.value = false;
   }
+  if (notificationMenuRoot.value && !notificationMenuRoot.value.contains(event.target)) {
+    notificationOpen.value = false;
+  }
+}
+
+function openNotification(notification) {
+  notificationOpen.value = false;
+  router.post(`/notifications/${notification.id}/read`, {}, {
+    preserveScroll: true,
+  });
+}
+
+function formatNotificationTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
 }
 
 function openPasswordModal() {

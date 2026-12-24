@@ -4,8 +4,11 @@ namespace App\Observers;
 
 use App\Models\Ticket;
 use App\Models\ActivityLog;
+use App\Models\User;
+use App\Notifications\TicketAssignedToDepartment;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
 
 class TicketObserver
 {
@@ -26,6 +29,17 @@ class TicketObserver
             'description' => "Ticket {$ticket->ticket_number} created.",
         ]);
         Log::info('Ticket created', ['ticket' => $ticket->id, 'user' => Auth::id()]);
+
+        $ticket->loadMissing('department');
+        $departmentUsers = User::query()
+            ->where('department_id', $ticket->department_id)
+            ->where('status', 'active')
+            ->when($ticket->created_by, fn ($query, $creatorId) => $query->where('id', '<>', $creatorId))
+            ->get();
+
+        if ($departmentUsers->isNotEmpty()) {
+            Notification::send($departmentUsers, new TicketAssignedToDepartment($ticket));
+        }
     }
 
     /**

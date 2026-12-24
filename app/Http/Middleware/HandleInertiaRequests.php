@@ -58,6 +58,7 @@ class HandleInertiaRequests extends Middleware
                     ? $user->hasModulePermission(\App\Models\User::SESSION_TIMEOUT_EXEMPT_PERMISSION)
                     : false,
                 'session_heartbeat_url' => fn () => $user ? route('session.heartbeat') : null,
+                'notifications' => fn () => $this->sharedNotifications($user),
             ],
             'roster_config' => fn () => [
                 'schedules' => [
@@ -67,6 +68,32 @@ class HandleInertiaRequests extends Middleware
                     ],
                 ],
             ],
+        ];
+    }
+
+    protected function sharedNotifications($user): array
+    {
+        if (!$user) {
+            return [
+                'items' => [],
+                'unread_count' => 0,
+            ];
+        }
+
+        $notifications = $user->notifications()
+            ->latest()
+            ->limit(10)
+            ->get()
+            ->map(fn ($notification) => [
+                'id' => $notification->id,
+                'data' => $notification->data,
+                'read_at' => $notification->read_at?->toIso8601String(),
+                'created_at' => $notification->created_at?->toIso8601String(),
+            ]);
+
+        return [
+            'items' => $notifications->values()->all(),
+            'unread_count' => $user->unreadNotifications()->count(),
         ];
     }
 

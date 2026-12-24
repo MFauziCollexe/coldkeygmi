@@ -23,6 +23,7 @@ return [
                 ['key' => 'gmisl.cross_odoo.stock_card', 'label' => 'Stock Card'],
                 ['key' => 'gmisl.cross_odoo.soh', 'label' => 'SOH'],
                 ['key' => 'gmisl.cross_odoo.rekap_inbound', 'label' => 'Rekap Inbound'],
+                ['key' => 'gmisl.cross_odoo.external_warehouse_integration', 'label' => 'External Warehouse Integration'],
                 ['key' => 'gmisl.cross_odoo.rekap_outbound', 'label' => 'Rekap Outbound'],
                 ['key' => 'gmisl.cross_odoo.billing', 'label' => 'Billing'],
                 ['key' => 'gmisl.cross_odoo.cold_storage', 'label' => 'Cold Storage'],

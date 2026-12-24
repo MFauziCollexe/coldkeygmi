@@ -43,12 +43,18 @@ return [
 
     'odoo' => [
         'url' => env('ODOO_URL', 'http://localhost:8069'),
+        'url_staging' => env('ODOO_URL_STAGGING'),
         'db' => env('ODOO_DB'),
+        'db_staging' => env('ODOO_DB_STAGGING'),
         'username' => env('ODOO_USERNAME'),
         'password' => env('ODOO_PASSWORD'),
         'timeout' => env('ODOO_TIMEOUT', 30),
         'ca_cert' => env('ODOO_CA_CERT'),
         'verify_ssl' => env('ODOO_VERIFY_SSL', true),
+    ],
+
+    'external_warehouse' => [
+        'public_keys' => json_decode(env('EXTERNAL_WAREHOUSE_PUBLIC_KEYS', '{}'), true) ?: [],
     ],
 
 ];

@@ -12,11 +12,13 @@ use App\Models\PurchaseRequisitionSupplierItemQuote;
 use App\Models\StockCardUnit;
 use App\Models\Supplier;
 use App\Models\User;
+use App\Notifications\PurchaseRequisitionCreated;
 use App\Services\ImageMergeService;
 use App\Support\AccessRuleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -206,7 +208,7 @@ class PurchaseRequisitionController extends Controller
             return redirect()->back()->withErrors($requiredDateErrors)->withInput();
         }
 
-        DB::transaction(function () use ($request, $validated, $user, $userDepartmentId) {
+        $purchaseRequisition = DB::transaction(function () use ($request, $validated, $user, $userDepartmentId) {
             $purchaseRequisition = PurchaseRequisition::create([
                 'pr_number' => PurchaseRequisition::generateNumber(now()),
                 'pr_date' => now()->toDateString(),
@@ -222,7 +224,12 @@ class PurchaseRequisitionController extends Controller
             $this->syncItems($purchaseRequisition, $validated['items']);
             $this->syncSupplierComparisonRows($purchaseRequisition);
             $this->storeAttachments($purchaseRequisition, $request->file('attachments', []));
+            $purchaseRequisition->loadMissing(['department', 'requester']);
+
+            return $purchaseRequisition;
         });
+
+        $this->notifyFatManagersOfNewPurchaseRequisition($purchaseRequisition);
 
         return redirect()
             ->route('purchase-requisition.index')
@@ -847,6 +854,40 @@ class PurchaseRequisitionController extends Controller
     private function departmentCode(?User $user): string
     {
         return strtoupper(trim((string) ($user?->department?->code ?? '')));
+    }
+
+    private function notifyFatManagersOfNewPurchaseRequisition(PurchaseRequisition $purchaseRequisition): void
+    {
+        $fatDepartmentIds = \App\Models\Department::query()
+            ->where('code', self::FAT_DEPARTMENT_CODE)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($fatDepartmentIds === []) {
+            return;
+        }
+
+        $managerPositionIds = \App\Models\Position::query()
+            ->whereIn('department_id', $fatDepartmentIds)
+            ->where('is_manager', true)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($managerPositionIds === []) {
+            return;
+        }
+
+        $recipients = User::query()
+            ->whereIn('position_id', $managerPositionIds)
+            ->where('status', 'active')
+            ->when($purchaseRequisition->requested_by, fn ($query, $requesterId) => $query->where('id', '<>', $requesterId))
+            ->get();
+
+        if ($recipients->isNotEmpty()) {
+            Notification::send($recipients, new PurchaseRequisitionCreated($purchaseRequisition));
+        }
     }
 
     private function uomOptions()

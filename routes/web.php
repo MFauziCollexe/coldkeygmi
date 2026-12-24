@@ -82,6 +82,10 @@ Route::post('tickets/{ticket}/distribute', [App\Http\Controllers\TicketControlle
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':utility.tickets'])
     ->name('tickets.distribute');
 
+Route::post('notifications/{notification}/read', [App\Http\Controllers\NotificationController::class, 'read'])
+    ->middleware('auth')
+    ->name('notifications.read');
+
 // Get users for existing_user type selection
 Route::get('request-access/users', [App\Http\Controllers\RequestAccessController::class, 'getUsers'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':utility.request_access'])
@@ -194,6 +198,18 @@ Route::get('gmisl/cross-odoo/soh/export', [App\Http\Controllers\CrossOdoo\StockO
 Route::get('gmisl/cross-odoo/rekap-inbound', [App\Http\Controllers\CrossOdoo\RekapInboundController::class, 'index'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.rekap_inbound'])
     ->name('cross-odoo.rekap-inbound.index');
+Route::get('gmisl/cross-odoo/external-warehouse-integration', [App\Http\Controllers\CrossOdoo\ExternalWarehouseIntegrationController::class, 'index'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.index');
+Route::get('gmisl/cross-odoo/external-warehouse-integration/requests', [App\Http\Controllers\CrossOdoo\ExternalWarehouseIntegrationController::class, 'requestLogs'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.requests');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/connect-staging', [App\Http\Controllers\CrossOdoo\ExternalWarehouseIntegrationController::class, 'connectStaging'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.connect-staging');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/create-gr', [App\Http\Controllers\CrossOdoo\ExternalWarehouseIntegrationController::class, 'createGr'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.create-gr');
 Route::get('gmisl/cross-odoo/rekap-inbound/export', [App\Http\Controllers\CrossOdoo\RekapInboundController::class, 'export'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.rekap_inbound'])
     ->name('cross-odoo.rekap-inbound.export');

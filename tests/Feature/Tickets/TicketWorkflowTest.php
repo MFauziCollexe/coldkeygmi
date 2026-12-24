@@ -5,14 +5,57 @@ namespace Tests\Feature\Tickets;
 use App\Models\Department;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Notifications\TicketAssignedToDepartment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TicketWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_new_ticket_notifies_active_users_in_assigned_department(): void
+    {
+        Notification::fake();
+
+        $itDepartment = $this->createDepartment([
+            'name' => 'Information Technology',
+            'code' => 'IT',
+        ]);
+        $creator = $this->createUser([
+            'department' => $itDepartment,
+        ], 'utility.tickets');
+        $manager = $this->createManagerUser(
+            ['name' => 'Information Technology', 'code' => 'IT'],
+            ['name' => 'IT Manager', 'code' => 'IT-MGR'],
+            ['name' => 'IT Manager'],
+        );
+        $supervisorPosition = $this->createPosition($itDepartment, [
+            'name' => 'Supervisor',
+            'code' => 'IT-SPV',
+        ]);
+        $supervisor = $this->createUser([
+            'department' => $itDepartment,
+            'position' => $supervisorPosition,
+            'name' => 'IT Supervisor',
+        ]);
+
+        $this
+            ->actingAs($creator)
+            ->post(route('tickets.store'), [
+                'title' => 'IT access issue',
+                'description' => 'User account cannot access the application.',
+                'deadline' => now()->addDay()->toDateString(),
+                'department_id' => $itDepartment->id,
+            ])
+            ->assertRedirect(route('tickets.index'));
+
+        Notification::assertSentTo($manager, TicketAssignedToDepartment::class);
+        Notification::assertSentTo($supervisor, TicketAssignedToDepartment::class);
+        Notification::assertNotSentTo($creator, TicketAssignedToDepartment::class);
+    }
 
     public function test_authorized_user_can_create_ticket_with_attachment(): void
     {
