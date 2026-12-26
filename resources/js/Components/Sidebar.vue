@@ -61,8 +61,6 @@ const appVersion = __APP_VERSION__;
 const userPermsRef = ref([]);
 const permsFetched = ref(false);
 
-const isAdmin = computed(() => page.props.auth?.is_admin || page.props.is_admin || false);
-
 async function fetchPermissionsFromServer() {
   try {
     const userId = page.props.auth?.user?.id || page.props.user?.id;
@@ -165,10 +163,6 @@ function filterMenuItem(item) {
 const sidebarMenu = computed(() => sidebarMenuConfig.map(i => filterMenuItem(i)).filter(Boolean));
 
 const visibleMenu = computed(() => {
-  if (isAdmin.value) {
-    return sidebarMenuConfig;
-  }
-
   const filtered = sidebarMenu.value;
   if (!filtered || filtered.length === 0) {
     return [];
