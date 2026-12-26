@@ -25,6 +25,8 @@ if (-not (Test-Path -LiteralPath $PhpCgiPath -PathType Leaf)) {
     exit 1
 }
 
+Write-WatchdogLog "Watchdog started. Checking PHP-CGI on $BindAddress every $IntervalSeconds seconds."
+
 while ($true) {
     $port = ($BindAddress -split ':')[-1]
     $running = Get-NetTCPConnection `
