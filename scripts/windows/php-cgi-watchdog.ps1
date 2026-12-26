@@ -1,7 +1,12 @@
-$PhpCgiPath = 'C:\xampp\php\php-cgi.exe'
+$PhpCgiPath = if (Test-Path -LiteralPath 'C:\php\php-cgi.exe' -PathType Leaf) {
+    'C:\php\php-cgi.exe'
+} else {
+    'C:\xampp\php\php-cgi.exe'
+}
 $BindAddress = '127.0.0.1:9000'
 $IntervalSeconds = 10
-$LogPath = 'C:\xampp\htdocs\coldkeygmi\storage\logs\php-cgi-watchdog.log'
+$ProjectRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
+$LogPath = Join-Path $ProjectRoot 'storage\logs\php-cgi-watchdog.log'
 
 $logDirectory = Split-Path -Parent $LogPath
 if (-not (Test-Path -LiteralPath $logDirectory)) {
@@ -21,11 +26,12 @@ if (-not (Test-Path -LiteralPath $PhpCgiPath -PathType Leaf)) {
 }
 
 while ($true) {
-    $running = Get-CimInstance Win32_Process |
-        Where-Object {
-            $_.Name -ieq 'php-cgi.exe' -and
-            $_.CommandLine -match [regex]::Escape($BindAddress)
-        }
+    $port = ($BindAddress -split ':')[-1]
+    $running = Get-NetTCPConnection `
+        -LocalAddress '127.0.0.1' `
+        -LocalPort $port `
+        -State Listen `
+        -ErrorAction SilentlyContinue
 
     if (-not $running) {
         try {
