@@ -131,6 +131,7 @@ class ColdStorageLocationExportTest extends TestCase
         $exportService = Mockery::mock(ColdStorageLocationExportService::class);
         $exportService->shouldReceive('fetchRows')
             ->once()
+            ->with('2026-11-09')
             ->andReturn([[
                 'Location' => 'CS/CS 1/A01',
                 'Product' => '[ITEM-01] Example Item',
@@ -164,5 +165,178 @@ class ColdStorageLocationExportTest extends TestCase
         } finally {
             File::deleteDirectory($directory);
         }
+    }
+
+    public function test_historical_export_reconstructs_quantity_from_current_quant_and_moves_after_cutoff(): void
+    {
+        $categoryNames = [
+            'Damage',
+            'Dummy',
+            'In-Transit',
+            'Pickslot',
+            'Quarantine',
+            'Receipt',
+            'Reserve',
+            'Return',
+            'Spill',
+            'Storage',
+        ];
+        $categories = array_map(
+            fn (string $name, int $index): array => ['id' => $index + 1, 'name' => $name],
+            $categoryNames,
+            array_keys($categoryNames),
+        );
+        $odoo = Mockery::mock(OdooXmlRpcService::class);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with('stock.storage.category', ['id', 'name'], null, [['name', 'in', $categoryNames]], ['lang' => 'en_US'])
+            ->andReturn($categories);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.location',
+                ['id', 'name', 'complete_name', 'storage_category_id'],
+                null,
+                [['storage_category_id', 'in', range(1, 10)]],
+                ['lang' => 'en_US'],
+            )
+            ->andReturn([
+                [
+                    'id' => 101,
+                    'name' => 'A01',
+                    'complete_name' => 'CS/CS 1/A01',
+                    'storage_category_id' => [10, 'Storage'],
+                ],
+            ]);
+        $odoo->shouldReceive('executeKw')
+            ->once()
+            ->with(
+                'stock.quant',
+                'fields_get',
+                [],
+                ['attributes' => ['string', 'type']],
+            )
+            ->andReturn([
+                'reference' => ['string' => 'Reference', 'type' => 'char'],
+                'source_document' => ['string' => 'Source Document', 'type' => 'char'],
+            ]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.quant',
+                [
+                    'location_id',
+                    'product_id',
+                    'package_id',
+                    'lot_id',
+                    'quantity',
+                    'reserved_quantity',
+                    'product_uom_id',
+                    'owner_id',
+                    'ns_plate_number',
+                    'ns_weight',
+                    'reference',
+                    'source_document',
+                ],
+                null,
+                [
+                    ['location_id', 'in', [101]],
+                    ['quantity', '>', 0],
+                ],
+                ['lang' => 'en_US'],
+            )
+            ->andReturn([[
+                'location_id' => [101, 'CS/CS 1/A01'],
+                'product_id' => [201, '[ITEM-01] Example Item'],
+                'package_id' => false,
+                'lot_id' => [401, 'LOT-01'],
+                'quantity' => 10,
+                'reserved_quantity' => 0,
+                'product_uom_id' => [501, 'Units'],
+                'owner_id' => [701, 'Example Owner'],
+                'ns_plate_number' => 'B 1234 XYZ',
+                'ns_weight' => 100,
+                'reference' => 'Current Reference',
+                'source_document' => 'Current Source',
+            ]]);
+        $odoo->shouldReceive('executeKw')
+            ->once()
+            ->with(
+                'stock.move.line',
+                'fields_get',
+                [],
+                ['attributes' => ['string', 'type']],
+            )
+            ->andReturn([
+                'quantity' => ['string' => 'Quantity', 'type' => 'float'],
+                'state' => ['string' => 'State', 'type' => 'selection'],
+            ]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
+                'stock.move.line',
+                [
+                    'date',
+                    'location_id',
+                    'location_dest_id',
+                    'product_id',
+                    'lot_id',
+                    'package_id',
+                    'result_package_id',
+                    'owner_id',
+                    'product_uom_id',
+                    'reference',
+                    'origin',
+                    'quantity',
+                    'state',
+                ],
+                null,
+                [
+                    ['date', '>', '2026-12-22 16:59:59'],
+                    ['state', '=', 'done'],
+                ],
+                ['lang' => 'en_US'],
+            )
+            ->andReturn([
+                [
+                    'date' => '2026-12-23 01:00:00',
+                    'location_id' => [101, 'CS/CS 1/A01'],
+                    'location_dest_id' => [102, 'External'],
+                    'product_id' => [201, '[ITEM-01] Example Item'],
+                    'lot_id' => [401, 'LOT-01'],
+                    'package_id' => false,
+                    'result_package_id' => false,
+                    'owner_id' => [701, 'Example Owner'],
+                    'product_uom_id' => [501, 'Units'],
+                    'reference' => 'OUT',
+                    'origin' => 'OUT-SOURCE',
+                    'quantity' => 3,
+                    'state' => 'done',
+                ],
+                [
+                    'date' => '2026-12-23 02:00:00',
+                    'location_id' => [102, 'External'],
+                    'location_dest_id' => [101, 'CS/CS 1/A01'],
+                    'product_id' => [201, '[ITEM-01] Example Item'],
+                    'lot_id' => [401, 'LOT-01'],
+                    'package_id' => false,
+                    'result_package_id' => false,
+                    'owner_id' => [701, 'Example Owner'],
+                    'product_uom_id' => [501, 'Units'],
+                    'reference' => 'IN',
+                    'origin' => 'IN-SOURCE',
+                    'quantity' => 2,
+                    'state' => 'done',
+                ],
+            ]);
+
+        $rows = (new ColdStorageLocationExportService($odoo))->fetchRows('2026-12-22');
+
+        $this->assertCount(1, $rows);
+        $this->assertSame(11.0, $rows[0]['On Hand Quantity']);
+        $this->assertSame(11.0, $rows[0]['Available Quantity']);
+        $this->assertSame(0.0, $rows[0]['Reserved Quantity']);
+        $this->assertSame(0.0, $rows[0]['Qty Kilogram']);
+        $this->assertSame('', $rows[0]['Plate Number']);
     }
 }

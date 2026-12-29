@@ -13,7 +13,7 @@ use RuntimeException;
 class ExportColdStorageLocations extends Command
 {
     protected $signature = 'cold-storage:export-locations
-        {--date= : Export date in YYYY-MM-DD format}
+        {--date= : Historical export date in YYYY-MM-DD format}
         {--directory= : Override the default export directory}';
 
     protected $description = 'Export filtered Odoo Cold Storage locations to Excel';
@@ -43,7 +43,9 @@ class ExportColdStorageLocations extends Command
             ? Validator::make(['date' => $dateOption], ['date' => 'required|date_format:Y-m-d'])->validate()['date']
             : now('Asia/Jakarta')->toDateString();
         $directory = $this->option('directory') ?: self::DEFAULT_DIRECTORY;
-        $rows = $exportService->fetchRows();
+        $rows = $dateOption
+            ? $exportService->fetchRows($exportDate)
+            : $exportService->fetchRows();
 
         File::ensureDirectoryExists($directory);
         if (! is_dir($directory) || ! is_writable($directory)) {

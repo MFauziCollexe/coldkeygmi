@@ -1,0 +1,22 @@
+{
+  "document_no": "PGL-1099",
+  "delivery_date": "2026-12-12T21:21:21+07:00",
+  "seal_no": "11390",
+  "total_qty_pack": 1,
+  "total_weight_kg": 25,
+  "transporter": null,
+  "truck_no": "B9331UEX",
+  "warehouse": "EXTERNAL",
+  "items": [
+    {
+      "barcode": "09416027",
+      "batch_no": "-",
+      "expiry_date": "2027-11-10",
+      "item_description": "Ayam Karkas Parent",
+      "prod_date": "2026-11-10",
+      "qty_pack": 1,
+      "sku": "EBA0732560200",
+      "weight_kg": 25
+    }
+  ]
+}

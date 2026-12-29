@@ -3,6 +3,7 @@
 namespace App\Services\CrossOdoo;
 
 use App\Services\OdooXmlRpcService;
+use Carbon\CarbonImmutable;
 use RuntimeException;
 
 class ColdStorageLocationExportService
@@ -25,7 +26,21 @@ class ColdStorageLocationExportService
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function fetchRows(): array
+    public function fetchRows(?string $historicalDate = null): array
+    {
+        [$locationsById, $quants, $optionalListFields] = $this->fetchCurrentQuantRecords();
+
+        if ($historicalDate === null) {
+            return $this->buildRows($quants, $locationsById, $optionalListFields);
+        }
+
+        return $this->buildHistoricalRows($historicalDate, $quants, $locationsById, $optionalListFields);
+    }
+
+    /**
+     * @return array{0: array<int, array{name: string, storageCategory: string}>, 1: array<int, array<string, mixed>>, 2: array<string, string>}
+     */
+    private function fetchCurrentQuantRecords(): array
     {
         $categories = $this->odoo->searchRead(
             'stock.storage.category',
@@ -71,7 +86,7 @@ class ColdStorageLocationExportService
         }
 
         if ($locationsById === []) {
-            return [];
+            return [$locationsById, [], []];
         }
 
         $quantFieldsMetadata = $this->odoo->executeKw(
@@ -114,6 +129,17 @@ class ColdStorageLocationExportService
             ['lang' => 'en_US'],
         );
 
+        return [$locationsById, $quants, $optionalListFields];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $quants
+     * @param  array<int, array{name: string, storageCategory: string}>  $locationsById
+     * @param  array<string, string>  $optionalListFields
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildRows(array $quants, array $locationsById, array $optionalListFields): array
+    {
         $rows = [];
         foreach ($quants as $quant) {
             $location = $quant['location_id'] ?? false;
@@ -141,6 +167,209 @@ class ColdStorageLocationExportService
         }
 
         return $rows;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $currentQuants
+     * @param  array<int, array{name: string, storageCategory: string}>  $locationsById
+     * @param  array<string, string>  $optionalListFields
+     * @return array<int, array<string, mixed>>
+     */
+    private function buildHistoricalRows(
+        string $historicalDate,
+        array $currentQuants,
+        array $locationsById,
+        array $optionalListFields,
+    ): array
+    {
+        $currentRows = $this->buildRows($currentQuants, $locationsById, $optionalListFields);
+        $currentRowByKey = [];
+        $currentQuantityByKey = [];
+        foreach ($currentQuants as $index => $quant) {
+            $key = $this->quantKey($quant);
+            if ($key !== null) {
+                $currentRowByKey[$key] = $currentRows[$index] ?? null;
+                $currentQuantityByKey[$key] = (float) ($quant['quantity'] ?? 0);
+            }
+        }
+
+        $cutoffUtc = CarbonImmutable::parse($historicalDate.' 23:59:59', 'Asia/Jakarta')
+            ->utc()
+            ->format('Y-m-d H:i:s');
+        $moveFieldsMetadata = $this->odoo->executeKw(
+            'stock.move.line',
+            'fields_get',
+            [],
+            ['attributes' => ['string', 'type']],
+        );
+        $quantityField = isset($moveFieldsMetadata['quantity']) ? 'quantity'
+            : (isset($moveFieldsMetadata['qty_done']) ? 'qty_done' : null);
+        if ($quantityField === null) {
+            throw new RuntimeException('Field quantity/qty_done tidak ditemukan pada stock.move.line.');
+        }
+        $hasState = isset($moveFieldsMetadata['state']);
+        $moveFields = [
+            'date',
+            'location_id',
+            'location_dest_id',
+            'product_id',
+            'lot_id',
+            'package_id',
+            'result_package_id',
+            'owner_id',
+            'product_uom_id',
+            'reference',
+            'origin',
+            $quantityField,
+        ];
+        if ($hasState) {
+            $moveFields[] = 'state';
+        }
+        $domain = [['date', '>', $cutoffUtc]];
+        if ($hasState) {
+            $domain[] = ['state', '=', 'done'];
+        }
+        $moveLines = $this->odoo->searchRead(
+            'stock.move.line',
+            $moveFields,
+            null,
+            $domain,
+            ['lang' => 'en_US'],
+        );
+
+        $historicalQuantityByKey = $currentQuantityByKey;
+        $metadataByKey = [];
+        foreach ($moveLines as $moveLine) {
+            $qty = (float) ($moveLine[$quantityField] ?? 0);
+            if ($qty <= 0) {
+                continue;
+            }
+            $sourceKey = $this->moveKey($moveLine, false);
+            $destinationKey = $this->moveKey($moveLine, true);
+            if ($sourceKey !== null) {
+                $historicalQuantityByKey[$sourceKey] = ($historicalQuantityByKey[$sourceKey] ?? 0) + $qty;
+                $metadataByKey[$sourceKey] ??= $this->moveMetadata($moveLine, false, $locationsById);
+            }
+            if ($destinationKey !== null && $destinationKey !== $sourceKey) {
+                $historicalQuantityByKey[$destinationKey] = ($historicalQuantityByKey[$destinationKey] ?? 0) - $qty;
+                $metadataByKey[$destinationKey] ??= $this->moveMetadata($moveLine, true, $locationsById);
+            }
+        }
+
+        $rows = [];
+        foreach ($historicalQuantityByKey as $key => $quantity) {
+            if ($quantity <= 0) {
+                continue;
+            }
+            $currentRow = $currentRowByKey[$key] ?? null;
+            $metadata = $currentRow !== null ? null : ($metadataByKey[$key] ?? null);
+            if ($currentRow === null && $metadata === null) {
+                continue;
+            }
+            $rows[] = [
+                'Location' => $currentRow['Location'] ?? ($metadata['Location'] ?? ''),
+                'Product' => $currentRow['Product'] ?? ($metadata['Product'] ?? ''),
+                'Package' => $currentRow['Package'] ?? ($metadata['Package'] ?? ''),
+                'Lot/Serial Number' => $currentRow['Lot/Serial Number'] ?? ($metadata['Lot/Serial Number'] ?? ''),
+                'Owner' => $currentRow['Owner'] ?? ($metadata['Owner'] ?? ''),
+                'Plate Number' => '',
+                'Reference' => $currentRow['Reference'] ?? ($metadata['Reference'] ?? ''),
+                'Source Document' => $currentRow['Source Document'] ?? ($metadata['Source Document'] ?? ''),
+                'On Hand Quantity' => $quantity,
+                'Reserved Quantity' => 0.0,
+                'Available Quantity' => $quantity,
+                'Qty Kilogram' => 0.0,
+                'Unit' => $currentRow['Unit'] ?? ($metadata['Unit'] ?? ''),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $quant
+     */
+    private function quantKey(array $quant): ?string
+    {
+        return $this->key(
+            $this->relationId($quant['location_id'] ?? false),
+            $this->relationId($quant['product_id'] ?? false),
+            $this->relationId($quant['package_id'] ?? false),
+            $this->relationId($quant['lot_id'] ?? false),
+            $this->relationId($quant['owner_id'] ?? false),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $moveLine
+     * @return string|null
+     */
+    private function moveKey(array $moveLine, bool $destination): ?string
+    {
+        $location = $destination ? ($moveLine['location_dest_id'] ?? false) : ($moveLine['location_id'] ?? false);
+        $package = $destination
+            ? $this->destinationPackage($moveLine)
+            : ($moveLine['package_id'] ?? false);
+
+        return $this->key(
+            $this->relationId($location),
+            $this->relationId($moveLine['product_id'] ?? false),
+            $this->relationId($package),
+            $this->relationId($moveLine['lot_id'] ?? false),
+            $this->relationId($moveLine['owner_id'] ?? false),
+        );
+    }
+
+    private function key(int $locationId, int $productId, int $packageId, int $lotId, int $ownerId): ?string
+    {
+        if ($locationId <= 0 || $productId <= 0) {
+            return null;
+        }
+
+        return implode('|', [$locationId, $productId, $packageId, $lotId, $ownerId]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $moveLine
+     * @param  array<int, array{name: string, storageCategory: string}>  $locationsById
+     * @return array<string, string>
+     */
+    private function moveMetadata(array $moveLine, bool $destination, array $locationsById): array
+    {
+        $location = $destination ? ($moveLine['location_dest_id'] ?? false) : ($moveLine['location_id'] ?? false);
+        $package = $destination
+            ? $this->destinationPackage($moveLine)
+            : ($moveLine['package_id'] ?? false);
+        $locationId = $this->relationId($location);
+
+        return [
+            'Location' => $locationsById[$locationId]['name'] ?? '',
+            'Product' => $this->relationName($moveLine['product_id'] ?? false),
+            'Package' => $this->relationName($package),
+            'Lot/Serial Number' => $this->relationName($moveLine['lot_id'] ?? false),
+            'Owner' => $this->relationName($moveLine['owner_id'] ?? false),
+            'Reference' => $this->displayValue($moveLine['reference'] ?? false),
+            'Source Document' => $this->displayValue($moveLine['origin'] ?? false),
+            'Unit' => $this->relationName($moveLine['product_uom_id'] ?? false),
+        ];
+    }
+
+    private function relationId(mixed $value): int
+    {
+        return is_array($value) && isset($value[0]) ? (int) $value[0] : 0;
+    }
+
+    /**
+     * @param  array<string, mixed>  $moveLine
+     */
+    private function destinationPackage(array $moveLine): mixed
+    {
+        $resultPackage = $moveLine['result_package_id'] ?? false;
+        if (is_array($resultPackage) && isset($resultPackage[0])) {
+            return $resultPackage;
+        }
+
+        return $moveLine['package_id'] ?? false;
     }
 
     private function relationName(mixed $value): string
