@@ -193,7 +193,7 @@ class ColdStorageLocationExportService
             }
         }
 
-        $cutoffUtc = CarbonImmutable::parse($historicalDate.' 23:59:59', 'Asia/Jakarta')
+        $cutoffUtc = CarbonImmutable::parse($historicalDate.' 00:00:00', 'Asia/Jakarta')
             ->utc()
             ->format('Y-m-d H:i:s');
         $moveFieldsMetadata = $this->odoo->executeKw(

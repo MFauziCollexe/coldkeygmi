@@ -292,7 +292,7 @@ class ColdStorageLocationExportTest extends TestCase
                 ],
                 null,
                 [
-                    ['date', '>', '2026-12-22 16:59:59'],
+                    ['date', '>', '2026-12-21 17:00:00'],
                     ['state', '=', 'done'],
                 ],
                 ['lang' => 'en_US'],
