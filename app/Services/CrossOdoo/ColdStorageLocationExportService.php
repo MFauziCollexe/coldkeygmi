@@ -114,6 +114,7 @@ class ColdStorageLocationExportService
         }
 
         $quantFields = [
+            'create_date',
             'location_id',
             'product_id',
             'package_id',
@@ -218,6 +219,21 @@ class ColdStorageLocationExportService
         array $productWeights,
     ): array
     {
+        $cutoffUtc = CarbonImmutable::parse($historicalDate.' 00:00:00', 'Asia/Jakarta')
+            ->addDay()
+            ->utc()
+            ->format('Y-m-d H:i:s');
+        $currentQuants = array_values(array_filter(
+            $currentQuants,
+            static function (array $quant) use ($cutoffUtc): bool {
+                $createDate = (string) ($quant['create_date'] ?? '');
+                if ($createDate === '') {
+                    return true;
+                }
+
+                return $createDate <= $cutoffUtc;
+            },
+        ));
         $currentRows = $this->buildRows($currentQuants, $locationsById, $optionalListFields);
         $currentRowByKey = [];
         $currentQuantityByKey = [];
@@ -243,10 +259,6 @@ class ColdStorageLocationExportService
             }
         }
 
-        $cutoffUtc = CarbonImmutable::parse($historicalDate.' 00:00:00', 'Asia/Jakarta')
-            ->addDay()
-            ->utc()
-            ->format('Y-m-d H:i:s');
         $moveFieldsMetadata = $this->odoo->executeKw(
             'stock.move.line',
             'fields_get',

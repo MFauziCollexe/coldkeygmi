@@ -57,6 +57,7 @@ class ColdStorageLocationExportTest extends TestCase
             ->with(
                 'stock.quant',
                 [
+                    'create_date',
                     'location_id',
                     'product_id',
                     'package_id',
@@ -225,6 +226,7 @@ class ColdStorageLocationExportTest extends TestCase
             ->with(
                 'stock.quant',
                 [
+                    'create_date',
                     'location_id',
                     'product_id',
                     'package_id',
@@ -246,6 +248,7 @@ class ColdStorageLocationExportTest extends TestCase
                 ['lang' => 'en_US'],
             )
             ->andReturn([[
+                'create_date' => '2026-12-20 01:00:00',
                 'location_id' => [101, 'CS/CS 1/A01'],
                 'product_id' => [201, '[ITEM-01] Example Item'],
                 'package_id' => false,
