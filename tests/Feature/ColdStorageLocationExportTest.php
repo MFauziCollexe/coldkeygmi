@@ -274,6 +274,16 @@ class ColdStorageLocationExportTest extends TestCase
         $odoo->shouldReceive('searchRead')
             ->once()
             ->with(
+                'product.product',
+                ['id', 'weight'],
+                null,
+                [['id', 'in', [201]]],
+                ['lang' => 'en_US'],
+            )
+            ->andReturn([['id' => 201, 'weight' => 10]]);
+        $odoo->shouldReceive('searchRead')
+            ->once()
+            ->with(
                 'stock.move.line',
                 [
                     'date',
@@ -306,7 +316,7 @@ class ColdStorageLocationExportTest extends TestCase
                     'lot_id' => [401, 'LOT-01'],
                     'package_id' => false,
                     'result_package_id' => false,
-                    'owner_id' => [701, 'Example Owner'],
+                    'owner_id' => false,
                     'product_uom_id' => [501, 'Units'],
                     'reference' => 'OUT',
                     'origin' => 'OUT-SOURCE',
@@ -321,7 +331,7 @@ class ColdStorageLocationExportTest extends TestCase
                     'lot_id' => [401, 'LOT-01'],
                     'package_id' => false,
                     'result_package_id' => false,
-                    'owner_id' => [701, 'Example Owner'],
+                    'owner_id' => false,
                     'product_uom_id' => [501, 'Units'],
                     'reference' => 'IN',
                     'origin' => 'IN-SOURCE',
@@ -336,7 +346,7 @@ class ColdStorageLocationExportTest extends TestCase
         $this->assertSame(11.0, $rows[0]['On Hand Quantity']);
         $this->assertSame(11.0, $rows[0]['Available Quantity']);
         $this->assertSame(0.0, $rows[0]['Reserved Quantity']);
-        $this->assertSame(0.0, $rows[0]['Qty Kilogram']);
+        $this->assertSame(110.0, $rows[0]['Qty Kilogram']);
         $this->assertSame('', $rows[0]['Plate Number']);
     }
 }

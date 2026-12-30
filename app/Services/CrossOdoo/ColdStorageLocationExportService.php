@@ -28,19 +28,27 @@ class ColdStorageLocationExportService
      */
     public function fetchRows(?string $historicalDate = null): array
     {
-        [$locationsById, $quants, $optionalListFields] = $this->fetchCurrentQuantRecords();
+        [$locationsById, $quants, $optionalListFields, $productWeights] = $this->fetchCurrentQuantRecords(
+            $historicalDate !== null,
+        );
 
         if ($historicalDate === null) {
             return $this->buildRows($quants, $locationsById, $optionalListFields);
         }
 
-        return $this->buildHistoricalRows($historicalDate, $quants, $locationsById, $optionalListFields);
+        return $this->buildHistoricalRows(
+            $historicalDate,
+            $quants,
+            $locationsById,
+            $optionalListFields,
+            $productWeights,
+        );
     }
 
     /**
-     * @return array{0: array<int, array{name: string, storageCategory: string}>, 1: array<int, array<string, mixed>>, 2: array<string, string>}
+     * @return array{0: array<int, array{name: string, storageCategory: string}>, 1: array<int, array<string, mixed>>, 2: array<string, string>, 3: array<int, float>}
      */
-    private function fetchCurrentQuantRecords(): array
+    private function fetchCurrentQuantRecords(bool $fetchProductWeights = false): array
     {
         $categories = $this->odoo->searchRead(
             'stock.storage.category',
@@ -86,7 +94,7 @@ class ColdStorageLocationExportService
         }
 
         if ($locationsById === []) {
-            return [$locationsById, [], []];
+            return [$locationsById, [], [], []];
         }
 
         $quantFieldsMetadata = $this->odoo->executeKw(
@@ -129,13 +137,40 @@ class ColdStorageLocationExportService
             ['lang' => 'en_US'],
         );
 
-        return [$locationsById, $quants, $optionalListFields];
+        $productWeights = [];
+        if ($fetchProductWeights) {
+            $productIds = [];
+            foreach ($quants as $quant) {
+                $productId = $this->relationId($quant['product_id'] ?? false);
+                if ($productId > 0) {
+                    $productIds[$productId] = $productId;
+                }
+            }
+            if ($productIds !== []) {
+                $productRows = $this->odoo->searchRead(
+                    'product.product',
+                    ['id', 'weight'],
+                    null,
+                    [['id', 'in', array_values($productIds)]],
+                    ['lang' => 'en_US'],
+                );
+                foreach ($productRows as $product) {
+                    $productId = (int) ($product['id'] ?? 0);
+                    if ($productId > 0) {
+                        $productWeights[$productId] = (float) ($product['weight'] ?? 0);
+                    }
+                }
+            }
+        }
+
+        return [$locationsById, $quants, $optionalListFields, $productWeights];
     }
 
     /**
      * @param  array<int, array<string, mixed>>  $quants
      * @param  array<int, array{name: string, storageCategory: string}>  $locationsById
      * @param  array<string, string>  $optionalListFields
+     * @param  array<int, float>  $productWeights
      * @return array<int, array<string, mixed>>
      */
     private function buildRows(array $quants, array $locationsById, array $optionalListFields): array
@@ -180,16 +215,31 @@ class ColdStorageLocationExportService
         array $currentQuants,
         array $locationsById,
         array $optionalListFields,
+        array $productWeights,
     ): array
     {
         $currentRows = $this->buildRows($currentQuants, $locationsById, $optionalListFields);
         $currentRowByKey = [];
         $currentQuantityByKey = [];
+        $currentWeightByKey = [];
+        $unitWeightByKey = [];
+        $currentKeysByBaseKey = [];
         foreach ($currentQuants as $index => $quant) {
             $key = $this->quantKey($quant);
             if ($key !== null) {
                 $currentRowByKey[$key] = $currentRows[$index] ?? null;
-                $currentQuantityByKey[$key] = (float) ($quant['quantity'] ?? 0);
+                $quantity = (float) ($quant['quantity'] ?? 0);
+                $weight = (float) ($quant['ns_weight'] ?? 0);
+                $productId = $this->relationId($quant['product_id'] ?? false);
+                $currentQuantityByKey[$key] = $quantity;
+                $currentWeightByKey[$key] = $weight;
+                $unitWeightByKey[$key] = $quantity > 0 && $weight > 0
+                    ? $weight / $quantity
+                    : ($productWeights[$productId] ?? 0.0);
+                $baseKey = $this->quantBaseKey($quant);
+                if ($baseKey !== null) {
+                    $currentKeysByBaseKey[$baseKey][$key] = true;
+                }
             }
         }
 
@@ -245,15 +295,17 @@ class ColdStorageLocationExportService
             if ($qty <= 0) {
                 continue;
             }
-            $sourceKey = $this->moveKey($moveLine, false);
-            $destinationKey = $this->moveKey($moveLine, true);
+            $sourceKey = $this->moveKey($moveLine, false, $currentKeysByBaseKey);
+            $destinationKey = $this->moveKey($moveLine, true, $currentKeysByBaseKey);
             if ($sourceKey !== null) {
                 $historicalQuantityByKey[$sourceKey] = ($historicalQuantityByKey[$sourceKey] ?? 0) + $qty;
                 $metadataByKey[$sourceKey] ??= $this->moveMetadata($moveLine, false, $locationsById);
+                $unitWeightByKey[$sourceKey] ??= $productWeights[$this->relationId($moveLine['product_id'] ?? false)] ?? 0.0;
             }
             if ($destinationKey !== null && $destinationKey !== $sourceKey) {
                 $historicalQuantityByKey[$destinationKey] = ($historicalQuantityByKey[$destinationKey] ?? 0) - $qty;
                 $metadataByKey[$destinationKey] ??= $this->moveMetadata($moveLine, true, $locationsById);
+                $unitWeightByKey[$destinationKey] ??= $productWeights[$this->relationId($moveLine['product_id'] ?? false)] ?? 0.0;
             }
         }
 
@@ -279,7 +331,7 @@ class ColdStorageLocationExportService
                 'On Hand Quantity' => $quantity,
                 'Reserved Quantity' => 0.0,
                 'Available Quantity' => $quantity,
-                'Qty Kilogram' => 0.0,
+                'Qty Kilogram' => $quantity * ($unitWeightByKey[$key] ?? 0.0),
                 'Unit' => $currentRow['Unit'] ?? ($metadata['Unit'] ?? ''),
             ];
         }
@@ -302,22 +354,55 @@ class ColdStorageLocationExportService
     }
 
     /**
+     * @param  array<string, mixed>  $quant
+     */
+    private function quantBaseKey(array $quant): ?string
+    {
+        return $this->key(
+            $this->relationId($quant['location_id'] ?? false),
+            $this->relationId($quant['product_id'] ?? false),
+            $this->relationId($quant['package_id'] ?? false),
+            $this->relationId($quant['lot_id'] ?? false),
+            0,
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $moveLine
      * @return string|null
      */
-    private function moveKey(array $moveLine, bool $destination): ?string
+    private function moveKey(
+        array $moveLine,
+        bool $destination,
+        array $currentKeysByBaseKey,
+    ): ?string
     {
         $location = $destination ? ($moveLine['location_dest_id'] ?? false) : ($moveLine['location_id'] ?? false);
         $package = $destination
             ? $this->destinationPackage($moveLine)
             : ($moveLine['package_id'] ?? false);
 
+        $ownerId = $this->relationId($moveLine['owner_id'] ?? false);
+        $baseKey = $this->key(
+            $this->relationId($location),
+            $this->relationId($moveLine['product_id'] ?? false),
+            $this->relationId($package),
+            $this->relationId($moveLine['lot_id'] ?? false),
+            0,
+        );
+        if ($ownerId === 0 && $baseKey !== null) {
+            $ownerKeys = array_keys($currentKeysByBaseKey[$baseKey] ?? []);
+            if (count($ownerKeys) === 1) {
+                return $ownerKeys[0];
+            }
+        }
+
         return $this->key(
             $this->relationId($location),
             $this->relationId($moveLine['product_id'] ?? false),
             $this->relationId($package),
             $this->relationId($moveLine['lot_id'] ?? false),
-            $this->relationId($moveLine['owner_id'] ?? false),
+            $ownerId,
         );
     }
 
