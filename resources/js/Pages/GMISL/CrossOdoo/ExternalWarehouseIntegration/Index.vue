@@ -194,7 +194,8 @@ const endpoints = [
 ];
 
 const requests = ref([...props.requests]);
-const activeContract = ref('ALL');
+const queryContract = new URLSearchParams(window.location.search).get('contract');
+const activeContract = ref(['4.1', '4.3'].includes(queryContract) ? queryContract : 'ALL');
 const search = ref('');
 const refreshing = ref(false);
 const selectedRequest = ref(requests.value[0] ?? null);

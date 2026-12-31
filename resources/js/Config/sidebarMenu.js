@@ -93,8 +93,55 @@ export const sidebarMenuConfig = [
                         id: "cross-odoo-external-warehouse-integration",
                         label: "External Warehouse Integration",
                         icon: "Download",
-                        route: "/gmisl/cross-odoo/external-warehouse-integration",
                         module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                        children: [
+                            {
+                                id: "external-warehouse-inbound",
+                                label: "Inbound Receiver",
+                                icon: "Download",
+                                route: "/gmisl/cross-odoo/external-warehouse-integration",
+                                module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                                children: [
+                                    {
+                                        id: "external-warehouse-inbound-4-1",
+                                        label: "4.1",
+                                        icon: "FileDown",
+                                        route: "/gmisl/cross-odoo/external-warehouse-integration?contract=4.1",
+                                        module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                                    },
+                                    {
+                                        id: "external-warehouse-inbound-4-3",
+                                        label: "4.3",
+                                        icon: "FileDown",
+                                        route: "/gmisl/cross-odoo/external-warehouse-integration?contract=4.3",
+                                        module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                                    },
+                                ],
+                            },
+                            {
+                                id: "external-warehouse-outbound",
+                                label: "Outbound Sender",
+                                icon: "Upload",
+                                route: "/gmisl/cross-odoo/external-warehouse-integration/outbound",
+                                module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                                children: [
+                                    {
+                                        id: "external-warehouse-outbound-4-2",
+                                        label: "4.2",
+                                        icon: "FileUp",
+                                        route: "/gmisl/cross-odoo/external-warehouse-integration/outbound?contract=4.2",
+                                        module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                                    },
+                                    {
+                                        id: "external-warehouse-outbound-4-4",
+                                        label: "4.4",
+                                        icon: "FileUp",
+                                        route: "/gmisl/cross-odoo/external-warehouse-integration/outbound?contract=4.4",
+                                        module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                                    },
+                                ],
+                            },
+                        ],
                     },
                     {
                         id: "cross-odoo-rekap-outbound",

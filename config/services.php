@@ -55,6 +55,9 @@ return [
 
     'external_warehouse' => [
         'public_keys' => json_decode(env('EXTERNAL_WAREHOUSE_PUBLIC_KEYS', '{}'), true) ?: [],
+        'key_id' => env('EXTERNAL_WAREHOUSE_KEY_ID', 'GMI'),
+        'private_key' => env('EXTERNAL_WAREHOUSE_PRIVATE_KEY'),
+        'eba_base_url' => env('EXTERNAL_WAREHOUSE_EBA_BASE_URL'),
     ],
 
 ];
