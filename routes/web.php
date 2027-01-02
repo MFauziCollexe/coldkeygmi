@@ -213,6 +213,36 @@ Route::get('gmisl/cross-odoo/external-warehouse-integration/outbound/logs', [App
 Route::post('gmisl/cross-odoo/external-warehouse-integration/outbound/send', [App\Http\Controllers\CrossOdoo\ExternalWarehouseOutboundController::class, 'send'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
     ->name('cross-odoo.external-warehouse-integration.outbound.send');
+Route::get('gmisl/cross-odoo/external-warehouse-integration/inspection', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'index'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection');
+Route::get('gmisl/cross-odoo/external-warehouse-integration/inspection/instructions', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'instructionLogs'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.instructions');
+Route::get('gmisl/cross-odoo/external-warehouse-integration/inspection/sessions', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'sessionLogs'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.sessions');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/inspection/start', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'start'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.start');
+Route::get('gmisl/cross-odoo/external-warehouse-integration/inspection/{session}', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'show'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.show');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/inspection/{session}/preview-4-2', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'preview4_2'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.preview-4-2');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/inspection/{session}/pallet', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'createPallet'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.pallet');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/inspection/{session}/scan', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'scan'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.scan');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/inspection/{session}/pallet/{pallet}/finish', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'finishPallet'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.finish');
+Route::post('gmisl/cross-odoo/external-warehouse-integration/inspection/{session}/complete', [App\Http\Controllers\CrossOdoo\ExternalWarehouseInspectionController::class, 'complete'])
+    ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
+    ->name('cross-odoo.external-warehouse-integration.inspection.complete');
 Route::post('gmisl/cross-odoo/external-warehouse-integration/connect-staging', [App\Http\Controllers\CrossOdoo\ExternalWarehouseIntegrationController::class, 'connectStaging'])
     ->middleware(['auth', \App\Http\Middleware\EnsureModulePermission::class . ':gmisl.cross_odoo.external_warehouse_integration'])
     ->name('cross-odoo.external-warehouse-integration.connect-staging');

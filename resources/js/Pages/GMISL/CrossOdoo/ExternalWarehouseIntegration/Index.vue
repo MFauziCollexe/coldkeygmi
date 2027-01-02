@@ -29,25 +29,23 @@
       </header>
 
       <main class="mx-auto max-w-[1900px] px-4 py-5 lg:px-6">
-        <section class="grid gap-3 md:grid-cols-2">
+        <section v-if="selectedEndpoint">
           <div
-            v-for="endpoint in endpoints"
-            :key="endpoint.contract"
             class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm"
           >
             <div class="flex items-start justify-between gap-3">
               <div>
                 <div class="flex items-center gap-2">
                   <span class="rounded bg-sky-900 px-2 py-1 text-[10px] font-bold text-white">POST</span>
-                  <span class="text-xs font-bold text-sky-900">{{ endpoint.contract }}</span>
+                  <span class="text-xs font-bold text-sky-900">{{ selectedEndpoint.contract }}</span>
                 </div>
-                <p class="mt-2 text-sm font-bold text-slate-800">{{ endpoint.title }}</p>
-                <p class="mt-1 text-xs text-slate-500">{{ endpoint.description }}</p>
+                <p class="mt-2 text-sm font-bold text-slate-800">{{ selectedEndpoint.title }}</p>
+                <p class="mt-1 text-xs text-slate-500">{{ selectedEndpoint.description }}</p>
               </div>
               <span class="rounded bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700">RECEIVER</span>
             </div>
             <div class="mt-3 rounded-md bg-slate-950 px-3 py-2 font-mono text-xs text-sky-200">
-              {{ endpoint.path }}
+              {{ selectedEndpoint.path }}
             </div>
           </div>
         </section>
@@ -60,28 +58,13 @@
         </section>
 
         <section class="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
-            <div class="flex flex-wrap gap-2">
-              <button
-                v-for="filter in contractFilters"
-                :key="filter"
-                type="button"
-                class="rounded-md px-3 py-1.5 text-xs font-bold"
-                :class="activeContract === filter
-                  ? 'bg-sky-900 text-white'
-                  : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100'"
-                @click="activeContract = filter"
-              >
-                {{ filter === 'ALL' ? 'Semua Request' : `Kontrak ${filter}` }}
-              </button>
-            </div>
-
+          <div class="flex items-center justify-end gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3">
             <label class="relative block w-full sm:w-72">
               <Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 v-model="search"
                 type="search"
-                class="h-9 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-xs outline-none placeholder:text-slate-400 focus:border-sky-500"
+                class="h-9 w-full rounded-md border border-slate-300 bg-white pl-9 pr-3 text-xs text-black caret-black outline-none placeholder:text-slate-400 focus:border-sky-500"
                 placeholder="Cari request ID atau document..."
               />
             </label>
@@ -140,25 +123,43 @@
           </div>
         </section>
 
-        <section v-if="selectedRequest" class="mt-4 grid gap-4 xl:grid-cols-2">
-          <div class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
-              <h2 class="text-xs font-bold uppercase tracking-wide text-sky-900">Payload Diterima</h2>
-              <p class="mt-1 text-[11px] text-slate-500">
-                Request ID: {{ selectedRequest.request_id || '-' }}
-              </p>
+        <section v-if="selectedRequest" class="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+          <div class="flex border-b border-slate-200 bg-slate-50">
+            <button
+              v-for="tab in detailTabs"
+              :key="tab"
+              type="button"
+              class="border-b-2 px-4 py-3 text-xs font-bold"
+              :class="activeDetailTab === tab
+                ? 'border-sky-700 text-sky-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'"
+              @click="activeDetailTab = tab"
+            >
+              {{ tab }}
+            </button>
+          </div>
+
+          <div v-if="activeDetailTab === 'Request Body'">
+            <div class="border-b border-slate-200 px-4 py-3">
+              <p class="text-[11px] text-slate-500">Request ID: {{ selectedRequest.request_id || '-' }}</p>
             </div>
             <pre class="max-h-[420px] overflow-auto bg-slate-950 p-4 text-xs leading-6 text-sky-100"><code>{{ formatJson(selectedRequest.payload) }}</code></pre>
           </div>
 
-          <div class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-200 bg-slate-50 px-4 py-3">
-              <h2 class="text-xs font-bold uppercase tracking-wide text-sky-900">Response Dikirim ke Customer</h2>
-              <p class="mt-1 text-[11px] text-slate-500">
+          <div v-else-if="activeDetailTab === 'Response Body'">
+            <div class="border-b border-slate-200 px-4 py-3">
+              <p class="text-[11px] text-slate-500">
                 HTTP {{ selectedRequest.http_status }} · {{ selectedRequest.error_code || 'SUCCESS' }}
               </p>
             </div>
             <pre class="max-h-[420px] overflow-auto bg-slate-950 p-4 text-xs leading-6 text-sky-100"><code>{{ formatJson(selectedRequest.response_payload) }}</code></pre>
+          </div>
+
+          <div v-else>
+            <div class="border-b border-slate-200 px-4 py-3">
+              <p class="text-[11px] text-slate-500">Metadata HTTP yang tersedia untuk request ini.</p>
+            </div>
+            <pre class="max-h-[420px] overflow-auto bg-slate-950 p-4 text-xs leading-6 text-sky-100"><code>{{ formatJson(httpMetadata) }}</code></pre>
           </div>
         </section>
       </main>
@@ -169,7 +170,7 @@
 <script setup>
 import AppLayout from '@/Layouts/AppLayout.vue';
 import { RefreshCw, Search } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = defineProps({
   requests: {
@@ -195,31 +196,49 @@ const endpoints = [
 
 const requests = ref([...props.requests]);
 const queryContract = new URLSearchParams(window.location.search).get('contract');
-const activeContract = ref(['4.1', '4.3'].includes(queryContract) ? queryContract : 'ALL');
+const activeContract = ref(['4.1', '4.3'].includes(queryContract) ? queryContract : '4.1');
 const search = ref('');
 const refreshing = ref(false);
-const selectedRequest = ref(requests.value[0] ?? null);
-const contractFilters = ['ALL', '4.1', '4.3'];
+const selectedRequest = ref(
+  requests.value.find((request) => request.contract_type === activeContract.value) ?? null,
+);
+let refreshTimer = null;
+const detailTabs = ['Request Body', 'Response Body', 'HTTP Headers'];
+const activeDetailTab = ref('Request Body');
+const selectedEndpoint = computed(() =>
+  endpoints.find((endpoint) => endpoint.contract === activeContract.value) ?? null,
+);
+
+const contractRequests = computed(() =>
+  requests.value.filter((request) => request.contract_type === activeContract.value),
+);
 
 const filteredRequests = computed(() => {
   const term = search.value.trim().toLowerCase();
 
-  return requests.value.filter((request) => {
-    const contractMatch = activeContract.value === 'ALL' || request.contract_type === activeContract.value;
+  return contractRequests.value.filter((request) => {
     const searchText = [request.request_id, request.document_number, request.error_code]
       .map((value) => String(value ?? '').toLowerCase())
       .join(' ');
 
-    return contractMatch && (!term || searchText.includes(term));
+    return !term || searchText.includes(term);
   });
 });
 
 const statistics = computed(() => [
-  { label: 'Total Request', value: requests.value.length, color: 'text-slate-800' },
-  { label: 'Valid', value: requests.value.filter((request) => request.validation_status === 'VALID').length, color: 'text-emerald-700' },
-  { label: 'Invalid', value: requests.value.filter((request) => request.validation_status === 'INVALID').length, color: 'text-rose-700' },
-  { label: 'HTTP 201', value: requests.value.filter((request) => request.http_status === 201).length, color: 'text-sky-700' },
+  { label: 'Total Request', value: contractRequests.value.length, color: 'text-slate-800' },
+  { label: 'Valid', value: contractRequests.value.filter((request) => request.validation_status === 'VALID').length, color: 'text-emerald-700' },
+  { label: 'Invalid', value: contractRequests.value.filter((request) => request.validation_status === 'INVALID').length, color: 'text-rose-700' },
+  { label: 'HTTP 201', value: contractRequests.value.filter((request) => request.http_status === 201).length, color: 'text-sky-700' },
 ]);
+
+const httpMetadata = computed(() => ({
+  'HTTP Status': selectedRequest.value?.http_status ?? null,
+  'X-Request-ID': selectedRequest.value?.request_id ?? null,
+  'Received At': selectedRequest.value?.received_at ?? null,
+  'Error Code': selectedRequest.value?.error_code ?? null,
+  'Error Message': selectedRequest.value?.error_message ?? null,
+}));
 
 async function refreshRequests() {
   if (refreshing.value) return;
@@ -236,16 +255,25 @@ async function refreshRequests() {
     const data = await response.json();
     requests.value = Array.isArray(data.requests) ? data.requests : [];
 
-    if (selectedRequest.value) {
-      selectedRequest.value = requests.value.find((request) => request.id === selectedRequest.value.id) ?? requests.value[0] ?? null;
-    } else {
-      selectedRequest.value = requests.value[0] ?? null;
-    }
+    const selectedId = selectedRequest.value?.id;
+    selectedRequest.value = requests.value.find((request) => request.id === selectedId)
+      ?? contractRequests.value[0]
+      ?? null;
   } catch (error) {
     window.alert('Gagal memuat request: ' + (error?.message || 'unknown error'));
   } finally {
     refreshing.value = false;
   }
+
+  onMounted(() => {
+    refreshTimer = window.setInterval(refreshRequests, 10_000);
+  });
+
+  onBeforeUnmount(() => {
+    if (refreshTimer !== null) {
+      window.clearInterval(refreshTimer);
+    }
+  });
 }
 
 function formatDate(value) {

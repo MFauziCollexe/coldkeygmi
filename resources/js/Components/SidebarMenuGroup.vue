@@ -65,6 +65,7 @@ import {
   ChevronRight,
 } from 'lucide-vue-next';
 import SidebarSubItem from './SidebarSubItem.vue';
+import { routeMatches } from '@/Utils/sidebarRoute.js';
 
 const props = defineProps({
   item: {
@@ -80,14 +81,8 @@ const emit = defineEmits(['navigate']);
 
 const page = usePage();
 
-function routeMatches(route, url) {
-  const path = String(url || '').split('?')[0].replace(/\/+$/, '') || '/';
-  const target = String(route || '').replace(/\/+$/, '') || '/';
-  return path === target || path.startsWith(`${target}/`);
-}
-
 function hasActiveRoute(menu, url) {
-  if (menu.route && routeMatches(menu.route, url)) {
+  if (menu.route && routeMatches(menu.route, url, menu.exact_route)) {
     return true;
   }
 

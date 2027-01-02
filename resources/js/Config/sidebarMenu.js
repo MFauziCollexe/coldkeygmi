@@ -100,6 +100,7 @@ export const sidebarMenuConfig = [
                                 label: "Inbound Receiver",
                                 icon: "Download",
                                 route: "/gmisl/cross-odoo/external-warehouse-integration",
+                                exact_route: true,
                                 module_key: "gmisl.cross_odoo.external_warehouse_integration",
                                 children: [
                                     {
@@ -130,6 +131,13 @@ export const sidebarMenuConfig = [
                                         label: "4.2",
                                         icon: "FileUp",
                                         route: "/gmisl/cross-odoo/external-warehouse-integration/outbound?contract=4.2",
+                                        module_key: "gmisl.cross_odoo.external_warehouse_integration",
+                                    },
+                                    {
+                                        id: "external-warehouse-inspection-4-2",
+                                        label: "4.2 Inspection",
+                                        icon: "ScanBarcode",
+                                        route: "/gmisl/cross-odoo/external-warehouse-integration/inspection",
                                         module_key: "gmisl.cross_odoo.external_warehouse_integration",
                                     },
                                     {

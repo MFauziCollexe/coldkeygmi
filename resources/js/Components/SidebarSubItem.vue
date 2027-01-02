@@ -53,6 +53,7 @@ import {
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
+import { routeMatches } from '@/Utils/sidebarRoute.js';
 
 const props = defineProps({
   item: {
@@ -90,11 +91,9 @@ const iconMap = {
 };
 
 const page = usePage();
-const isActive = computed(() => {
-  const path = String(page.url || '').split('?')[0].replace(/\/+$/, '') || '/';
-  const route = String(props.item.route || '').replace(/\/+$/, '') || '/';
-  return path === route || path.startsWith(`${route}/`);
-});
+const isActive = computed(() =>
+  routeMatches(props.item.route, page.url, props.item.exact_route),
+);
 
 function getIcon(iconName) {
   return iconMap[iconName] || FileText;
